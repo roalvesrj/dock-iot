@@ -66,6 +66,12 @@ try {
   const actualVersion = await dock.evaluate(async () => (await window.dockiot.bootstrap()).version)
   assert(actualVersion === version, `Versão inesperada: ${actualVersion} (esperada ${version})`)
 
+  const alerts = await dock.evaluate(async () => (await window.dockiot.settings.get()).categoryAlerts)
+  assert(
+    alerts?.camera && alerts?.sensor && alerts?.lighting && alerts?.climate && alerts?.network,
+    'Configuração de alertas por categoria ausente no pacote'
+  )
+
   await dock.evaluate(async () => {
     const device = await window.dockiot.devices.create({
       name: 'Pacote Smoke',
