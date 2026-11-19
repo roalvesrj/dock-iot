@@ -1,0 +1,67 @@
+import type { AppSettings, DeviceCategory, DeviceStatus, SourceType } from './types'
+
+export const APP_NAME = 'DockIoT'
+export const APP_ID = 'dev.dockiot.app'
+
+export const CATEGORY_ORDER: DeviceCategory[] = ['camera', 'sensor', 'lighting', 'climate', 'network']
+
+export const CATEGORY_LABELS: Record<DeviceCategory, string> = {
+  camera: 'Câmeras',
+  sensor: 'Sensores',
+  lighting: 'Iluminação',
+  climate: 'Clima',
+  network: 'Rede',
+}
+
+export const CATEGORY_SINGULAR: Record<DeviceCategory, string> = {
+  camera: 'Câmera',
+  sensor: 'Sensor',
+  lighting: 'Luz',
+  climate: 'Clima',
+  network: 'Rede',
+}
+
+export const SOURCE_LABELS: Record<SourceType, string> = {
+  demo: 'Demonstração',
+  rtsp: 'RTSP / ONVIF',
+  mjpeg: 'MJPEG (HTTP)',
+  virtual: 'Virtual (monitorado)',
+}
+
+export const DEFAULT_SETTINGS: AppSettings = {
+  launchAtLogin: false,
+  restoreOpenWindows: false,
+  alwaysOnTop: true,
+  showCategoryLabels: true,
+  theme: 'midnight',
+  dockOpacity: 0.94,
+  cameraWindowSize: 'large',
+  globalShortcut: 'Alt+Shift+D',
+  monitorIntervalSec: 15,
+  eventSound: 'soft',
+  eventSoundVolume: 0.65,
+}
+
+export const SHORTCUT_PRESETS = ['Alt+Shift+D', 'Ctrl+Shift+D', 'Ctrl+Alt+D', 'Alt+Shift+I'] as const
+
+export const MONITOR_INTERVALS = [10, 15, 30, 60] as const
+
+export const CAMERA_WINDOW_SIZES = {
+  large: { width: 540, height: 416 },
+  small: { width: 360, height: 280 }
+} as const
+
+export const EMPTY_STATUS: DeviceStatus = {
+  online: null,
+  latencyMs: null,
+  lastSeenAt: null,
+  error: null,
+  streamState: 'idle',
+  eventsState: 'idle',
+  eventsSource: null,
+  eventsError: null,
+}
+
+export const GO2RTC_DOWNLOAD_BASE = 'https://github.com/AlexxIT/go2rtc/releases/latest/download'
+
+export const MAX_DEVICE_WINDOWS = 8

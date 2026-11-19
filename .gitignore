@@ -1,0 +1,15 @@
+node_modules/
+out/
+dist/
+release/
+*.log
+.DS_Store
+Thumbs.db
+.env
+.env.*
+resources/bin/*
+!resources/bin/.gitkeep
+.tmp/
+docs/screenshots/*.tmp.png
+__pycache__/
+*.py[cod]

@@ -1,0 +1,747 @@
+<script setup lang="ts">
+import { computed, reactive, shallowRef, watch } from 'vue'
+import { BellRing, Cable, Pencil, PlugZap, Radio, X } from '@lucide/vue'
+import ToggleSwitch from '../ToggleSwitch.vue'
+import type { Device, DeviceCategory, DeviceInput, SourceType } from '@shared/types'
+import { CATEGORY_LABELS } from '@shared/constants'
+import { CATEGORY_ICONS, categorySingular } from '../../utils/device'
+import { useToast } from '../../composables/useToast'
+
+const open = defineModel<boolean>({ default: false })
+
+const props = defineProps<{
+  device: Device | null
+  defaultCategory?: DeviceCategory
+}>()
+
+const emit = defineEmits<{
+  saved: [device: Device, created: boolean]
+}>()
+
+const { push } = useToast()
+
+const saving = shallowRef(false)
+const testing = shallowRef(false)
+const saveError = shallowRef<string | null>(null)
+
+const form = reactive({
+  name: '',
+  location: '',
+  category: 'camera' as DeviceCategory,
+  sourceType: 'rtsp' as SourceType,
+  streamUrl: '',
+  snapshotUrl: '',
+  host: '',
+  port: '',
+  username: '',
+  password: '',
+  clearPassword: false,
+  forceH264: false,
+  transcodeAudio: false,
+  motionAlerts: true
+})
+
+const isEditing = computed(() => Boolean(props.device))
+const isDemo = computed(() => Boolean(props.device?.isDemo))
+const isCamera = computed(() => form.category === 'camera')
+const hasStoredPassword = computed(() => Boolean(props.device?.hasPassword))
+const isUnifiLink = computed(() => form.streamUrl.toLowerCase().includes('enablesrtp'))
+
+const categoryItems = (Object.keys(CATEGORY_LABELS) as DeviceCategory[]).map((category) => ({
+  title: categorySingular(category),
+  value: category
+}))
+
+const dialogTitle = computed(() => {
+  if (isDemo.value) return 'Editar demonstração'
+  if (isEditing.value) return `Editar ${categorySingular(form.category).toLowerCase()}`
+  return form.category === 'camera' ? 'Adicionar câmera' : 'Adicionar dispositivo'
+})
+
+const dialogCopy = computed(() =>
+  isDemo.value
+    ? 'Renomeie ou mude o local. Os dados continuam simulados.'
+    : 'Tudo fica neste computador: endereço, credenciais e preferências.'
+)
+
+const dialogIcon = computed(() => (isDemo.value ? Pencil : CATEGORY_ICONS[form.category]))
+
+const canTest = computed(
+  () => isDemo.value || Boolean(form.streamUrl.trim() || form.host.trim())
+)
+
+function resetForm(): void {
+  const device = props.device
+  saveError.value = null
+
+  if (device) {
+    form.name = device.name
+    form.location = typeof device.metadata.location === 'string' ? device.metadata.location : ''
+    form.category = device.category
+    form.sourceType = device.sourceType
+    form.streamUrl = device.streamUrl ?? ''
+    form.snapshotUrl = device.snapshotUrl ?? ''
+    form.host = device.host ?? ''
+    form.port = device.port ? String(device.port) : ''
+    form.username = device.username ?? ''
+    form.password = ''
+    form.clearPassword = false
+    form.forceH264 = device.metadata.forceH264 === true
+    form.transcodeAudio = device.metadata.transcodeAudio === true
+    form.motionAlerts = device.metadata.motionAlerts !== false
+    return
+  }
+
+  const category = props.defaultCategory ?? 'camera'
+  form.name = ''
+  form.location = ''
+  form.category = category
+  form.sourceType = category === 'camera' ? 'rtsp' : 'virtual'
+  form.streamUrl = ''
+  form.snapshotUrl = ''
+  form.host = ''
+  form.port = ''
+  form.username = ''
+  form.password = ''
+  form.clearPassword = false
+  form.forceH264 = false
+  form.transcodeAudio = false
+  form.motionAlerts = true
+}
+
+watch(
+  () => [open.value, props.device, props.defaultCategory] as const,
+  () => {
+    if (open.value) resetForm()
+  },
+  { immediate: true }
+)
+
+function handleCategoryChange(value: unknown): void {
+  const category = value as DeviceCategory
+  if (!category) return
+  form.category = category
+  if (category !== 'camera') {
+    form.sourceType = 'virtual'
+    form.streamUrl = ''
+    form.snapshotUrl = ''
+  } else if (form.sourceType === 'virtual') {
+    form.sourceType = 'rtsp'
+  }
+}
+
+function handleSourceChange(source: SourceType): void {
+  form.sourceType = source
+}
+
+function setForceH264(value: boolean): void {
+  form.forceH264 = value
+}
+
+function setTranscodeAudio(value: boolean): void {
+  form.transcodeAudio = value
+}
+
+function setMotionAlerts(value: boolean): void {
+  form.motionAlerts = value
+}
+
+const eventStatus = computed(() => {
+  const device = props.device
+  if (!device || device.isDemo || device.category !== 'camera') return null
+  const { eventsState, eventsSource, eventsError } = device.status
+
+  if (eventsState === 'subscribed') {
+    return {
+      tone: 'ok',
+      text:
+        eventsSource === 'dahua'
+          ? 'Eventos nativos Dahua/Intelbras ativos'
+          : 'Eventos ONVIF ativos'
+    }
+  }
+  if (eventsState === 'video') {
+    return { tone: 'ok', text: 'Detecção de movimento por vídeo ativa' }
+  }
+  if (eventsState === 'connecting') {
+    return { tone: 'muted', text: 'Conectando ao serviço de eventos…' }
+  }
+  if (eventsState === 'unsupported') {
+    return { tone: 'muted', text: 'Sem eventos nativos; a janela da câmera usa detecção por vídeo' }
+  }
+  if (eventsState === 'error') {
+    return { tone: 'warn', text: eventsError ?? 'Falha no serviço de eventos' }
+  }
+  return { tone: 'muted', text: 'Aguardando conexão para eventos' }
+})
+
+function validate(): string | null {
+  if (!form.name.trim()) return 'Informe um nome para o dispositivo.'
+  if (isDemo.value) return null
+
+  if (isCamera.value) {
+    if (!form.streamUrl.trim()) return 'Informe o endereço do stream da câmera.'
+    if (!/^(rtsp|rtsps|rtspx|http|https):\/\//i.test(form.streamUrl.trim())) {
+      return 'O endereço precisa começar com rtsp://, rtsps://, rtspx://, http:// ou https://.'
+    }
+  } else if (!form.host.trim()) {
+    return 'Informe o endereço ou IP do dispositivo.'
+  }
+
+  if (form.port.trim()) {
+    const port = Number(form.port)
+    if (!Number.isInteger(port) || port < 1 || port > 65535) return 'A porta deve ficar entre 1 e 65535.'
+  }
+
+  return null
+}
+
+const hostValue = computed({
+  get: () => form.host,
+  set: (value: string) => {
+    form.host = value
+  }
+})
+
+const portValue = computed({
+  get: () => form.port,
+  set: (value: string) => {
+    form.port = value
+  }
+})
+
+async function testConnection(): Promise<void> {
+  if (testing.value) return
+  testing.value = true
+
+  try {
+    if (isDemo.value) {
+      push('Demonstração sempre disponível', 'success')
+      return
+    }
+
+    const result = await window.dockiot.devices.testInput({
+      host: form.host.trim() || null,
+      port: form.port.trim() ? Number(form.port) : null,
+      streamUrl: isCamera.value ? form.streamUrl.trim() || null : null
+    })
+    push(result.message, result.ok ? 'success' : 'error')
+  } catch (error) {
+    push(error instanceof Error ? error.message : 'Falha ao testar', 'error')
+  } finally {
+    testing.value = false
+  }
+}
+
+async function save(): Promise<void> {
+  if (saving.value) return
+  const validation = validate()
+  if (validation) {
+    saveError.value = validation
+    return
+  }
+
+  saving.value = true
+  saveError.value = null
+
+  try {
+    const device = props.device
+    const metadata = {
+      ...(device?.metadata ?? {}),
+      location: form.location.trim() || undefined,
+      forceH264: form.forceH264 ? true : undefined,
+      transcodeAudio: form.transcodeAudio ? true : undefined,
+      motionAlerts: form.category === 'camera' && !form.motionAlerts ? false : undefined
+    }
+
+    const input: DeviceInput = isDemo.value
+      ? {
+          name: form.name.trim(),
+          category: device!.category,
+          sourceType: 'demo',
+          metadata
+        }
+      : {
+          name: form.name.trim(),
+          category: form.category,
+          sourceType: form.category === 'camera' ? form.sourceType : 'virtual',
+          streamUrl: form.category === 'camera' ? form.streamUrl.trim() || null : null,
+          snapshotUrl:
+            form.category === 'camera' && form.sourceType === 'mjpeg'
+              ? form.snapshotUrl.trim() || null
+              : null,
+          host: form.host.trim() || null,
+          port: form.port.trim() ? Number(form.port) : null,
+          username: form.username.trim() || null,
+          password: form.password || undefined,
+          clearPassword: form.clearPassword,
+          onvifXaddr: device?.onvifXaddr ?? null,
+          profileToken: device?.profileToken ?? null,
+          metadata
+        }
+
+    const saved = device
+      ? await window.dockiot.devices.update({ ...input, id: device.id })
+      : await window.dockiot.devices.create(input)
+
+    push(device ? 'Dispositivo atualizado' : 'Dispositivo adicionado', 'success')
+    emit('saved', saved, !device)
+    open.value = false
+  } catch (error) {
+    saveError.value = error instanceof Error ? error.message : 'Não foi possível salvar o dispositivo'
+  } finally {
+    saving.value = false
+  }
+}
+
+</script>
+
+<template>
+  <VDialog v-model="open" max-width="620" :persistent="saving">
+    <div class="device-dialog">
+      <header class="dialog-head">
+        <span class="dialog-icon" aria-hidden="true">
+          <component :is="dialogIcon" :size="18" :stroke-width="1.8" />
+        </span>
+        <div class="dialog-head-copy">
+          <h2 class="dialog-title">{{ dialogTitle }}</h2>
+          <p class="dialog-copy">{{ dialogCopy }}</p>
+        </div>
+        <button type="button" class="icon-button dialog-close" aria-label="Fechar" @click="open = false">
+          <X :size="15" :stroke-width="2" />
+        </button>
+      </header>
+
+      <div class="dialog-body">
+        <div v-if="isDemo" class="inline-note is-warn demo-note">
+          <Radio :size="13" :stroke-width="1.9" />
+          <span>Este é um dispositivo de demonstração. Para conectar hardware real, adicione um novo dispositivo.</span>
+        </div>
+
+        <div class="field-grid">
+          <div>
+            <label class="field-label" for="device-name">Nome</label>
+            <VTextField
+              id="device-name"
+              v-model="form.name"
+              placeholder="Ex.: Entrada, Sala, Rack"
+              :disabled="saving"
+              autocomplete="off"
+            />
+          </div>
+          <div>
+            <label class="field-label" for="device-location">Local</label>
+            <VTextField
+              id="device-location"
+              v-model="form.location"
+              placeholder="Ex.: Portão principal"
+              :disabled="saving"
+              autocomplete="off"
+            />
+          </div>
+        </div>
+
+        <template v-if="!isDemo">
+          <div class="field-grid">
+            <div>
+              <label class="field-label" for="device-category">Categoria</label>
+              <VSelect
+                id="device-category"
+                :model-value="form.category"
+                :items="categoryItems"
+                :disabled="saving"
+                @update:model-value="handleCategoryChange"
+              />
+            </div>
+            <div v-if="!isCamera">
+              <label class="field-label" for="device-port">Porta (opcional)</label>
+              <VTextField
+                id="device-port"
+                v-model="form.port"
+                placeholder="80"
+                inputmode="numeric"
+                :disabled="saving"
+              />
+            </div>
+          </div>
+
+          <template v-if="isCamera">
+            <label class="field-label">Fonte de vídeo</label>
+            <div class="segmented" role="group" aria-label="Fonte de vídeo">
+              <button
+                type="button"
+                :class="{ 'is-active': form.sourceType === 'rtsp' }"
+                @click="handleSourceChange('rtsp')"
+              >
+                RTSP / ONVIF
+              </button>
+              <button
+                type="button"
+                :class="{ 'is-active': form.sourceType === 'mjpeg' }"
+                @click="handleSourceChange('mjpeg')"
+              >
+                MJPEG (HTTP)
+              </button>
+            </div>
+
+            <label class="field-label" for="device-stream">
+              {{ form.sourceType === 'rtsp' ? 'Endereço RTSP' : 'Endereço MJPEG' }}
+            </label>
+            <VTextField
+              id="device-stream"
+              v-model="form.streamUrl"
+              :placeholder="form.sourceType === 'rtsp' ? 'rtsp://192.168.1.10:554/stream1' : 'http://192.168.1.10/video.mjpg'"
+              class="mono-field"
+              :disabled="saving"
+              autocomplete="off"
+              spellcheck="false"
+            />
+            <p class="field-hint">
+              Você pode colar o endereço com usuário e senha embutidos; o DockIoT move as credenciais para o cofre local.
+            </p>
+
+            <div v-if="isUnifiLink" class="inline-note is-warn unifi-note">
+              <span>
+                Link UniFi Protect detectado. O DockIoT remove o <code>?enableSrtp</code> e usa
+                <code>rtspx://</code> internamente para evitar a imagem verde/criptografada.
+              </span>
+            </div>
+
+            <div class="field-grid">
+              <div>
+                <label class="field-label" for="device-user">Usuário</label>
+                <VTextField
+                  id="device-user"
+                  v-model="form.username"
+                  placeholder="admin"
+                  :disabled="saving"
+                  autocomplete="off"
+                />
+              </div>
+              <div>
+                <label class="field-label" for="device-password">Senha</label>
+                <VTextField
+                  id="device-password"
+                  v-model="form.password"
+                  type="password"
+                  :placeholder="hasStoredPassword ? 'Senha salva — deixe em branco' : 'Opcional'"
+                  :disabled="saving || form.clearPassword"
+                  autocomplete="new-password"
+                />
+              </div>
+            </div>
+
+            <div v-if="hasStoredPassword" class="password-state">
+              <span class="inline-note is-success password-note">
+                <PlugZap :size="12" :stroke-width="1.9" />
+                Senha guardada no cofre do sistema
+              </span>
+              <button type="button" class="text-action" @click="form.clearPassword = !form.clearPassword">
+                {{ form.clearPassword ? 'Manter senha salva' : 'Remover senha salva' }}
+              </button>
+            </div>
+
+            <template v-if="form.sourceType === 'mjpeg'">
+              <label class="field-label" for="device-snapshot">URL do snapshot (opcional)</label>
+              <VTextField
+                id="device-snapshot"
+                v-model="form.snapshotUrl"
+                placeholder="http://192.168.1.10/snapshot.jpg"
+                class="mono-field"
+                :disabled="saving"
+                autocomplete="off"
+                spellcheck="false"
+              />
+            </template>
+
+            <div v-if="form.sourceType === 'rtsp'" class="compat-section">
+              <span class="compat-heading">Compatibilidade</span>
+              <div class="compat-grid">
+                <div class="compat-item">
+                  <div class="compat-copy">
+                    <span class="compat-title">Forçar H.264</span>
+                    <span class="compat-desc">HEVC/UniFi · requer ffmpeg</span>
+                  </div>
+                  <ToggleSwitch
+                    :model-value="form.forceH264"
+                    label="Forçar H.264"
+                    @update:model-value="setForceH264"
+                  />
+                </div>
+                <div class="compat-item">
+                  <div class="compat-copy">
+                    <span class="compat-title">Transcodificar áudio</span>
+                    <span class="compat-desc">AAC → Opus · requer ffmpeg</span>
+                  </div>
+                  <ToggleSwitch
+                    :model-value="form.transcodeAudio"
+                    label="Transcodificar áudio"
+                    @update:model-value="setTranscodeAudio"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div class="event-section">
+              <span class="compat-heading">Eventos</span>
+              <div class="compat-item event-item">
+                <div class="compat-copy">
+                  <span class="compat-title event-title">
+                    <BellRing :size="11" :stroke-width="1.9" />
+                    Alerta de movimento
+                  </span>
+                  <span class="compat-desc">Borda animada e som no dock</span>
+                </div>
+                <ToggleSwitch
+                  :model-value="form.motionAlerts"
+                  label="Alerta de movimento"
+                  @update:model-value="setMotionAlerts"
+                />
+              </div>
+              <div v-if="eventStatus" class="event-status" :class="`is-${eventStatus.tone}`">
+                <i class="event-dot" aria-hidden="true" />
+                <span>{{ eventStatus.text }}</span>
+              </div>
+            </div>
+          </template>
+
+          <template v-if="!isCamera">
+            <label class="field-label" for="device-host">Endereço do dispositivo</label>
+            <VTextField
+              id="device-host"
+              v-model="hostValue"
+              placeholder="192.168.1.20 ou nome.local"
+              class="mono-field"
+              :disabled="saving"
+              autocomplete="off"
+              spellcheck="false"
+            />
+            <p class="field-hint">
+              O DockIoT abre uma conexão TCP nesta porta para indicar disponibilidade. Integrações específicas de
+              sensores, luzes e clima chegam nas próximas versões.
+            </p>
+            <div v-if="!isCamera" class="field-grid">
+              <div>
+                <label class="field-label" for="device-port-2">Porta</label>
+                <VTextField
+                  id="device-port-2"
+                  v-model="portValue"
+                  placeholder="80"
+                  inputmode="numeric"
+                  :disabled="saving"
+                />
+              </div>
+            </div>
+          </template>
+        </template>
+
+        <div v-if="saveError" class="inline-note is-error save-error">
+          <span>{{ saveError }}</span>
+        </div>
+      </div>
+
+      <footer class="dialog-foot">
+        <button
+          type="button"
+          class="btn sm"
+          :disabled="testing || saving || !canTest"
+          @click="testConnection"
+        >
+          <Cable :size="13" :stroke-width="1.9" />
+          {{ testing ? 'Testando…' : 'Testar conexão' }}
+        </button>
+
+        <div class="dialog-actions">
+          <button type="button" class="btn ghost" :disabled="saving" @click="open = false">
+            Cancelar
+          </button>
+          <button type="button" class="btn primary" :disabled="saving" @click="save">
+            {{ saving ? 'Salvando…' : isEditing ? 'Salvar alterações' : 'Adicionar dispositivo' }}
+          </button>
+        </div>
+      </footer>
+    </div>
+  </VDialog>
+</template>
+
+<style scoped>
+.device-dialog {
+  background: var(--d-panel);
+  border-radius: var(--d-radius-xl);
+  overflow: hidden;
+}
+
+.dialog-head-copy {
+  min-width: 0;
+}
+
+.demo-note {
+  margin: 4px 0 8px;
+}
+
+.field-label {
+  display: block;
+  margin: 13px 0 6px;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--d-muted);
+}
+
+.field-grid .field-label {
+  margin-top: 13px;
+}
+
+.mono-field :deep(input) {
+  font-family: var(--d-mono);
+  font-size: 12px;
+}
+
+.password-state {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.password-note {
+  padding: 5px 8px;
+  font-size: 9.5px;
+}
+
+.text-action {
+  border: 0;
+  background: transparent;
+  color: var(--d-muted);
+  font-size: 9.5px;
+  text-decoration: underline;
+  cursor: pointer;
+  padding: 0;
+  white-space: nowrap;
+}
+
+.text-action:hover {
+  color: var(--d-text);
+}
+
+.unifi-note {
+  margin-top: 8px;
+  font-size: 9.5px;
+}
+
+.unifi-note code {
+  font-family: var(--d-mono);
+  font-size: 8.5px;
+  color: var(--d-warn);
+}
+
+.compat-section {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--d-line);
+}
+
+.compat-heading {
+  display: block;
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--d-muted);
+}
+
+.compat-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.compat-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+  padding: 8px 9px;
+  border: 1px solid var(--d-line);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.014);
+}
+
+.compat-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.compat-title {
+  font-size: 10.5px;
+  font-weight: 550;
+  color: var(--d-text-soft);
+  white-space: nowrap;
+}
+
+.event-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.compat-desc {
+  font-size: 9px;
+  line-height: 1.3;
+  color: var(--d-faint);
+  white-space: nowrap;
+}
+
+.event-section {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--d-line);
+}
+
+.event-item {
+  margin-top: 8px;
+}
+
+.event-status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  font-size: 9.5px;
+  line-height: 1.35;
+  color: var(--d-faint);
+}
+
+.event-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 999px;
+  flex: none;
+  background: currentColor;
+  opacity: 0.8;
+}
+
+.event-status.is-ok {
+  color: var(--d-accent);
+}
+
+.event-status.is-warn {
+  color: var(--d-warn);
+}
+
+.save-error {
+  margin-top: 12px;
+}
+
+.dialog-foot {
+  justify-content: space-between;
+}
+
+.dialog-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+</style>

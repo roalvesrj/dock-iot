@@ -1,0 +1,312 @@
+# Arquitetura
+
+Este documento descreve como o DockIoT está montado, quais são os limites entre processos e por que algumas decisões foram tomadas.
+
+## Visão geral
+
+```text
+┌──────────────────────────────────────────── Main process ────────────────────────────────────────────┐
+│                                                                                                      │
+│  index.ts                                                                                            │
+│   ├─ single instance lock, tray, menu, permission handlers                                           │
+│   └─ DockiotRuntime                                                                                  │
+│        ├─ DevicesRepository / SettingsRepository / WindowLayoutsRepository   (node:sqlite)           │
+│        ├─ DeviceMonitor          TCP a cada N segundos + telemetria simulada                          │
+│        ├─ Go2rtcService          processo filho, API loopback, WHEP, snapshots                        │
+│        ├─ OnvifDiscovery         WS-Discovery multicast + client SOAP                                │
+│        ├─ CameraEventService     Dahua HTTP, ONVIF PullPoint, fallback por vídeo                     │
+│        ├─ WindowManager          dock, janelas de dispositivo, configurações                         │
+│        └─ IPC handlers           validação zod, broadcast de eventos                                  │
+│                                                                                                      │
+└──────────────▲──────────────────────────────────────────────▲───────────────────────────────────────┘
+               │ contextBridge (preload)                      │
+               │ invoke / eventos                             │
+┌──────────────┴──────────────┐                ┌──────────────┴──────────────────────────────────────┐
+│ Dock renderer               │                │ Device / Settings renderer                          │
+│  Vue 3, Vuetify, Lucide     │                │  Vue 3, Vuetify, Lucide, WebRTC/WHEP                │
+│  janela transparente        │                │  janelas transparentes / janela sólida               │
+└─────────────────────────────┘                └─────────────────────────────────────────────────────┘
+```
+
+Cada janela carrega o mesmo bundle do renderer. O papel (`dock`, `device`, `settings`) é resolvido no main por `webContents.id`, não por parâmetros controlados pelo renderer. Isso evita que uma janela finja ser outra.
+
+## Processos e janelas
+
+### Dock
+
+- `BrowserWindow` frameless, transparente, `alwaysOnTop`, `skipTaskbar`, não redimensionável pelo usuário.
+- **58 px de altura e largura automática**: o renderer mede o rail com `offsetWidth/offsetHeight` em um `ResizeObserver` e envia `dock:resize`. O main ajusta os bounds em torno do centro, limitado à área útil do monitor. Posição persistida em `dock.bounds`.
+- A janela tem exatamente o tamanho do rail; não há padding/sombra externa que apareça como um “fundo” atrás do dock.
+- O conteúdo é arrastável por `-webkit-app-region: drag`; botões usam `no-drag`.
+- Fechar a janela (`Alt+F4`, por exemplo) é interceptado e vira `hide()`. O app continua na bandeja.
+- O atalho global e a bandeja alternam visibilidade.
+- `alwaysOnTop` pode ser desligado nas preferências.
+- Em macOS, `setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true })`.
+
+### Janelas de dispositivo
+
+- Uma `BrowserWindow` independente por dispositivo, sem parent-child em relação ao dock.
+- Frameless; transparente no Windows/macOS e sólida no Linux para evitar artefatos de compositor.
+- Tamanho inicial: configurável para câmeras — **Grande** 540 × 416 ou **Pequeno** 360 × 280 — e 440 × 400 para painéis de sensores/clima/luz/rede. O tamanho é reaplicado ao abrir e ao clicar em Câmeras. O conteúdo ocupa a janela inteira: sem padding externo, borda ou sombra nativa; a transparência aparece apenas nos cantos arredondados.
+- **Clique na categoria** usa o tamanho padrão e distribui as janelas em grade. Janelas abertas que estejam fora do tamanho padrão, maximizadas ou em tela cheia são normalizadas para o mesmo tamanho.
+- Vídeo usa `object-fit: contain`; a proporção da câmera é preservada com letterbox interno.
+- Mínimo 360 × 280, redimensionável.
+- O status/latência sai do chrome e vai para a barra inferior sobre a imagem. O local usa ícone de mapa.
+- Ao pinar uma câmera, a janela se ajusta à proporção do vídeo (sem barras e sem corte). Nome, local e status ficam em chips translúcidos permanentes, com fundo mais claro que o cluster de controles; as ações aparecem no hover ou foco de teclado. Ao despinar, a janela restaura os bounds anteriores.
+- Posição/tamanho/pin salvos em `window_layouts` em `moved`/`resized` (debounce de 300 ms) e no evento `close`.
+- **Maximizar/restaurar e tela cheia usam estado próprio no main**, porque janelas transparentes/frameless no Windows não reportam `isFullScreen()` de forma confiável. O botão de maximizar usa a `workArea` do monitor; tela cheia usa `display.bounds` + `setFullScreen`. O estado normal fica em `restoreBounds` e é restaurado ao sair, ao fechar e ao reabrir.
+- Durante maximizado/tela cheia a janela fica `resizable:false` e `movable:false`; ao sair, volta a ser redimensionável/arrastável e restaura o `alwaysOnTop` do pin.
+- A persistência usa os bounds normais, nunca os bounds de tela cheia/maximizado. Layouts antigos que ocupem o monitor inteiro são descartados e a janela volta ao tamanho compacto.
+- Ao abrir, o layout salvo é validado contra os monitores atuais; janelas fora da tela são trazidas para a área útil.
+- Se não houver layout, as janelas são distribuídas em grade logo abaixo do dock.
+- Fechar a janela mantém o stream configurado no go2rtc para reabertura rápida, marca `is_open = 0` e atualiza o estado do dock. A configuração é removida ao excluir o dispositivo ou encerrar o app.
+- O renderer recebe `window:fullscreen` e `window:maximized` para ajustar o chrome.
+
+### Configurações
+
+- Janela frameless de 1140 × 800 (mínimo 960 × 640), centralizada, com barra de título própria.
+- Uma única instância; abrir novamente foca e envia a rota desejada.
+- O alvo de navegação (aba, categoria, dispositivo) também é exposto no bootstrap para evitar perder o evento durante o carregamento.
+
+## Contratos de IPC
+
+O preload expõe `window.dockiot` com métodos específicos, sem `ipcRenderer` cru. Cada handler:
+
+1. confirma que `event.sender.id` pertence a uma janela criada pelo app;
+2. valida os argumentos com zod;
+3. chama o runtime;
+4. propaga erros como `Error` para o renderer.
+
+Os canais são agrupados por domínio:
+
+- `app:*` — bootstrap, quit, links externos, pastas, snapshots, atalho.
+- `devices:*` — CRUD, abrir/fechar, categorias, status, comandos, teste, snapshot, demos.
+- `streams:*` — iniciar, parar, oferta WebRTC, snapshot.
+- `discovery:*` — iniciar/parar WS-Discovery, estado, perfis ONVIF.
+- `events:*` — reportar movimento detectado no vídeo e disparar alerta de teste.
+- `settings:*` — ler/atualizar, abrir/fechar, navegar.
+- `engine:*` — status, instalar, escolher binário, reiniciar, logs.
+- `windows:*` — minimizar/fechar, maximizar/restaurar, tela cheia, pin.
+- `dock:*` — mostrar/ocultar e redimensionar.
+
+Eventos do main para o renderer:
+
+- `devices:changed`
+- `device:status`
+- `device:telemetry`
+- `device:event`
+- `windows:open`
+- `window:fullscreen`
+- `window:maximized`
+- `settings:changed`
+- `settings:navigate`
+- `engine:status`
+- `discovery:state`
+- `app:shortcut`
+
+O contrato completo está em `src/shared/api.ts`.
+
+## Banco de dados
+
+Arquivo: `app.getPath('userData')/dockiot.db` (ou `DOCKIOT_USER_DATA`, usado em testes/capturas).
+
+`PRAGMA journal_mode = WAL`, `foreign_keys = ON`, `busy_timeout = 5000`. Migrações são versionadas em `PRAGMA user_version`.
+
+```sql
+devices (
+  id TEXT PRIMARY KEY,
+  name, category, source_type,
+  stream_url, snapshot_url,
+  host, port, username,
+  password_enc,
+  onvif_xaddr, profile_token,
+  position, is_demo, metadata,
+  created_at, updated_at
+)
+
+window_layouts (
+  device_id TEXT PRIMARY KEY REFERENCES devices(id) ON DELETE CASCADE,
+  x, y, width, height,
+  pinned, is_open, updated_at
+)
+
+settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)
+```
+
+- `password_enc` guarda `safe:<base64>` ou `plain:<base64>` (fallback quando `safeStorage` não está disponível).
+- O renderer nunca recebe `password_enc`; recebe apenas `hasPassword`.
+- `metadata` é JSON flexível (local, fabricante/modelo, variante de demo, capabilities).
+- A API pública `Device` combina a linha do banco com status e telemetria em memória.
+
+## Segredos
+
+- No main, `safeStorage.isEncryptionAvailable()` decide entre cifrar pelo cofre do SO ou usar fallback com marcação explícita.
+- Credenciais embutidas em URLs RTSP são extraídas no cadastro e removidas da URL persistida.
+- O go2rtc recebe a URL com credenciais via API local em memória; o `go2rtc.yaml` gravado contém apenas configuração de rede/log.
+- O renderer recebe URLs RTSP sem credenciais. A exceção documentada é MJPEG direto, onde a URL autenticada é usada pelo elemento `<img>`.
+
+## Streaming
+
+### Máquina de estados
+
+```text
+idle ──start──▶ connecting ──ready──▶ live
+                     │                 │
+                     ├── unsupported   ├── error
+                     └── error         └── retry
+```
+
+O `DeviceView` controla a tentativa e a sessão. O main devolve um `StreamSession` com um dos modos:
+
+- `demo` — o renderer desenha a imagem e o HUD localmente; nenhum processo extra.
+- `webrtc` — o main registra o stream no go2rtc; o renderer negocia WHEP via IPC.
+- `mjpeg` — o renderer usa `<img src>` direto.
+- `unsupported` — inclui motivo, código e se o motor pode ser instalado.
+
+### go2rtc
+
+Fluxo RTSP:
+
+```text
+Câmera ──RTSP──▶ go2rtc (loopback) ──WebRTC/WHEP──▶ Chromium ──▶ <video>
+```
+
+1. `Go2rtcService.start()` localiza o binário, escolhe **três portas livres distintas** (API, WebRTC e RTSP), grava `go2rtc.yaml` com tudo em `127.0.0.1`, inicia o processo e espera `GET /api`. O servidor RTSP é necessário para o FFmpeg consumir streams internamente na transcodificação.
+2. `ensureStream(device, password)` monta a URL com credenciais e faz `PUT /api/streams?src=<url>&name=<nome>`. O conjunto de streams configurados fica em memória.
+3. O renderer cria um `RTCPeerConnection` recvonly, gera oferta, espera ICE gathering e envia o SDP ao main.
+4. O main faz `POST /api/webrtc?src=<nome>` com JSON `{ type: "offer", sdp }` e devolve o SDP de resposta.
+5. `ontrack` liga o `MediaStream` ao `<video>`; estatísticas de bitrate/fps/resolução são lidas via `getStats()` a cada 2 s.
+6. Ao excluir o dispositivo, `DELETE /api/streams`; fechar a janela mantém a configuração para reabertura rápida. O processo continua disponível para outras câmeras.
+
+O motor é iniciado sob demanda. Se o binário estiver presente, o estado inicial é `idle` ("parado"); se não, `missing`.
+
+### Áudio
+
+- O renderer combina as faixas recebidas em um único `MediaStream` e detecta `audio` via `ontrack`.
+- Se nenhuma faixa de áudio chegar até 3,2 s após conectar, o botão de áudio fica desabilitado com explicação.
+- `transcodeAudio` no metadata faz o source virar `ffmpeg:<url>#audio=opus` (vídeo em copy). Com `forceH264`, o source é `ffmpeg:<url>#video=h264#audio=opus`.
+- Requer FFmpeg e o servidor RTSP interno do go2rtc; ambos são cobertos por `npm run verify:stream`.
+- O áudio começa mutado por política de autoplay; o gesto de clique no botão libera o som.
+
+### Compatibilidade UniFi e HEVC
+
+- Links UniFi Protect com `?enableSrtp` passam por `normalizeCameraSource`: o parâmetro SRTP é removido e `rtsps://` vira `rtspx://` (TLS sem validação de certificado), conforme a recomendação do go2rtc. A URL original permanece no banco.
+- O metadata `forceH264` faz o source virar `ffmpeg:<url>#video=h264`, forçando transcodificação para H.264. É útil quando o stream é HEVC/H.265 e a GPU/Chromium entrega uma imagem verde.
+- A transcodificação exige `ffmpeg` no PATH. O caminho é coberto por `npm run verify:stream` (cria uma segunda câmera com `forceH264: true`).
+
+### Download do motor
+
+- Assets oficiais: `go2rtc_win64.zip`, `go2rtc_mac_arm64.zip`, `go2rtc_linux_amd64`, etc.
+- O download vai para `userData/bin`, com progresso emitido por `engine:status`.
+- O executável escolhido manualmente é salvo em `settings.engine.binaryPath`.
+- Logs ficam em `userData/logs/go2rtc.log`.
+
+## ONVIF
+
+### Descoberta
+
+- Socket UDP4 com `reuseAddr`; `Probe` SOAP enviado para `239.255.255.250:3702`.
+- Um segundo probe é enviado após 1,4 s; a janela dura 4,2 s.
+- Respostas `ProbeMatches` são parseadas com `fast-xml-parser` (`removeNSPrefix`), extraindo `XAddrs`, `Scopes`, nome, fabricante e hardware.
+- O estado é transmitido ao renderer a cada novo resultado.
+
+### Perfis e stream
+
+1. `GetCapabilities` no device service (com WS-Security quando há credenciais).
+2. `Media.XAddr` + fallbacks derivados do device service.
+3. `GetProfiles` na Media service.
+4. Perfil preferido: maior resolução entre os H.264; se não houver, maior resolução.
+5. `GetStreamUri` com `RTP-Unicast/RTSP`.
+6. `GetSnapshotUri` (best effort).
+7. `GetDeviceInformation` (best effort).
+
+WS-Security usa `UsernameToken` com `PasswordDigest = Base64(SHA1(nonce + created + password))`. Se a câmera responder 401, há uma tentativa com HTTP Basic.
+
+## Eventos de câmera
+
+O `CameraEventService` mantém uma sessão por câmera real, criada no boot e ressincronizada em qualquer CRUD de dispositivo. A sessão guarda um fingerprint (host, credenciais cifradas, ONVIF XAddr, stream, categoria) para não reconectar quando nada relevante mudou.
+
+### Cascata de fontes
+
+```text
+Dahua HTTP (eventManager.cgi)
+        │ falhou
+        ▼
+ONVIF PullPoint (CreatePullPointSubscription + PullMessages)
+        │ falhou
+        ▼
+detecção local por vídeo (renderer, janela aberta)
+```
+
+1. **Dahua/Intelbras HTTP** — `DahuaEventSource` faz um `GET` com Digest auth (com fallback Basic) em `/cgi-bin/eventManager.cgi?action=attach&codes=[...]&heartbeat=5`. O corpo é `multipart/x-mixed-replace`; cada parte traz `Code=VideoMotion;action=Start;index=0;data={...}` ou `Heartbeat`. Um watchdog derruba a sessão se ficar 30 s sem dados.
+2. **ONVIF PullPoint** — `OnvifEventSource` resolve `Events.XAddr` via `GetCapabilities`, cria uma assinatura `PT10M` e faz `PullMessages` com `Timeout=PT8S`. A assinatura é renovada aos 8 min. Tópicos como `RuleEngine/CellMotionDetector/Motion`, `VideoSource/MotionAlarm` e `AudioAnalytics` são mapeados para `motion`, `person`, `vehicle`, `sound`, `tamper` e `alarm`. `SimpleItem` aceita `Name`/`Value` como atributo ou texto.
+3. **Fallback por vídeo** — o renderer amostra o `<video>` a cada 1,2 s em um canvas 64×36 e compara a luminância média; mais de 2% dos pixels com diferença > 16 disparam `events:video-motion`. O main ignora esse sinal se a sessão já estiver em Dahua/ONVIF, evitando eventos duplicados. A detecção só existe enquanto a janela da câmera está aberta.
+
+### Estado e hold
+
+`DeviceStatus` ganhou `eventsState`, `eventsSource` e `eventsError`. Os estados são `idle`, `connecting`, `subscribed`, `unsupported`, `error` e `video`, exibidos no formulário de edição da câmera. Falhas reagendam a tentativa em 60 s (120 s quando nenhuma fonte nativa está disponível).
+
+O main mantém o evento ativo por **6 s** desde o último disparo; `Start`/`Stop` do Dahua são convertidos em ativo/inativo com esse hold, e novos disparos renovam o prazo. O renderer recebe `device:event` com `{ deviceId, type, active, source, at }`.
+
+### Renderer
+
+- `DeviceView` desenha uma borda de **1,6 px** com `conic-gradient` animado por `@property --motion-angle` (2,2 s lineares), acima da barra inferior, e uma pílula com ícone do tipo (`Footprints`, pessoa, veículo, som, sabotagem, alarme) no fim da barra de status.
+- `DockView` pulsa a categoria e toca um chime sintetizado em Web Audio (sem assets) conforme `settings.eventSound` (`off`, `soft`, `alert`) e `settings.eventSoundVolume`. O metadata `motionAlerts: false` silencia apenas aquela câmera.
+- `WebRtcFeed` só ativa a amostragem quando o status da câmera indica ausência de fonte nativa (`unsupported`, `error` ou `video`).
+- **Preferências → Eventos** permite trocar o som, ajustar volume e usar **Testar alerta** (`events:test`), que dispara `device:event` nas câmeras abertas para validar o caminho completo.
+
+### Prova e cobertura
+
+- `parse.test.ts` cobre os formatos Dahua e ONVIF; `digestHttp.test.ts` reproduz o vetor RFC 2617; `deviceMonitor.test.ts` garante que mudanças de `eventsState` são transmitidas ao renderer.
+- `npm run verify:events` valida borda ativa, pílula, pulso do dock, hold de 6 s, persistência de som/volume e o fallback `events:video-motion`.
+- Durante o desenvolvimento, duas câmeras Intelbras reais assinaram o stream Dahua com Digest. O stream entrega heartbeats; nenhum movimento real ocorreu nas janelas curtas de observação, então a chegada de um evento de movimento depende do detector estar habilitado no equipamento.
+
+## Monitoramento
+
+- Demos: online sempre, latência simulada, telemetria gerada a cada ciclo.
+- Dispositivos reais: conexão TCP no host/porta derivados de `host`/`port` ou da URL do stream (554 para RTSP, 80 para HTTP).
+- Resultado: `online`, `latencyMs`, `lastSeenAt`, `error`, `streamState` controlado pelo renderer e `eventsState`/`eventsSource`/`eventsError` vindos do `CameraEventService`.
+- O intervalo vem das preferências (10–60 s). Alterações reagendam o monitor.
+
+## Janelas e multi-monitor
+
+- Posições salvas em DIPs.
+- Ao abrir, a janela é comparada com `workArea` de todos os displays; a que tiver maior interseção é escolhida e os limites são corrigidos.
+- O dock também é corrigido ao iniciar se o monitor salvo não existir mais.
+- A distribuição inicial usa até 3 colunas, com margem de 16 px e posição logo abaixo do dock.
+
+## Segurança
+
+- `contextIsolation`, `sandbox`, sem `nodeIntegration`.
+- Preload mínimo; nenhum acesso direto a `ipcRenderer`, `fs` ou `child_process`.
+- Permissões de mídia/geolocalização/etc. negadas por padrão.
+- `window.open` e navegação bloqueados em todas as janelas.
+- DevTools bloqueado em produção por `before-input-event` (F12/Ctrl+Shift+I).
+- CSP: `default-src 'self'`, scripts apenas do app; `img-src` inclui HTTP(S) para MJPEG; `connect-src` apenas o dev server/loopback.
+- API do go2rtc escuta em loopback e sem autenticação; o acesso é restrito à máquina. Isso é confiável apenas em um host controlado.
+- O binário do go2rtc é baixado do release oficial no GitHub ou selecionado manualmente; não há verificação de assinatura/checksum embutida nesta versão.
+- O banco não persiste senhas em claro quando o cofre do SO está disponível. O log do go2rtc pode conter URLs de origem e deve ser tratado como sensível; ele fica restrito ao diretório do usuário.
+
+## Decisões e trade-offs
+
+| Decisão | Motivo | Custo |
+| --- | --- | --- |
+| `node:sqlite` em vez de better-sqlite3 | zero rebuild nativo, cross-platform | API ainda relativamente nova; exige Electron/Node recente |
+| go2rtc em vez de FFmpeg puro | WebRTC, codecs e reconexão prontos | binário extra; processo local |
+| Janelas independentes sem `parent` | câmeras continuam visíveis/focáveis separadamente | gerenciamento manual de ciclo de vida |
+| Renderer único para três papéis | bundle e contratos compartilhados | papel precisa ser resolvido no main |
+| Credenciais no main | nunca expor senha ao renderer | URL RTSP precisa ser montada no main |
+| MJPEG direto no `<img>` | simples e de baixa latência | exceção às credenciais fora do main |
+| Eventos em cascata Dahua → ONVIF → vídeo | funciona com câmeras que expõem API, ONVIF ou nenhum dos dois | fallback por vídeo depende da janela aberta |
+| SQLite local | operação offline e consultas simples | sem sincronização multi-dispositivo |
+
+## O que ainda não está aqui
+
+- Gravação em disco, timeline e retenção.
+- PTZ, presets e áudio bidirecional.
+- Eventos proprietários do UniFi Protect (a integração atual usa detecção por vídeo quando não há credenciais/API).
+- Detecção local por vídeo em segundo plano, sem a janela da câmera aberta.
+- Adaptadores reais para MQTT, Zigbee, Home Assistant, HTTP de sensores etc.
+- Atualizações automáticas e assinatura de código.
+- i18n. A interface está em pt-BR.
+- Testes E2E de vídeo com uma câmera física. O pipeline completo (RTSP sintético H.264 → go2rtc → WHEP → `<video>`) foi validado com `npm run verify:stream`; o script usa ffmpeg para publicar um `testsrc2` em um go2rtc externo e confere `readyState`/`currentTime` no renderer. As assinaturas de eventos Dahua foram validadas em câmeras Intelbras reais, mas sem capturar um movimento real nas janelas de teste.

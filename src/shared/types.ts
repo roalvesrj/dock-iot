@@ -1,0 +1,283 @@
+export const DEVICE_CATEGORIES = ['camera', 'sensor', 'lighting', 'climate', 'network'] as const
+
+export type DeviceCategory = (typeof DEVICE_CATEGORIES)[number]
+
+export const SOURCE_TYPES = ['demo', 'rtsp', 'mjpeg', 'virtual'] as const
+
+export type SourceType = (typeof SOURCE_TYPES)[number]
+
+export type DemoVariant = 'entrada' | 'jardim' | 'sala' | 'sensor' | 'light' | 'climate' | 'network'
+
+export type CameraEventType = 'motion' | 'person' | 'vehicle' | 'sound' | 'tamper' | 'alarm' | 'event'
+
+export type CameraEventSource = 'dahua' | 'onvif' | 'video'
+
+export interface CameraEventPayload {
+  deviceId: string
+  type: CameraEventType
+  active: boolean
+  source: CameraEventSource
+  at: string
+}
+
+export type EventsState = 'idle' | 'connecting' | 'subscribed' | 'unsupported' | 'error' | 'video'
+
+export type EventSoundKind = 'off' | 'soft' | 'alert'
+
+export type WindowRole = 'dock' | 'device' | 'settings'
+
+export type ThemeName = 'midnight' | 'graphite'
+
+export type CameraWindowSize = 'large' | 'small'
+
+export type TrafficLightPosition = 'left' | 'right'
+
+export interface DeviceMetadata {
+  demoVariant?: DemoVariant
+  location?: string
+  resolution?: string
+  manufacturer?: string
+  model?: string
+  firmware?: string
+  serial?: string
+  capabilities?: string[]
+  forceH264?: boolean
+  transcodeAudio?: boolean
+  motionAlerts?: boolean
+  [key: string]: unknown
+}
+
+export interface DeviceTelemetry {
+  values: Record<string, number | string | boolean>
+  updatedAt: string
+}
+
+export interface DeviceStatus {
+  online: boolean | null
+  latencyMs: number | null
+  lastSeenAt: string | null
+  error: string | null
+  streamState: 'idle' | 'connecting' | 'live' | 'error'
+  eventsState: EventsState
+  eventsSource: CameraEventSource | null
+  eventsError: string | null
+}
+
+export interface Device {
+  id: string
+  name: string
+  category: DeviceCategory
+  sourceType: SourceType
+  streamUrl: string | null
+  snapshotUrl: string | null
+  host: string | null
+  port: number | null
+  username: string | null
+  hasPassword: boolean
+  onvifXaddr: string | null
+  profileToken: string | null
+  isDemo: boolean
+  metadata: DeviceMetadata
+  createdAt: string
+  updatedAt: string
+  status: DeviceStatus
+  telemetry: DeviceTelemetry | null
+}
+
+export interface DeviceInput {
+  name: string
+  category: DeviceCategory
+  sourceType: SourceType
+  streamUrl?: string | null
+  snapshotUrl?: string | null
+  host?: string | null
+  port?: number | null
+  username?: string | null
+  password?: string | null
+  clearPassword?: boolean
+  onvifXaddr?: string | null
+  profileToken?: string | null
+  metadata?: DeviceMetadata
+}
+
+export interface DeviceUpdate extends DeviceInput {
+  id: string
+}
+
+export type DeviceCommand = { type: 'set-power'; value: boolean }
+
+export interface SettingsTarget {
+  tab?: 'devices' | 'discovery' | 'preferences' | 'about'
+  category?: DeviceCategory
+  deviceId?: string
+}
+
+export interface AppSettings {
+  launchAtLogin: boolean
+  restoreOpenWindows: boolean
+  alwaysOnTop: boolean
+  showCategoryLabels: boolean
+  theme: ThemeName
+  dockOpacity: number
+  cameraWindowSize: CameraWindowSize
+  globalShortcut: string
+  monitorIntervalSec: number
+  eventSound: EventSoundKind
+  eventSoundVolume: number
+}
+
+export interface WindowLayout {
+  deviceId: string
+  x: number | null
+  y: number | null
+  width: number | null
+  height: number | null
+  pinned: boolean
+  open: boolean
+  updatedAt: string
+}
+
+export interface WindowLayoutUpdate {
+  x?: number | null
+  y?: number | null
+  width?: number | null
+  height?: number | null
+  pinned?: boolean
+  open?: boolean
+}
+
+export interface Rect {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
+export type VideoEngineState = 'missing' | 'idle' | 'starting' | 'ready' | 'error'
+
+export interface VideoEngineStatus {
+  state: VideoEngineState
+  path: string | null
+  version: string | null
+  apiPort: number | null
+  message: string | null
+  downloading: boolean
+  downloadProgress: number | null
+}
+
+export interface StreamSourceDemo {
+  mode: 'demo'
+  variant: DemoVariant
+  title: string
+  resolution: string
+}
+
+export interface StreamSourceWebRtc {
+  mode: 'webrtc'
+  streamName: string
+  title: string
+}
+
+export interface StreamSourceMjpeg {
+  mode: 'mjpeg'
+  url: string
+  title: string
+}
+
+export interface StreamSourceUnsupported {
+  mode: 'unsupported'
+  reason: string
+  code: 'engine-missing' | 'no-source' | 'not-supported' | 'unknown'
+  installable: boolean
+}
+
+export type StreamSource = StreamSourceDemo | StreamSourceWebRtc | StreamSourceMjpeg | StreamSourceUnsupported
+
+export interface StreamSession {
+  deviceId: string
+  source: StreamSource
+  engine: VideoEngineStatus
+}
+
+export interface OnvifDiscoveryResult {
+  id: string
+  name: string
+  xaddr: string
+  host: string
+  manufacturer: string | null
+  model: string | null
+  scopes: string[]
+}
+
+export interface OnvifProfile {
+  token: string
+  name: string
+  width: number | null
+  height: number | null
+  encoding: string | null
+  fps: number | null
+  bitrate: number | null
+}
+
+export interface OnvifDeviceInfo {
+  manufacturer: string | null
+  model: string | null
+  firmware: string | null
+  serial: string | null
+}
+
+export interface OnvifProfilesResult {
+  device: OnvifDeviceInfo
+  profiles: OnvifProfile[]
+  selectedProfileToken: string | null
+  streamUrl: string | null
+  snapshotUrl: string | null
+}
+
+export interface OnvifCredentials {
+  username?: string
+  password?: string
+}
+
+export interface DiscoveryState {
+  scanning: boolean
+  startedAt: string | null
+  results: OnvifDiscoveryResult[]
+  error: string | null
+}
+
+export interface ShortcutState {
+  accelerator: string
+  registered: boolean
+  error: string | null
+}
+
+export interface AppPaths {
+  data: string
+  logs: string
+  engine: string
+}
+
+export interface Bootstrap {
+  role: WindowRole
+  deviceId: string | null
+  device: Device | null
+  devices: Device[]
+  settings: AppSettings
+  engine: VideoEngineStatus
+  shortcut: ShortcutState
+  version: string
+  platform: string
+  arch: string
+  paths: AppPaths
+  openDeviceIds: string[]
+  firstRun: boolean
+  pinned: boolean
+  settingsTarget: SettingsTarget | null
+}
+
+export interface TestConnectionResult {
+  ok: boolean
+  latencyMs: number | null
+  message: string
+}

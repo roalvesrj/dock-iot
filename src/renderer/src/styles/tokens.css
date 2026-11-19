@@ -1,0 +1,63 @@
+:root {
+  --d-font: 'Instrument Sans Variable', 'Instrument Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --d-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --d-bg: #070b10;
+  --d-bg-soft: #0a0f16;
+  --d-panel: #0e151e;
+  --d-panel-2: #121b25;
+  --d-panel-3: #17222e;
+  --d-line: rgba(232, 240, 248, 0.08);
+  --d-line-strong: rgba(232, 240, 248, 0.14);
+  --d-text: #e9eff6;
+  --d-text-soft: #b6c2d0;
+  --d-muted: #8493a5;
+  --d-faint: #5c6a7c;
+
+  --d-accent: #35d6c2;
+  --d-accent-strong: #7ff0e1;
+  --d-accent-soft: rgba(53, 214, 194, 0.12);
+  --d-accent-line: rgba(53, 214, 194, 0.38);
+  --d-ok: #47dba0;
+  --d-warn: #f4b94f;
+  --d-danger: #ff7a7a;
+
+  --d-dock-top: rgba(24, 34, 45, 0.97);
+  --d-dock-bottom: rgba(12, 18, 26, 0.97);
+  --d-dock-border: rgba(255, 255, 255, 0.1);
+  --d-shadow: 0 28px 70px rgba(0, 0, 0, 0.55), 0 4px 18px rgba(0, 0, 0, 0.35);
+  --d-shadow-soft: 0 18px 44px rgba(0, 0, 0, 0.38);
+
+  --d-radius-xl: 22px;
+  --d-radius-lg: 16px;
+  --d-radius-md: 12px;
+  --d-radius-sm: 9px;
+
+  --d-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+:root[data-theme='graphite'] {
+  --d-bg: #0b0c0e;
+  --d-bg-soft: #0f1114;
+  --d-panel: #14161a;
+  --d-panel-2: #191c21;
+  --d-panel-3: #20242b;
+  --d-line: rgba(240, 243, 248, 0.08);
+  --d-line-strong: rgba(240, 243, 248, 0.15);
+  --d-text: #f1f3f7;
+  --d-text-soft: #c2c7d1;
+  --d-muted: #8f97a5;
+  --d-faint: #666f7e;
+
+  --d-accent: #8fbaff;
+  --d-accent-strong: #c0d8ff;
+  --d-accent-soft: rgba(143, 186, 255, 0.12);
+  --d-accent-line: rgba(143, 186, 255, 0.4);
+  --d-ok: #5ad9a4;
+  --d-warn: #efb45c;
+  --d-danger: #ff8585;
+
+  --d-dock-top: rgba(30, 33, 38, 0.97);
+  --d-dock-bottom: rgba(13, 14, 17, 0.97);
+  --d-dock-border: rgba(255, 255, 255, 0.1);
+}

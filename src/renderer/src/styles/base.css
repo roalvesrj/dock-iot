@@ -1,0 +1,316 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  height: 100%;
+  margin: 0;
+  background: transparent;
+  overflow: hidden;
+}
+
+body {
+  font-family: var(--d-font);
+  color: var(--d-text);
+  font-size: 14px;
+  line-height: 1.5;
+  overflow: hidden;
+  overscroll-behavior: none;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+html[data-role='settings'] body {
+  background: var(--d-bg);
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+button {
+  color: inherit;
+}
+
+a {
+  color: var(--d-accent);
+  text-decoration: none;
+}
+
+a:hover {
+  text-decoration: underline;
+}
+
+::selection {
+  background: var(--d-accent-soft);
+  color: var(--d-text);
+}
+
+.drag-region {
+  -webkit-app-region: drag;
+}
+
+.no-drag {
+  -webkit-app-region: no-drag;
+}
+
+.mono {
+  font-family: var(--d-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.page-title,
+.empty-title,
+.dialog-title {
+  text-wrap: balance;
+}
+
+.page-sub,
+.section-copy,
+.empty-copy,
+.dialog-copy {
+  text-wrap: pretty;
+}
+
+.kbd {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 6px;
+  border: 1px solid var(--d-line-strong);
+  border-bottom-width: 2px;
+  border-radius: 6px;
+  font-family: var(--d-mono);
+  font-size: 10px;
+  color: var(--d-text-soft);
+  background: rgba(255, 255, 255, 0.04);
+}
+
+:focus-visible {
+  outline: 2px solid var(--d-accent);
+  outline-offset: 2px;
+}
+
+* {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+*::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+  display: none;
+}
+
+/* Vuetify is used for forms and dialogs; these overrides match the DockIoT shell. */
+.v-theme--dockiot {
+  --v-theme-background: 7, 11, 16;
+  --v-theme-surface: 14, 21, 30;
+  --v-theme-primary: 53, 214, 194;
+  --v-theme-on-primary: 6, 20, 18;
+}
+
+.v-overlay__scrim {
+  backdrop-filter: blur(3px);
+}
+
+.v-field {
+  border-radius: var(--d-radius-md) !important;
+  background: rgba(255, 255, 255, 0.025) !important;
+  transition: background-color 160ms ease;
+}
+
+.v-field:hover {
+  background: rgba(255, 255, 255, 0.04) !important;
+}
+
+.v-field--focused {
+  background: rgba(255, 255, 255, 0.045) !important;
+}
+
+.v-field--variant-outlined .v-field__outline__start,
+.v-field--variant-outlined .v-field__outline__end,
+.v-field--variant-outlined .v-field__outline__notch {
+  border-color: var(--d-line-strong);
+}
+
+.v-field--focused .v-field__outline__start,
+.v-field--focused .v-field__outline__end,
+.v-field--focused .v-field__outline__notch {
+  border-color: var(--d-accent);
+}
+
+.v-field-label {
+  color: var(--d-muted) !important;
+}
+
+.v-field input,
+.v-field textarea {
+  color: var(--d-text) !important;
+}
+
+.v-field input::placeholder,
+.v-field textarea::placeholder {
+  color: rgba(132, 147, 165, 0.62) !important;
+  opacity: 1;
+}
+
+.v-field__input {
+  font-size: 13.5px;
+}
+
+.v-messages__message {
+  color: var(--d-danger);
+  font-size: 11.5px;
+}
+
+.v-btn {
+  text-transform: none !important;
+  letter-spacing: 0 !important;
+  font-weight: 600;
+  border-radius: var(--d-radius-sm) !important;
+}
+
+.v-btn--variant-tonal {
+  background: rgba(255, 255, 255, 0.07) !important;
+}
+
+.v-dialog > .v-overlay__content {
+  border-radius: var(--d-radius-xl);
+  border: 1px solid var(--d-line-strong);
+  background: var(--d-panel) !important;
+  box-shadow: var(--d-shadow) !important;
+}
+
+.v-list {
+  background: transparent !important;
+}
+
+.v-list-item {
+  border-radius: var(--d-radius-sm) !important;
+}
+
+.v-list-item:hover {
+  background: rgba(255, 255, 255, 0.05) !important;
+}
+
+.v-list-item--active {
+  color: var(--d-accent) !important;
+  background: var(--d-accent-soft) !important;
+}
+
+.app-menu {
+  background: var(--d-panel-2) !important;
+  border: 1px solid var(--d-line-strong);
+  border-radius: 11px !important;
+  box-shadow: var(--d-shadow-soft) !important;
+  padding: 4px !important;
+  overflow: hidden;
+}
+
+.app-menu > .v-list,
+.app-menu .v-list {
+  background: transparent !important;
+  padding: 0 !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+
+.app-menu .v-list-item {
+  min-height: 34px;
+  padding: 0 9px !important;
+  border-radius: 7px !important;
+}
+
+.app-menu .v-list-item--two-line {
+  min-height: 46px;
+}
+
+.app-menu .v-list-item-title {
+  font-size: 11px !important;
+  font-weight: 550;
+  line-height: 1.25;
+}
+
+.app-menu .v-list-item-subtitle {
+  font-size: 9.5px !important;
+  line-height: 1.3;
+  opacity: 0.72;
+}
+
+.app-menu .v-list-item__prepend {
+  margin-inline-end: 8px;
+}
+
+.app-menu .v-list-item__prepend svg {
+  width: 14px;
+  height: 14px;
+  opacity: 0.82;
+}
+
+.app-menu .v-divider {
+  margin: 3px 4px;
+  border-color: var(--d-line);
+}
+
+.v-overlay__content > .v-list {
+  background: var(--d-panel-2) !important;
+  border: 1px solid var(--d-line-strong);
+  border-radius: 10px;
+  padding: 4px;
+  box-shadow: var(--d-shadow-soft);
+}
+
+.v-snackbar__wrapper {
+  border-radius: var(--d-radius-md) !important;
+  background: var(--d-panel-2) !important;
+  border: 1px solid var(--d-line-strong);
+  box-shadow: var(--d-shadow-soft) !important;
+}
+
+.v-switch .v-switch__track {
+  background: rgba(255, 255, 255, 0.16) !important;
+}
+
+.v-switch.v-switch--on .v-switch__track {
+  background: var(--d-accent) !important;
+}
+
+.v-slider-thumb__surface {
+  border: 2px solid var(--d-accent) !important;
+}
+
+.v-progress-linear__background {
+  background: rgba(255, 255, 255, 0.08) !important;
+}
+
+.v-tooltip > .v-overlay__content {
+  background: var(--d-panel-3) !important;
+  border: 1px solid var(--d-line-strong);
+  color: var(--d-text-soft) !important;
+  font-size: 11.5px;
+  border-radius: 7px;
+  padding: 5px 8px;
+}
+
+.v-selection-control__input > .v-icon {
+  color: var(--d-muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
