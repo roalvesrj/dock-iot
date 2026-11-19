@@ -24,6 +24,13 @@ export type EventsState = 'idle' | 'connecting' | 'subscribed' | 'unsupported' |
 
 export type EventSoundKind = 'off' | 'soft' | 'alert'
 
+export interface CategoryAlertSettings {
+  notify: boolean
+  sound: EventSoundKind
+}
+
+export type CategoryAlerts = Record<DeviceCategory, CategoryAlertSettings>
+
 export type WindowRole = 'dock' | 'device' | 'settings'
 
 export type ThemeName = 'midnight' | 'graphite'
@@ -122,7 +129,7 @@ export interface AppSettings {
   cameraWindowSize: CameraWindowSize
   globalShortcut: string
   monitorIntervalSec: number
-  eventSound: EventSoundKind
+  categoryAlerts: CategoryAlerts
   eventSoundVolume: number
 }
 

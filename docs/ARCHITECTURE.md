@@ -251,14 +251,15 @@ O main mantém o evento ativo por **6 s** desde o último disparo; `Start`/`Stop
 ### Renderer
 
 - `DeviceView` desenha uma borda de **1,6 px** com `conic-gradient` animado por `@property --motion-angle` (2,2 s lineares), acima da barra inferior, e uma pílula com ícone do tipo (`Footprints`, pessoa, veículo, som, sabotagem, alarme) no fim da barra de status.
-- `DockView` pulsa a categoria e toca um chime sintetizado em Web Audio (sem assets) conforme `settings.eventSound` (`off`, `soft`, `alert`) e `settings.eventSoundVolume`. O metadata `motionAlerts: false` silencia apenas aquela câmera.
+- `DockView` pulsa a categoria e toca um chime sintetizado em Web Audio (sem assets) conforme `settings.categoryAlerts[device.category].sound` (`off`, `soft`, `alert`) e `settings.eventSoundVolume`. O metadata `motionAlerts: false` silencia som e notificação daquela câmera.
+- `DockiotRuntime.notifyDeviceEvent` usa `Notification` do Electron para o toast do sistema quando `categoryAlerts[categoria].notify` está ligado. A notificação é silenciosa (`silent: true`), tem throttle de 2,5 s por dispositivo e abre a janela ao ser clicada.
 - `WebRtcFeed` só ativa a amostragem quando o status da câmera indica ausência de fonte nativa (`unsupported`, `error` ou `video`).
-- **Preferências → Eventos** permite trocar o som, ajustar volume e usar **Testar alerta** (`events:test`), que dispara `device:event` nas câmeras abertas para validar o caminho completo.
+- **Preferências → Eventos** permite configurar notificação e som por categoria, ajustar o volume e usar **Testar alerta** (`events:test`), que dispara `device:event` nas câmeras abertas para validar o caminho completo.
 
 ### Prova e cobertura
 
 - `parse.test.ts` cobre os formatos Dahua e ONVIF; `digestHttp.test.ts` reproduz o vetor RFC 2617; `deviceMonitor.test.ts` garante que mudanças de `eventsState` são transmitidas ao renderer.
-- `npm run verify:events` valida borda ativa, pílula, pulso do dock, hold de 6 s, persistência de som/volume e o fallback `events:video-motion`.
+- `npm run verify:events` valida borda ativa, pílula, pulso do dock, hold de 6 s, persistência de som/volume por categoria e o fallback `events:video-motion`.
 - Durante o desenvolvimento, duas câmeras Intelbras reais assinaram o stream Dahua com Digest. O stream entrega heartbeats; nenhum movimento real ocorreu nas janelas curtas de observação, então a chegada de um evento de movimento depende do detector estar habilitado no equipamento.
 
 ## Monitoramento

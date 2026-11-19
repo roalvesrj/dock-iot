@@ -1,4 +1,4 @@
-import type { AppSettings, DeviceCategory, DeviceStatus, SourceType } from './types'
+import type { AppSettings, CategoryAlerts, DeviceCategory, DeviceStatus, SourceType } from './types'
 
 export const APP_NAME = 'DockIoT'
 export const APP_ID = 'dev.dockiot.app'
@@ -28,6 +28,14 @@ export const SOURCE_LABELS: Record<SourceType, string> = {
   virtual: 'Virtual (monitorado)',
 }
 
+export const DEFAULT_CATEGORY_ALERTS: CategoryAlerts = {
+  camera: { notify: false, sound: 'soft' },
+  sensor: { notify: false, sound: 'soft' },
+  lighting: { notify: false, sound: 'soft' },
+  climate: { notify: false, sound: 'soft' },
+  network: { notify: false, sound: 'soft' }
+}
+
 export const DEFAULT_SETTINGS: AppSettings = {
   launchAtLogin: false,
   restoreOpenWindows: false,
@@ -38,7 +46,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   cameraWindowSize: 'large',
   globalShortcut: 'Alt+Shift+D',
   monitorIntervalSec: 15,
-  eventSound: 'soft',
+  categoryAlerts: DEFAULT_CATEGORY_ALERTS,
   eventSoundVolume: 0.65,
 }
 

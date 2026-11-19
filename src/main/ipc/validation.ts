@@ -46,7 +46,15 @@ export const settingsPatchSchema = z.object({
   cameraWindowSize: z.enum(['large', 'small']).optional(),
   globalShortcut: z.string().trim().min(3).max(48).optional(),
   monitorIntervalSec: z.number().int().min(5).max(120).optional(),
-  eventSound: z.enum(['off', 'soft', 'alert']).optional(),
+  categoryAlerts: z
+    .object({
+      camera: z.object({ notify: z.boolean(), sound: z.enum(['off', 'soft', 'alert']) }),
+      sensor: z.object({ notify: z.boolean(), sound: z.enum(['off', 'soft', 'alert']) }),
+      lighting: z.object({ notify: z.boolean(), sound: z.enum(['off', 'soft', 'alert']) }),
+      climate: z.object({ notify: z.boolean(), sound: z.enum(['off', 'soft', 'alert']) }),
+      network: z.object({ notify: z.boolean(), sound: z.enum(['off', 'soft', 'alert']) })
+    })
+    .optional(),
   eventSoundVolume: z.number().min(0).max(1).optional()
 })
 

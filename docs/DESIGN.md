@@ -85,7 +85,7 @@ Não há animação em loop no dock: o estado ativo é comunicado pelo preenchim
 - Clique na categoria **Câmeras** abre todas no tamanho configurado — **Grande** 540×416 ou **Pequeno** 360×280 — e normaliza qualquer janela grande/maximizada/tela cheia.
 - **Pinado:** a janela se ajusta à proporção da câmera e o vídeo ocupa a área inteira, sem barras nem corte. Nome, local e status permanecem sobre a imagem em chips translúcidos, com fundo mais claro que os controles; as ações aparecem no hover ou foco de teclado. Ao despinar, o chrome volta ao fluxo normal e a janela restaura o tamanho anterior.
 - Áudio: o botão só fica ativo quando existe faixa de áudio WebRTC. Sem faixa, aparece desabilitado com explicação. Câmeras com AAC podem usar **Transcodificar áudio** (Opus).
-- Evento: borda de 1,6 px com gradiente cônico percorrendo a imagem, acima da barra inferior. No fim da barra, uma pílula com ícone e rótulo do tipo (`Movimento`, `Pessoa`, `Veículo`, `Som`, `Sabotagem`, `Alarme`). O som do dock é opcional e configurável.
+- Evento: borda de 1,6 px com gradiente cônico percorrendo a imagem, acima da barra inferior. No fim da barra, uma pílula com ícone e rótulo do tipo (`Movimento`, `Pessoa`, `Veículo`, `Som`, `Sabotagem`, `Alarme`). Notificação do sistema e som são configuráveis por categoria; o volume é global.
 - Overlays: conectando, erro e motor ausente. Todos explicam o próximo passo.
 - Em tela cheia o chrome vira overlay e aparece no hover/`focus-within`.
 

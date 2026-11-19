@@ -16,8 +16,9 @@ Um dock flutuante para os dispositivos da sua rede. Câmeras IP primeiro; sensor
 - **Barra simplificada**: status e latência ficam na sobreposição inferior da imagem; o topo mostra nome, local com ícone e controles.
 - **Modo pinado** deixa o vídeo de ponta a ponta, sem barras: a janela se ajusta à proporção da câmera, o chrome e as ações aparecem no hover/foco, e nome + local + status ficam sobre a imagem em chips translúcidos permanentes.
 - **Áudio detectado por faixa WebRTC**: se não houver faixa, o botão fica desabilitado; se a câmera usar um codec incompatível, **Transcodificar áudio** converte para Opus via FFmpeg.
-- **Eventos de câmera** com borda fina animada percorrendo a imagem, pílula de evento na barra inferior e alerta sonoro opcional no dock.
+- **Eventos de câmera** com borda fina animada percorrendo a imagem, pílula de evento na barra inferior, som opcional no dock e notificação do sistema.
 - **Três fontes de eventos em cascata**: stream HTTP Dahua/Intelbras (`eventManager.cgi`), ONVIF PullPoint e detecção local de movimento por vídeo quando não há API ou credenciais — o evento fica ativo por ~6 s.
+- **Alertas por categoria**: notificação do sistema e som (Desligado/Suave/Alerta) independentes para Câmeras, Sensores, Iluminação, Clima e Rede, com volume global.
 - **Câmeras IP** com três modos de exibição:
   - `demo` — imagens de demonstração com HUD e timestamp;
   - `RTSP/ONVIF` — convertido localmente para WebRTC pelo go2rtc;
@@ -164,7 +165,13 @@ Quando um evento chega:
 - a categoria **Câmeras** no dock pulsa;
 - o evento permanece ativo por cerca de **6 s** após o último disparo.
 
-O som é opcional: **Preferências → Eventos** permite escolher **Desligado**, **Suave** ou **Alerta**, ajustar o volume e usar **Testar alerta** (dispara nas câmeras abertas ou na primeira câmera cadastrada). Cada câmera tem seu próprio interruptor **Alerta de movimento** no formulário de edição. O estado da sessão (`Dahua`, `ONVIF`, detecção por vídeo ou erro) aparece no mesmo formulário.
+As notificações e os sons são configurados **por categoria** em **Preferências → Eventos**:
+
+- **Notificação**: toast do sistema operacional. Clique na notificação abre a janela do dispositivo.
+- **Som**: **Desligado**, **Suave** ou **Alerta**, tocado no dock via Web Audio; o volume é global.
+- **Testar alerta** dispara o evento nas câmeras abertas (ou na primeira câmera cadastrada).
+
+Cada câmera também tem o interruptor **Alerta de movimento** no formulário de edição, que silencia som e notificação daquela câmera. A borda e a pílula continuam como alerta visual na janela. O estado da sessão (`Dahua`, `ONVIF`, detecção por vídeo ou erro) aparece no mesmo formulário.
 
 > Credenciais continuam apenas no cofre local e nunca vão para o renderer. O som é sintetizado localmente via Web Audio, sem arquivos ou serviços externos.
 

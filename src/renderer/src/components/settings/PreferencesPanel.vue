@@ -1,9 +1,17 @@
 <script setup lang="ts">
 import { computed, ref, shallowRef, watch } from 'vue'
 import { BellRing, FileText, FolderOpen, RotateCcw, Sparkles, Trash2 } from '@lucide/vue'
-import type { AppSettings, CameraWindowSize, EventSoundKind, ShortcutState, VideoEngineStatus } from '@shared/types'
-import { MONITOR_INTERVALS, SHORTCUT_PRESETS } from '@shared/constants'
+import type {
+  AppSettings,
+  CameraWindowSize,
+  CategoryAlertSettings,
+  DeviceCategory,
+  ShortcutState,
+  VideoEngineStatus
+} from '@shared/types'
+import { CATEGORY_LABELS, CATEGORY_ORDER, MONITOR_INTERVALS, SHORTCUT_PRESETS } from '@shared/constants'
 import { useToast } from '../../composables/useToast'
+import { CATEGORY_ICONS } from '../../utils/device'
 import { playEventSound, primeAudio } from '../../utils/sound'
 import SettingRow from './SettingRow.vue'
 import EngineCard from './EngineCard.vue'
@@ -28,6 +36,24 @@ const eventSoundItems = [
   { title: 'Suave', value: 'soft' },
   { title: 'Alerta', value: 'alert' }
 ] as const
+
+const categoryAlertItems = computed(() =>
+  CATEGORY_ORDER.map((category) => ({
+    category,
+    label: CATEGORY_LABELS[category],
+    icon: CATEGORY_ICONS[category]
+  }))
+)
+
+const soundPreview = computed(() => {
+  const cameraSound = props.settings.categoryAlerts.camera.sound
+  if (cameraSound !== 'off') return cameraSound
+  return (
+    CATEGORY_ORDER.map((category) => props.settings.categoryAlerts[category].sound).find(
+      (sound) => sound !== 'off'
+    ) ?? 'off'
+  )
+})
 
 const shortcutItems = computed(() => {
   const presets: string[] = [...SHORTCUT_PRESETS]
@@ -83,20 +109,32 @@ function setCameraWindowSize(value: CameraWindowSize): void {
   void update({ cameraWindowSize: value })
 }
 
-function setEventSound(value: unknown): void {
-  const kind = (value ?? 'off') as EventSoundKind
-  void update({ eventSound: kind })
-  if (kind === 'off') return
+function setCategoryNotify(category: DeviceCategory, value: unknown): void {
+  const next = {
+    ...props.settings.categoryAlerts,
+    [category]: { ...props.settings.categoryAlerts[category], notify: Boolean(value) }
+  }
+  void update({ categoryAlerts: next })
+}
+
+function setCategorySound(category: DeviceCategory, value: unknown): void {
+  const sound = (value ?? 'off') as CategoryAlertSettings['sound']
+  const next = {
+    ...props.settings.categoryAlerts,
+    [category]: { ...props.settings.categoryAlerts[category], sound }
+  }
+  void update({ categoryAlerts: next })
+  if (sound === 'off') return
   primeAudio()
-  playEventSound(kind, eventVolume.value / 100, { force: true })
+  playEventSound(sound, eventVolume.value / 100, { force: true })
 }
 
 function commitEventVolume(): void {
   const volume = eventVolume.value / 100
   void update({ eventSoundVolume: volume })
-  if (props.settings.eventSound === 'off') return
+  if (soundPreview.value === 'off') return
   primeAudio()
-  playEventSound(props.settings.eventSound, volume, { force: true })
+  playEventSound(soundPreview.value, volume, { force: true })
 }
 
 async function testEvent(): Promise<void> {
@@ -352,41 +390,64 @@ async function restoreDemos(): Promise<void> {
         <div>
           <h2 class="section-title">Eventos</h2>
           <p class="section-copy">
-            Quando uma câmera detecta movimento, uma borda fina percorre a imagem. O som é opcional e
-            toca apenas no dock deste computador.
+            Cada categoria pode mostrar uma notificação do sistema e tocar um som no dock. A borda e a
+            pílula na janela da câmera continuam como alerta visual.
           </p>
         </div>
       </div>
 
       <SettingRow
-        label="Som de alerta"
-        description="Escolha o timbre ou desligue o áudio mantendo a animação na imagem."
+        label="Alertas por categoria"
+        description="Notificação = toast do sistema. O som toca apenas no dock deste computador."
         stacked
       >
-        <div class="event-sound-row">
-          <VSelect
-            :model-value="settings.eventSound"
-            :items="eventSoundItems"
-            density="compact"
-            hide-details
-            class="event-sound-select"
-            @update:model-value="setEventSound"
-          />
-          <button
-            type="button"
-            class="btn sm"
-            :disabled="testingEvent"
-            @click="testEvent"
-          >
-            <BellRing :size="12" :stroke-width="1.9" />
-            {{ testingEvent ? 'Disparando…' : 'Testar alerta' }}
-          </button>
+        <div class="category-alerts-panel">
+          <div class="category-alerts">
+            <div class="category-alert-head">
+              <span>Categoria</span>
+              <span>Notificação</span>
+              <span>Som</span>
+            </div>
+            <div
+              v-for="item in categoryAlertItems"
+              :key="item.category"
+              class="category-alert-row"
+            >
+              <span class="category-alert-name">
+                <component :is="item.icon" :size="14" :stroke-width="1.8" />
+                {{ item.label }}
+              </span>
+              <div class="category-alert-toggle">
+                <ToggleSwitch
+                  :model-value="settings.categoryAlerts[item.category].notify"
+                  :label="`Notificação de ${item.label}`"
+                  @update:model-value="setCategoryNotify(item.category, $event)"
+                />
+              </div>
+              <VSelect
+                :model-value="settings.categoryAlerts[item.category].sound"
+                :items="eventSoundItems"
+                density="compact"
+                hide-details
+                class="category-sound-select"
+                @update:model-value="setCategorySound(item.category, $event)"
+              />
+            </div>
+          </div>
+
+          <div class="event-test-row">
+            <span class="event-test-hint">Dispara o alerta nas câmeras abertas.</span>
+            <button type="button" class="btn sm" :disabled="testingEvent" @click="testEvent">
+              <BellRing :size="12" :stroke-width="1.9" />
+              {{ testingEvent ? 'Disparando…' : 'Testar alerta' }}
+            </button>
+          </div>
         </div>
       </SettingRow>
 
       <SettingRow
         label="Volume do alerta"
-        description="Aplicado ao som escolhido acima."
+        description="Aplicado a todos os sons de categoria."
         stacked
       >
         <div class="slider-row">
@@ -395,7 +456,7 @@ async function restoreDemos(): Promise<void> {
             :min="0"
             :max="100"
             :step="5"
-            :disabled="settings.eventSound === 'off'"
+            :disabled="soundPreview === 'off'"
             hide-details
             @end="commitEventVolume"
           />
@@ -488,22 +549,6 @@ async function restoreDemos(): Promise<void> {
   width: 190px;
 }
 
-.event-sound-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-}
-
-.event-sound-select {
-  width: 150px;
-  flex: none;
-}
-
-.event-sound-select :deep(.v-field) {
-  min-height: 34px;
-}
-
 .size-toggle {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -587,6 +632,92 @@ async function restoreDemos(): Promise<void> {
 
 .size-meta {
   font-size: 8.5px;
+  color: var(--d-faint);
+}
+
+.category-alerts-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+}
+
+.category-alerts {
+  width: 100%;
+  border: 1px solid var(--d-line);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.category-alert-head,
+.category-alert-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 80px 118px;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 10px;
+}
+
+.category-alert-head {
+  border-bottom: 1px solid var(--d-line);
+  background: rgba(255, 255, 255, 0.02);
+  font-size: 9px;
+  color: var(--d-faint);
+}
+
+.category-alert-head span:nth-child(2),
+.category-alert-head span:nth-child(3) {
+  text-align: center;
+}
+
+.category-alert-row + .category-alert-row {
+  border-top: 1px solid var(--d-line);
+}
+
+.category-alert-name {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  font-size: 10.5px;
+  color: var(--d-text-soft);
+}
+
+.category-alert-name svg {
+  flex: none;
+  color: var(--d-muted);
+}
+
+.category-alert-toggle {
+  justify-self: center;
+}
+
+.category-sound-select {
+  width: 100%;
+}
+
+.category-sound-select :deep(.v-field) {
+  min-height: 30px;
+}
+
+.category-sound-select :deep(.v-field__input) {
+  font-size: 10.5px;
+  min-height: 30px;
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+.event-test-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  margin-top: 10px;
+}
+
+.event-test-hint {
+  font-size: 9.5px;
   color: var(--d-faint);
 }
 

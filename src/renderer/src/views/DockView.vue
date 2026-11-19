@@ -72,8 +72,10 @@ function handleCameraEvent(payload: CameraEventPayload): void {
     }
     if (!soundingIds.has(payload.deviceId)) {
       soundingIds.add(payload.deviceId)
-      if (device?.metadata.motionAlerts !== false) {
-        playEventSound(settings.value.eventSound, settings.value.eventSoundVolume)
+      const category = device?.category
+      const alert = category ? settings.value.categoryAlerts[category] : null
+      if (device?.metadata.motionAlerts !== false && alert && alert.sound !== 'off') {
+        playEventSound(alert.sound, settings.value.eventSoundVolume)
       }
     }
     return

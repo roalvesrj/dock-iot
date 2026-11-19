@@ -91,7 +91,16 @@ try {
   })
 
   await dock.evaluate(async () => {
-    await window.dockiot.settings.update({ eventSound: 'soft', eventSoundVolume: 0.7 })
+    await window.dockiot.settings.update({
+      categoryAlerts: {
+        camera: { notify: false, sound: 'soft' },
+        sensor: { notify: false, sound: 'off' },
+        lighting: { notify: false, sound: 'off' },
+        climate: { notify: false, sound: 'off' },
+        network: { notify: false, sound: 'off' }
+      },
+      eventSoundVolume: 0.7
+    })
     const device = await window.dockiot.devices.create({
       name: 'Evento Demo',
       category: 'camera',
@@ -169,20 +178,63 @@ try {
     'Categoria do dock continuou em movimento após o hold'
   )
 
-  await dock.evaluate(() => window.dockiot.settings.update({ eventSound: 'off' }))
+  await dock.evaluate(async () => {
+    const settings = await window.dockiot.settings.get()
+    await window.dockiot.settings.update({
+      categoryAlerts: {
+        ...settings.categoryAlerts,
+        camera: { ...settings.categoryAlerts.camera, sound: 'off' }
+      }
+    })
+  })
   const beforeSilent = await dock.evaluate(() => window.__oscillatorCount)
   await dock.evaluate(() => window.dockiot.events.test())
   await sleep(700)
   const afterSilent = await dock.evaluate(() => window.__oscillatorCount)
-  assert(afterSilent === beforeSilent, 'Som tocou mesmo com eventSound=off')
-  await dock.evaluate(() => window.dockiot.settings.update({ eventSound: 'soft' }))
+  assert(afterSilent === beforeSilent, 'Som tocou mesmo com camera.sound=off')
+  await dock.evaluate(async () => {
+    const settings = await window.dockiot.settings.get()
+    await window.dockiot.settings.update({
+      categoryAlerts: {
+        ...settings.categoryAlerts,
+        camera: { ...settings.categoryAlerts.camera, sound: 'soft' }
+      }
+    })
+  })
 
   const settings = await dock.evaluate(() => window.dockiot.settings.get())
-  assert(settings.eventSound === 'soft', `Som não persistiu: ${settings.eventSound}`)
+  assert(
+    settings.categoryAlerts.camera.sound === 'soft',
+    `Som da categoria não persistiu: ${settings.categoryAlerts.camera.sound}`
+  )
   assert(
     Math.abs(settings.eventSoundVolume - 0.7) < 0.001,
     `Volume não persistiu: ${settings.eventSoundVolume}`
   )
+
+  await dock.evaluate(async () => {
+    const current = await window.dockiot.settings.get()
+    await window.dockiot.settings.update({
+      categoryAlerts: {
+        ...current.categoryAlerts,
+        camera: { ...current.categoryAlerts.camera, notify: true }
+      }
+    })
+  })
+  const notifySettings = await dock.evaluate(() => window.dockiot.settings.get())
+  assert(
+    notifySettings.categoryAlerts.camera.notify === true,
+    'Notificação por categoria não persistiu'
+  )
+  await dock.evaluate(async () => {
+    const current = await window.dockiot.settings.get()
+    await window.dockiot.settings.update({
+      categoryAlerts: {
+        ...current.categoryAlerts,
+        camera: { ...current.categoryAlerts.camera, notify: false }
+      }
+    })
+  })
 
   const fallbackId = await dock.evaluate(async () => {
     const device = await window.dockiot.devices.create({
@@ -263,7 +315,7 @@ try {
     await dock.evaluate(async (id) => window.dockiot.devices.remove(id), created)
   }
 
-  console.log('OK: borda animada, pílula, categoria, hold e preferências de som.')
+  console.log('OK: borda animada, pílula, categoria, hold, som e notificação por categoria.')
   console.log(JSON.stringify({ frameStyle, realResults }, null, 2))
 } finally {
   await app.close().catch(() => undefined)

@@ -490,7 +490,7 @@ async function save(): Promise<void> {
                     <BellRing :size="11" :stroke-width="1.9" />
                     Alerta de movimento
                   </span>
-                  <span class="compat-desc">Borda animada e som no dock</span>
+                  <span class="compat-desc">Som e notificação do sistema</span>
                 </div>
                 <ToggleSwitch
                   :model-value="form.motionAlerts"

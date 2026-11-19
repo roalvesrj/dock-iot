@@ -12,6 +12,7 @@
 - [x] Detecção de áudio WebRTC + transcodificação AAC → Opus
 - [x] Eventos de movimento Dahua/Intelbras, ONVIF PullPoint e fallback por vídeo
 - [x] Borda animada na imagem, pílula de evento e alerta sonoro configurável
+- [x] Notificação do sistema e som configuráveis por categoria
 - [x] Tamanho das janelas de câmera configurável (grande/pequeno)
 - [x] Modo pinado ajusta a proporção da câmera sem cortar
 - [x] Descoberta ONVIF + perfis + URI RTSP

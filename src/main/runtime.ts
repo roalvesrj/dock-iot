@@ -1,10 +1,12 @@
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { app, dialog, globalShortcut, shell, type BrowserWindow } from 'electron'
+import { app, dialog, globalShortcut, Notification, shell, type BrowserWindow } from 'electron'
 import type {
   AppPaths,
   AppSettings,
   Bootstrap,
+  CameraEventPayload,
+  CategoryAlerts,
   Device,
   DeviceCategory,
   DeviceCommand,
@@ -18,7 +20,7 @@ import type {
   VideoEngineStatus,
   WindowRole
 } from '@shared/types'
-import { DEFAULT_SETTINGS } from '@shared/constants'
+import { CATEGORY_ORDER, DEFAULT_SETTINGS } from '@shared/constants'
 import { parseStreamUrl } from '@shared/url'
 import { closeDatabase, openDatabase } from './db/database'
 import { DevicesRepository, type StoredDevice } from './db/devices'
@@ -41,6 +43,30 @@ interface RuntimeOptions {
   iconPath: string
 }
 
+function soundKind(value: unknown): 'off' | 'soft' | 'alert' | null {
+  return value === 'off' || value === 'soft' || value === 'alert' ? value : null
+}
+
+function clampCategoryAlerts(base: AppSettings): CategoryAlerts {
+  const legacy = (base as unknown as { eventSound?: unknown }).eventSound
+  const fallback = soundKind(legacy) ?? 'soft'
+  const stored = (base as unknown as { categoryAlerts?: unknown }).categoryAlerts
+  const record = stored && typeof stored === 'object' ? (stored as Record<string, unknown>) : null
+  const alerts = {} as CategoryAlerts
+
+  for (const category of CATEGORY_ORDER) {
+    const entry = record?.[category]
+    const settings =
+      entry && typeof entry === 'object' ? (entry as Record<string, unknown>) : null
+    alerts[category] = {
+      notify: settings?.notify === true,
+      sound: soundKind(settings?.sound) ?? fallback
+    }
+  }
+
+  return alerts
+}
+
 function clampSettings(base: AppSettings): AppSettings {
   return {
     launchAtLogin: Boolean(base.launchAtLogin),
@@ -52,7 +78,7 @@ function clampSettings(base: AppSettings): AppSettings {
     cameraWindowSize: base.cameraWindowSize === 'small' ? 'small' : 'large',
     globalShortcut: base.globalShortcut?.trim() || DEFAULT_SETTINGS.globalShortcut,
     monitorIntervalSec: Math.min(120, Math.max(5, Math.round(base.monitorIntervalSec) || 15)),
-    eventSound: base.eventSound === 'off' || base.eventSound === 'alert' ? base.eventSound : 'soft',
+    categoryAlerts: clampCategoryAlerts(base),
     eventSoundVolume: Math.min(1, Math.max(0, Number(base.eventSoundVolume) || 0.65))
   }
 }
@@ -77,6 +103,7 @@ export class DockiotRuntime {
   private readonly settingsRepo: SettingsRepository
   private readonly layoutsRepo: WindowLayoutsRepository
   private settings: AppSettings
+  private readonly lastNotificationAt = new Map<string, number>()
   private shortcutState: ShortcutState = {
     accelerator: DEFAULT_SETTINGS.globalShortcut,
     registered: false,
@@ -117,7 +144,10 @@ export class DockiotRuntime {
 
     this.events = new CameraEventService({
       devices: this.devicesRepo,
-      onEvent: (payload) => this.windows?.broadcast('device:event', payload),
+      onEvent: (payload) => {
+        this.windows?.broadcast('device:event', payload)
+        this.notifyDeviceEvent(payload)
+      },
       onState: (deviceId, state, source, error) => {
         this.monitor.setEventsState(deviceId, state, source, error)
       },
@@ -150,7 +180,18 @@ export class DockiotRuntime {
 
   private loadSettings(): AppSettings {
     const stored = this.settingsRepo.getJson<Partial<AppSettings>>('app.settings')
-    return clampSettings({ ...DEFAULT_SETTINGS, ...(stored ?? {}) })
+    const merged = { ...DEFAULT_SETTINGS, ...(stored ?? {}) } as AppSettings & {
+      eventSound?: unknown
+      categoryAlerts?: unknown
+    }
+
+    // Configurações antigas tinham apenas eventSound global. Remove o default
+    // para que clampCategoryAlerts use esse valor como fallback por categoria.
+    if (!stored || !('categoryAlerts' in stored)) {
+      delete (merged as unknown as Record<string, unknown>).categoryAlerts
+    }
+
+    return clampSettings(merged)
   }
 
   private seedDemosIfNeeded(): void {
@@ -206,6 +247,56 @@ export class DockiotRuntime {
   getDevice(id: string): Device | null {
     const stored = this.devicesRepo.get(id)
     return stored ? this.toPublicDevice(stored) : null
+  }
+
+  private notifyDeviceEvent(payload: CameraEventPayload): void {
+    if (!payload.active || !Notification.isSupported()) return
+
+    const device = this.devicesRepo.get(payload.deviceId)
+    if (!device || device.metadata.motionAlerts === false) return
+
+    const alert = this.settings.categoryAlerts[device.category]
+    if (!alert?.notify) return
+
+    const now = Date.now()
+    if (now - (this.lastNotificationAt.get(device.id) ?? 0) < 2500) return
+    this.lastNotificationAt.set(device.id, now)
+
+    const label =
+      payload.type === 'person'
+        ? 'Pessoa detectada'
+        : payload.type === 'vehicle'
+          ? 'Veículo detectado'
+          : payload.type === 'sound'
+            ? 'Som detectado'
+            : payload.type === 'tamper'
+              ? 'Possível sabotagem'
+              : payload.type === 'alarm'
+                ? 'Alarme acionado'
+                : payload.type === 'motion'
+                  ? 'Movimento detectado'
+                  : 'Evento detectado'
+    const location =
+      typeof device.metadata.location === 'string' ? device.metadata.location.trim() : ''
+
+    try {
+      const notification = new Notification({
+        title: device.name,
+        body: [location, label].filter(Boolean).join(' · '),
+        icon: this.options.iconPath,
+        silent: true
+      })
+      notification.on('click', () => {
+        try {
+          this.windows.openDevice(device.id)
+        } catch {
+          // limite de janelas ou dispositivo removido
+        }
+      })
+      notification.show()
+    } catch {
+      // ambiente sem suporte a notificações nativas
+    }
   }
 
   getSettings(): AppSettings {
