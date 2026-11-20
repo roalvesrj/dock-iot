@@ -22,12 +22,41 @@ defineEmits<{
 const location = computed(() =>
   typeof props.device.metadata.location === 'string' ? props.device.metadata.location : null
 )
+
+const cloudOnly = computed(
+  () =>
+    props.device.sourceType === 'tuya' && props.device.metadata.tuya?.supportLocal === false
+)
+const statusTone = computed(() => {
+  if (cloudOnly.value) return 'cloud'
+  if (props.device.status.online === true) return 'online'
+  if (props.device.status.online === false) return 'offline'
+  return 'pending'
+})
+const statusTitle = computed(() => {
+  if (cloudOnly.value) return 'Somente nuvem — fora da rede local'
+  const status = props.device.status
+  const base =
+    status.online === true ? 'Online' : status.online === false ? 'Offline' : 'Verificando'
+  const latency = status.latencyMs !== null ? ` · ${Math.round(status.latencyMs)} ms` : ''
+  const error = status.error ? ` · ${status.error}` : ''
+  return `${base}${latency}${error}`
+})
 </script>
 
 <template>
   <header class="chrome drag-region">
     <div class="identity">
-      <span class="name">{{ device.name }}</span>
+      <span class="name">
+        <span
+          v-if="pinned"
+          class="pinned-status-dot"
+          :class="statusTone"
+          :title="statusTitle"
+          :aria-label="statusTitle"
+        />
+        <span class="name-text">{{ device.name }}</span>
+      </span>
       <span v-if="location" class="location" :title="location">
         <MapPin :size="10" :stroke-width="1.9" aria-hidden="true" />
         <span>{{ location }}</span>
@@ -106,13 +135,45 @@ const location = computed(() =>
 }
 
 .name {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
   font-size: 12.5px;
   font-weight: 650;
   letter-spacing: -0.01em;
   color: var(--d-text);
-  white-space: nowrap;
+}
+
+.name-text {
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pinned-status-dot {
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-radius: 999px;
+  background: var(--d-muted);
+}
+
+.pinned-status-dot.online {
+  background: var(--d-ok);
+  box-shadow: 0 0 6px rgba(71, 219, 160, 0.75);
+}
+
+.pinned-status-dot.offline {
+  background: var(--d-danger);
+}
+
+.pinned-status-dot.pending {
+  background: var(--d-warn);
+}
+
+.pinned-status-dot.cloud {
+  background: var(--d-muted);
 }
 
 .location {

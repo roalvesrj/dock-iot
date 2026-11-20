@@ -27,7 +27,7 @@ const CLIMATE_WIDTH = 380
 const CLIMATE_HEIGHT = 240
 const SENSOR_WIDTH = 280
 const SENSOR_HEIGHT = 168
-const LIGHT_WIDTH = 340
+const LIGHT_WIDTH = 360
 const LIGHT_HEIGHT = 200
 const LIGHT_SINGLE_WIDTH = 280
 const LIGHT_SINGLE_HEIGHT = 176
@@ -657,8 +657,7 @@ export class WindowManager {
     for (const id of [...this.deviceWindows.keys()]) this.closeDevice(id)
   }
 
-  setPinned(deviceId: string, pinned: boolean, aspect?: number): void {
-    const window = this.deviceWindows.get(deviceId)
+  setPinned(deviceId: string, pinned: boolean, aspect?: number): void {    const window = this.deviceWindows.get(deviceId)
     if (!window || window.isDestroyed()) return
 
     const device = this.deps.listDevices().find((item) => item.id === deviceId)
@@ -699,6 +698,17 @@ export class WindowManager {
       window.setBounds(restore)
       this.deps.layouts.save(deviceId, restore)
     }
+  }
+
+  fitDeviceContent(deviceId: string, height: number, pinned: boolean): void {
+    const window = this.deviceWindows.get(deviceId)
+    if (!window || window.isDestroyed()) return
+    const bounds = window.getBounds()
+    const chrome = pinned ? 34 : 43
+    const nextHeight = Math.min(2000, Math.max(100, Math.ceil(height + chrome)))
+    if (Math.abs(bounds.height - nextHeight) <= 2) return
+    window.setBounds({ ...bounds, height: nextHeight })
+    this.deps.layouts.save(deviceId, { ...bounds, height: nextHeight, pinned })
   }
 
   private applyPinnedAspect(deviceId: string, window: BrowserWindow): void {

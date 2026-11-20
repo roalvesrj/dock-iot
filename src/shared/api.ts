@@ -114,6 +114,7 @@ export interface DockiotApi {
     toggleFullscreen: () => Promise<boolean>
     toggleMaximize: () => Promise<boolean>
     setPinned: (pinned: boolean, aspect?: number) => Promise<void>
+    fitContent: (height: number, pinned: boolean) => Promise<void>
     onFullscreen: (listener: (payload: FullscreenPayload) => void) => Unsubscribe
     onMaximized: (listener: (payload: MaximizedPayload) => void) => Unsubscribe
     onOpenWindows: (listener: (payload: OpenWindowsPayload) => void) => Unsubscribe

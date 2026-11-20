@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, shallowRef, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, shallowRef, useTemplateRef, watch } from 'vue'
 import {
   Activity,
   Camera,
@@ -327,6 +327,28 @@ async function togglePinned(): Promise<void> {
   const aspect = next ? currentCameraAspect() : null
   lastPinAspect = aspect
   await window.dockiot.windows.setPinned(next, aspect ?? undefined)
+  if (next && !isCamera.value) await fitPinnedContent()
+}
+
+async function fitPinnedContent(): Promise<void> {
+  await nextTick()
+  const panel = document.querySelector<HTMLElement>('.panel')
+  if (!panel) return
+  const style = getComputedStyle(panel)
+  const children = Array.from(panel.children).filter((element) => {
+    const childStyle = getComputedStyle(element)
+    return childStyle.display !== 'none' && childStyle.position !== 'absolute'
+  })
+  let height = parseFloat(style.paddingTop) + parseFloat(style.paddingBottom)
+  for (const child of children) {
+    const childStyle = getComputedStyle(child)
+    height += child.getBoundingClientRect().height
+    const marginTop = parseFloat(childStyle.marginTop)
+    const marginBottom = parseFloat(childStyle.marginBottom)
+    if (Number.isFinite(marginTop)) height += marginTop
+    if (Number.isFinite(marginBottom)) height += marginBottom
+  }
+  await window.dockiot.windows.fitContent(Math.ceil(height), pinned.value)
 }
 
 watch(
@@ -451,7 +473,8 @@ onBeforeUnmount(() => {
     class="device-window"
     :class="{
       'is-fullscreen': fullscreen,
-      'is-pinned-overlay': pinned,
+      'is-pinned-overlay': pinned && isCamera,
+      'is-pinned-panel': pinned && !isCamera,
       'is-compact': isCompact
     }"
   >
@@ -781,6 +804,48 @@ onBeforeUnmount(() => {
 .is-pinned-overlay :deep(.chrome:has(:focus-visible) .controls) {
   opacity: 1;
   transform: none;
+  pointer-events: auto;
+}
+
+.is-pinned-panel :deep(.chrome) {
+  height: 34px;
+  padding: 0 8px 0 6px;
+  border-bottom: 0;
+  background: none;
+}
+
+.is-pinned-panel :deep(.identity) {
+  gap: 6px;
+}
+
+.is-pinned-panel :deep(.name) {
+  padding: 5px 9px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(20, 31, 44, 0.86);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+}
+
+.is-pinned-panel :deep(.location),
+.is-pinned-panel :deep(.demo-chip) {
+  display: none;
+}
+
+.is-pinned-panel :deep(.panel-head) {
+  display: none;
+}
+
+.is-pinned-panel :deep(.controls) {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 160ms ease;
+}
+
+.is-pinned-panel :deep(.chrome:hover .controls),
+.is-pinned-panel :deep(.chrome:focus-within .controls) {
+  opacity: 1;
   pointer-events: auto;
 }
 

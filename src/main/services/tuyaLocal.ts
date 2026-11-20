@@ -21,6 +21,9 @@ interface DeviceGroup {
   stopped: boolean
   timer: NodeJS.Timeout | null
   retryTimer: NodeJS.Timeout | null
+  connecting: Promise<void> | null
+  op: Promise<void>
+  failures: number
 }
 
 const PROTOCOL_VERSIONS = ['3.3', '3.4', '3.5', '3.1'] as const
@@ -245,7 +248,10 @@ export class TuyaLocalService {
         version: tuya.protocolVersion ?? '3.3',
         stopped: false,
         timer: null,
-        retryTimer: null
+        retryTimer: null,
+        connecting: null,
+        op: Promise.resolve(),
+        failures: 0
       }
       for (const row of rows) {
         this.options.onStatus(row.id, null, 'Conectando localmente…')
@@ -275,20 +281,42 @@ export class TuyaLocalService {
     code?: string
   ): Promise<void> {
     const group = this.findGroup(deviceId)
-    if (!group?.device) throw new Error('Dispositivo Tuya não está conectado')
+    if (!group) throw new Error('Dispositivo Tuya não está conectado')
     const device = this.options.devices.get(deviceId)
     if (!device) throw new Error('Dispositivo não encontrado')
     const cid = device.metadata.tuya?.nodeId
+
+    const send = (): Promise<void> =>
+      this.exclusive(group, async () => {
+        if (!group.device) throw new Error('Dispositivo Tuya não está conectado')
+        await withTimeout(
+          group.device.set({
+            multiple: true,
+            data: { [String(dp)]: value },
+            cid
+          }),
+          5000,
+          'Tempo esgotado ao enviar comando Tuya'
+        )
+      })
+
     try {
-      await withTimeout(
-        group.device.set({
-          multiple: true,
-          data: { [String(dp)]: value },
-          cid
-        }),
-        5000,
-        'Tempo esgotado ao enviar comando Tuya'
-      )
+      if (!group.device) await this.connectGroup(group)
+      try {
+        await send()
+      } catch {
+        // A conexão pode ter caído durante o comando: reconecta e tenta uma vez.
+        const current = group.device
+        group.device = null
+        try {
+          current?.disconnect()
+        } catch {
+          // ignora
+        }
+        await this.connectGroup(group)
+        await send()
+      }
+
       const telemetryCode =
         code && !['switch', 'switch_1', 'switch_led', 'switch_1_1'].includes(code)
           ? code
@@ -329,7 +357,29 @@ export class TuyaLocalService {
     }
   }
 
-  private async connectGroup(group: DeviceGroup): Promise<void> {
+  private connectGroup(group: DeviceGroup): Promise<void> {
+    if (group.connecting) return group.connecting
+    group.connecting = this.doConnectGroup(group).finally(() => {
+      group.connecting = null
+    })
+    return group.connecting
+  }
+
+  private async exclusive<T>(group: DeviceGroup, task: () => Promise<T>): Promise<T> {
+    const previous = group.op
+    let release!: () => void
+    group.op = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    await previous
+    try {
+      return await task()
+    } finally {
+      release()
+    }
+  }
+
+  private async doConnectGroup(group: DeviceGroup): Promise<void> {
     if (group.stopped || this.stopped) return
     if (!group.keyValue) {
       for (const row of group.rows) {
@@ -398,6 +448,7 @@ export class TuyaLocalService {
         if (!probe?.dps) throw new Error('Sem resposta de DPs')
         group.device = device
         group.version = version
+        group.failures = 0
         this.options.onTelemetry(probeRow.id, telemetryFor(probeRow, probe.dps))
         this.options.onStatus(probeRow.id, true, null)
         await this.pollGroup(group)
@@ -422,62 +473,81 @@ export class TuyaLocalService {
   private async pollGroup(group: DeviceGroup): Promise<void> {
     if (!group.device || group.stopped || this.stopped) return
 
-    // Filhos Zigbee usam cid; o hub em si pode não expor DPs próprios.
-    const children = group.rows.filter((row) => Boolean(row.metadata.tuya?.nodeId))
-    const targets = children.length > 0 ? children : group.rows
-
-    let successes = 0
-    let lastError: string | null = null
-
-    for (const row of targets) {
+    await this.exclusive(group, async () => {
       if (!group.device || group.stopped || this.stopped) return
-      try {
-        const result = (await withTimeout(
-          group.device.get({
-            schema: true,
-            cid: row.metadata.tuya?.nodeId
-          }),
-          3000,
-          'Tempo esgotado na leitura local'
-        )) as { dps?: Record<string, unknown> } | null
-        if (!result?.dps) {
-          this.options.onStatus(row.id, false, 'Sem resposta de DPs')
-          continue
+
+      // Filhos Zigbee usam cid; o hub em si pode não expor DPs próprios.
+      const children = group.rows.filter((row) => Boolean(row.metadata.tuya?.nodeId))
+      const targets = children.length > 0 ? children : group.rows
+
+      let successes = 0
+      let lastError: string | null = null
+      const failed: Array<{ id: string; message: string }> = []
+
+      for (const row of targets) {
+        if (!group.device || group.stopped || this.stopped) return
+        try {
+          const result = (await withTimeout(
+            group.device.get({
+              schema: true,
+              cid: row.metadata.tuya?.nodeId
+            }),
+            4000,
+            'Tempo esgotado na leitura local'
+          )) as { dps?: Record<string, unknown> } | null
+          if (!result?.dps) {
+            failed.push({ id: row.id, message: 'Sem resposta de DPs' })
+            continue
+          }
+          this.options.onTelemetry(row.id, telemetryFor(row, result.dps))
+          this.options.onStatus(row.id, true, null)
+          successes += 1
+        } catch (error) {
+          const message = error instanceof Error ? error.message : 'Falha na leitura local'
+          lastError = message
+          failed.push({ id: row.id, message })
         }
-        this.options.onTelemetry(row.id, telemetryFor(row, result.dps))
-        this.options.onStatus(row.id, true, null)
-        successes += 1
-      } catch (error) {
-        lastError = error instanceof Error ? error.message : 'Falha na leitura local'
-        this.options.onStatus(row.id, false, lastError)
       }
-    }
 
-    if (successes === 0) {
-      // Nenhum dispositivo respondeu: a conexão provavelmente caiu.
+      if (successes === 0) {
+        group.failures += 1
+        if (group.failures < 2) {
+          // Primeira falha: mantém o status atual e tenta de novo em 2 s.
+          // Evita piscar offline durante um comando ou uma leitura isolada.
+          group.timer = setTimeout(() => {
+            void this.pollGroup(group)
+          }, 2000)
+          group.timer.unref?.()
+          return
+        }
+        for (const row of group.rows) {
+          this.options.onStatus(row.id, false, lastError ?? 'Sem resposta local')
+        }
+        const device = group.device
+        group.device = null
+        try {
+          device?.disconnect()
+        } catch {
+          // ignora
+        }
+        group.timer = null
+        this.scheduleRetry(group, 10_000)
+        return
+      }
+
+      group.failures = 0
+      for (const failure of failed) {
+        this.options.onStatus(failure.id, false, failure.message)
+      }
       for (const row of group.rows) {
-        this.options.onStatus(row.id, false, lastError ?? 'Sem resposta local')
+        if (!targets.includes(row)) this.options.onStatus(row.id, true, null)
       }
-      const device = group.device
-      group.device = null
-      try {
-        device?.disconnect()
-      } catch {
-        // ignora
-      }
-      group.timer = null
-      this.scheduleRetry(group, 10_000)
-      return
-    }
 
-    for (const row of group.rows) {
-      if (!targets.includes(row)) this.options.onStatus(row.id, true, null)
-    }
-
-    group.timer = setTimeout(() => {
-      void this.pollGroup(group)
-    }, 5000)
-    group.timer.unref?.()
+      group.timer = setTimeout(() => {
+        void this.pollGroup(group)
+      }, 5000)
+      group.timer.unref?.()
+    })
   }
 
   private scheduleRetry(group: DeviceGroup, delay: number): void {

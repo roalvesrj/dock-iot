@@ -179,6 +179,15 @@ export function registerIpc(runtime: DockiotRuntime): void {
       .parse(input)
     if (role?.deviceId) runtime.windows.setPinned(role.deviceId, parsed.pinned, parsed.aspect)
   })
+  handle('windows:fit-content', (event, input) => {
+    const role = runtime.windows.getRole(event.sender.id)
+    const parsed = z
+      .object({ height: z.number().min(80).max(2000), pinned: z.boolean() })
+      .parse(input)
+    if (role?.deviceId) {
+      runtime.windows.fitDeviceContent(role.deviceId, parsed.height, parsed.pinned)
+    }
+  })
 
   handle('app:quit', () => runtime.quit())
   handle('app:open-external', (_event, input) => runtime.openExternal(externalUrlSchema.parse(input)))

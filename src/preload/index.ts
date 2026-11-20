@@ -89,6 +89,8 @@ const api: DockiotApi = {
     toggleMaximize: () => invoke<boolean>('windows:maximize'),
     setPinned: (pinned: boolean, aspect?: number) =>
       invoke<void>('windows:pinned', { pinned, aspect }),
+    fitContent: (height: number, pinned: boolean) =>
+      invoke<void>('windows:fit-content', { height, pinned }),
     onFullscreen: (listener) => subscribe('window:fullscreen', listener),
     onMaximized: (listener) => subscribe('window:maximized', listener),
     onOpenWindows: (listener) => subscribe('windows:open', listener)
