@@ -19,6 +19,7 @@ Este documento descreve como o DockIoT está montado, quais são os limites entr
 │        ├─ TuyaLocalService       TCP 6668 3.1–3.5, hub via cid, telemetria/comandos                 │
 │        ├─ RokuService            ECP HTTP 8060, status, app ativo, keypress e launch                 │
 │        ├─ SmartTvDiscovery       ECP + SSDP + mDNS, agrega Smart TVs por marca                       │
+│        ├─ StarlinkService        gRPC-Web 9201, status/telemetria local do dish                      │
 │        ├─ WindowManager          dock, janelas de dispositivo, configurações                         │
 │        └─ IPC handlers           validação zod, broadcast de eventos                                  │
 │                                                                                                      │
@@ -321,7 +322,15 @@ O `RokuService` mantém um poll por dispositivo Roku a cada 6 s:
 
 Comandos usam `POST /keypress/<tecla>` e `POST /launch/<appId>`. A lista de apps vem de `GET /query/apps`. O modo **Limited** do Roku retorna 403 para apps/keypress/launch; o serviço traduz para uma mensagem que explica como mudar para **Default**. O modo **Disabled** derruba o ECP e o dispositivo fica offline.
 
-O host é validado como IPv4 privado ou nome `.local` antes de qualquer requisição. A janela usa `MediaPanel` (380×460 para Roku com controle; 360×240 para status de outras marcas). Quando o Roku fica offline, o painel esconde o controle e os apps e mostra um estado “Roku desligado”. Samsung, LG, Android TV e Apple TV são cadastradas com os dados da descoberta e monitoradas por TCP; o controle remoto por marca exige pareamento/protocolo específico e entra nas próximas etapas. A aba **Descoberta** executa Smart TVs, ONVIF e Tuya em paralelo.
+O host é validado como IPv4 privado ou nome `.local` antes de qualquer requisição. A janela usa `MediaPanel` (380×460 para Roku com controle; 360×240 para status de outras marcas). Quando o Roku fica offline, o painel esconde o controle e os apps e mostra um estado “Roku desligado”. Samsung, LG, Android TV e Apple TV são cadastradas com os dados da descoberta e monitoradas por TCP; o controle remoto por marca exige pareamento/protocolo específico e entra nas próximas etapas. A aba **Descoberta** executa Smart TVs, ONVIF, Tuya e Starlink em paralelo.
+
+## Starlink
+
+A Starlink é consultada localmente em `http://192.168.100.1:9201` usando gRPC-Web no serviço `SpaceX.API.Device.Device/Handle`. O `StarlinkService` monta `get_status` (campo 1004 do `Request`) e `get_history` (campo 1007), lê os frames gRPC-Web e decodifica `DishGetStatusResponse` (campo 2004) e `DishGetHistoryResponse` (campo 2006) sem dependências externas de protobuf. O modelo segue a integração oficial do Home Assistant (`starlink_grpc`).
+
+Campos usados: device info/estado, throughput down/up, latência, drop rate, obstrução, stow, Ethernet, alertas, software e router. O histórico traz 900 amostras de 1 s (15 min): médias de 5 min para latência/queda, potência instantânea e bytes de download/upload no período. O status é derivado de stow/disablement/obstrução. A telemetria alimenta `StarlinkPanel` (360×260) na categoria Rede. A integração é **somente leitura**: reboot, stow/unstow e configuração não são expostos.
+
+Como não há hardware de todas as marcas de TV para testar, o `DiagnosticsLogger` grava `userData/logs/dockiot.log` com eventos de descoberta, polling e comandos (credenciais redigidas). O usuário pode abrir a pasta em **Configurações → Sobre → Logs**.
 
 ## Monitoramento
 

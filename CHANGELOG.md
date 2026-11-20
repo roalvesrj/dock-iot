@@ -13,6 +13,8 @@ Todas as mudanças relevantes deste projeto são registradas aqui.
 - Aba **Descoberta** unificada: o mesmo **Escanear rede** procura Smart TVs, câmeras ONVIF e dispositivos Tuya, com botão **Adicionar** direto no resultado e atalho para a aba Tuya.
 - Aviso claro quando o Roku está em **Limited mode**, com o caminho para liberar o controle em **Default**.
 - Janela de Smart TV dedicada (380×460 para Roku com controle; 360×240 para status de outras marcas).
+- Descoberta e card da **Starlink** na categoria Rede: gRPC-Web local em `192.168.100.1:9201`, com status, download/upload, latência (atual e 5 min), obstrução, potência, consumo de dados em 15 min, outages, uptime, hardware/software e alertas. Modelo inspirado na integração oficial do Home Assistant (`starlink_grpc`). Somente leitura.
+- Log de diagnóstico em `userData/logs/dockiot.log` para descoberta/polling de Smart TV, Roku e Starlink, com redação de credenciais.
 
 ### Segurança
 
