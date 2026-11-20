@@ -296,7 +296,7 @@ O status `tuya:status` mostra `state` (`disabled`, `awaiting-scan`, `authenticat
 
 `TuyaLocalService` agrupa dispositivos por host + gateway e abre **uma conexão por hub**. Cada grupo usa `tuyapi` (3.1–3.5, handshake 3.4/3.5 e `cid` para subdispositivos) para ler DPs a cada 5 s. DPs conhecidos viram telemetria (`power`, `brightness`, `temperature`, `humidity`, `battery`, `contact`, `motion`, `co2`, `watts`, `volts`, `amps`); os demais são preservados pelo código DP. Comandos `set-power` usam `metadata.tuya.powerDp` e `cid`; comandos `set-dp` acionam canais extras (`switch_2`, `switch_3`). O polling consulta cada filho separadamente e só reconecta o grupo quando nenhum alvo responde.
 
-O renderer classifica os DPs de switch em controles por canal (luzes/tomadas), converte `contact` em Aberto/Fechado e exibe bateria como porcentagem + barra fina colorida. Sensores abrem em uma janela compacta (300×308), com o cabeçalho sem localização/chip para preservar o nome.
+O renderer usa layouts compactos por categoria: luzes/tomadas mostram um botão de power por canal (símbolo + texto, com auto-flow); sensores de contato mostram um chip Aberto/Fechado; sensores de temperatura/umidade mostram dois cartões lado a lado, cada um com valor e gráfico na cor da métrica; hubs sem telemetria usam um cartão de status de 260×140. A bateria aparece como uma pílula no cabeçalho (porcentagem + barra fina colorida). Nenhum cartão tem scroll. Todas as janelas podem ser pinadas como as câmeras.
 
 Se a conexão local falhar, o dispositivo permanece no catálogo com status local de erro e a nuvem **não** é usada como fallback automático. Câmeras Tuya ainda não têm pipeline de vídeo local.
 

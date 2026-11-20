@@ -200,7 +200,7 @@ A nuvem é usada **somente** ao autenticar/sincronizar; não há polling da nuve
 
 Durante a sincronização a DockIoT também faz uma descoberta UDP na rede local (`tuyapi`, portas 6666/6667) para trocar o IP público informado pela nuvem pelo IP de LAN de cada dispositivo. Filhos Zigbee herdam o IP do hub. Dispositivos que não aparecem na rede local ficam como **somente nuvem** e não entram no polling local.
 
-Luzes e tomadas expõem um interruptor por canal (`switch`, `switch_2`, `switch_3`…) usando o DP correspondente. O painel do dispositivo mostra o estado de contato como **Aberto/Fechado**, a bateria em porcentagem com uma barra fina colorida (verde ≥ 50%, âmbar ≥ 20%, vermelho abaixo) e, para sensores, uma janela compacta de 300×308. A aba Tuya traz um **Diagnóstico local** com o estado e o erro de cada dispositivo.
+Luzes e tomadas expõem um botão de power por canal (`switch`, `switch_2`, `switch_3`…), com o nome do canal abaixo do símbolo. Sensores de contato mostram **Aberto/Fechado** em um chip; sensores de temperatura/umidade mostram dois cartões lado a lado com valor e gráfico na cor da métrica. A bateria fica como uma pílula no cabeçalho (porcentagem + barra fina: verde ≥ 50%, âmbar ≥ 20%, vermelho abaixo). As janelas são compactas (contato 280×168, clima 380×240, luz 340×200, hub 260×140), sem scroll, e podem ser pinadas como as câmeras. A aba Tuya traz um **Diagnóstico de comunicação** com todos os dispositivos que não estão online, incluindo câmeras, e o motivo de cada um.
 
 Se a chave local estiver ausente ou o dispositivo não responder, ele continua listado na categoria correta, com o status local indicando a falha. Nenhum dado de nuvem é enviado de volta.
 

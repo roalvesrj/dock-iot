@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { Bell, Cloud, CloudOff, QrCode, RefreshCw, ShieldCheck, Unplug } from '@lucide/vue'
 import type { Device, TuyaCloudStatus } from '@shared/types'
+import { SOURCE_LABELS } from '@shared/constants'
 import { useToast } from '../../composables/useToast'
 import StatusDot from '../StatusDot.vue'
 
@@ -19,6 +20,7 @@ const userCode = ref('')
 const busy = ref<'login' | 'sync' | 'logout' | null>(null)
 const localError = ref<string | null>(null)
 const tuyaDevices = ref<Device[]>([])
+const allDevices = ref<Device[]>([])
 let timer: number | null = null
 let pollAttempts = 0
 let polling = false
@@ -34,13 +36,43 @@ const cloudOnly = computed(
   () =>
     tuyaDevices.value.filter((device) => device.metadata.tuya?.supportLocal === false).length
 )
-const diagDevices = computed(() =>
-  [...tuyaDevices.value].sort((a, b) => {
-    const rank = (device: Device): number =>
-      device.status.online === true ? 0 : device.metadata.tuya?.supportLocal === false ? 2 : 1
-    return rank(a) - rank(b) || a.name.localeCompare(b.name)
-  })
+
+function reasonFor(device: Device): string {
+  if (device.isDemo) return 'Demonstração'
+  if (device.sourceType === 'tuya') {
+    if (device.metadata.tuya?.supportLocal === false) {
+      return 'Somente nuvem — fora da rede local'
+    }
+    if (device.status.error) return device.status.error
+    if (device.status.online === null) return 'Aguardando primeira leitura local'
+    return 'Sem resposta local'
+  }
+  if (device.status.error) return device.status.error
+  if (device.status.online === null) return 'Aguardando sonda de rede'
+  return 'Offline'
+}
+
+const diagnostics = computed(() =>
+  allDevices.value
+    .filter(
+      (device) =>
+        device.status.online !== true ||
+        (device.sourceType === 'tuya' && device.metadata.tuya?.supportLocal === false)
+    )
+    .map((device) => ({ device, reason: reasonFor(device) }))
+    .sort((a, b) => {
+      const rank = (device: Device): number => {
+        if (device.metadata.tuya?.supportLocal === false) return 0
+        if (device.status.online === false) return 1
+        return 2
+      }
+      return rank(a.device) - rank(b.device) || a.device.name.localeCompare(b.device.name)
+    })
 )
+
+function sourceLabel(device: Device): string {
+  return SOURCE_LABELS[device.sourceType] ?? device.sourceType
+}
 
 const cloudTone = computed(() => {
   switch (status.value.state) {
@@ -114,6 +146,7 @@ async function refreshStatus(): Promise<void> {
 
 async function refreshDevices(): Promise<void> {
   const devices = await window.dockiot.devices.list()
+  allDevices.value = devices
   tuyaDevices.value = devices.filter((device) => device.sourceType === 'tuya')
 }
 
@@ -212,9 +245,16 @@ onMounted(() => {
   }))
   unsubscribers.push(
     window.dockiot.devices.onChanged(({ devices }) => {
+      allDevices.value = devices
       tuyaDevices.value = devices.filter((device) => device.sourceType === 'tuya')
     }),
     window.dockiot.devices.onStatus(({ deviceId, status }) => {
+      const allIndex = allDevices.value.findIndex((device) => device.id === deviceId)
+      if (allIndex !== -1) {
+        const allCopy = [...allDevices.value]
+        allCopy[allIndex] = { ...allCopy[allIndex], status }
+        allDevices.value = allCopy
+      }
       const index = tuyaDevices.value.findIndex((device) => device.id === deviceId)
       if (index === -1) return
       const copy = [...tuyaDevices.value]
@@ -291,36 +331,35 @@ onBeforeUnmount(() => {
           há polling da nuvem em segundo plano.
         </div>
 
-        <details v-if="deviceCount" class="tuya-diag">
+        <details v-if="diagnostics.length" class="tuya-diag" open>
           <summary>
-            <span>Diagnóstico local</span>
-            <span class="mono">{{ localOnline }}/{{ deviceCount }} online</span>
+            <span>Diagnóstico de comunicação</span>
+            <span class="mono">{{ diagnostics.length }} pendente(s)</span>
           </summary>
           <ul class="tuya-diag-list">
-            <li v-for="device in diagDevices" :key="device.id">
+            <li v-for="item in diagnostics" :key="item.device.id">
               <StatusDot
                 :state="
-                  device.status.online === true
-                    ? 'online'
-                    : device.status.online === false
-                      ? 'offline'
-                      : 'pending'
+                  item.device.status.online === false
+                    ? 'offline'
+                    : 'pending'
                 "
                 :size="6"
               />
-              <span class="diag-name">{{ device.name }}</span>
-              <span class="diag-host mono">{{ device.host ?? '—' }}</span>
-              <span class="diag-state">
-                {{
-                  device.metadata.tuya?.supportLocal === false
-                    ? 'Somente nuvem'
-                    : device.status.error ??
-                      (device.status.online === true ? 'OK' : 'Aguardando')
-                }}
+              <span class="diag-name">{{ item.device.name }}</span>
+              <span class="diag-host mono">{{ item.device.host ?? '—' }}</span>
+              <span class="diag-state" :title="`${sourceLabel(item.device)} · ${item.reason}`">
+                {{ sourceLabel(item.device) }} · {{ item.reason }}
               </span>
             </li>
           </ul>
         </details>
+        <div
+          v-else-if="deviceCount"
+          class="inline-note is-success tuya-note"
+        >
+          Todos os dispositivos estão respondendo localmente.
+        </div>
       </template>
 
       <ol v-else class="tuya-flow">

@@ -21,6 +21,8 @@
   --d-ok: #47dba0;
   --d-warn: #f4b94f;
   --d-danger: #ff7a7a;
+  --d-temp: #f4a54f;
+  --d-humidity: #6fb7ff;
 
   --d-dock-top: rgba(24, 34, 45, 0.97);
   --d-dock-bottom: rgba(12, 18, 26, 0.97);
@@ -56,6 +58,8 @@
   --d-ok: #5ad9a4;
   --d-warn: #efb45c;
   --d-danger: #ff8585;
+  --d-temp: #efb45c;
+  --d-humidity: #8fbaff;
 
   --d-dock-top: rgba(30, 33, 38, 0.97);
   --d-dock-bottom: rgba(13, 14, 17, 0.97);

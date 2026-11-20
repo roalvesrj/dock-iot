@@ -69,7 +69,7 @@ const unsubscribers: Array<() => void> = []
 let sessionToken = 0
 
 const isCamera = computed(() => device.value?.category === 'camera')
-const isCompact = computed(() => device.value?.category === 'sensor')
+const isCompact = computed(() => Boolean(device.value && device.value.category !== 'camera'))
 const source = computed(() => session.value?.source ?? null)
 const showLoading = computed(
   () =>
@@ -451,7 +451,7 @@ onBeforeUnmount(() => {
     class="device-window"
     :class="{
       'is-fullscreen': fullscreen,
-      'is-pinned-overlay': pinned && isCamera,
+      'is-pinned-overlay': pinned,
       'is-compact': isCompact
     }"
   >

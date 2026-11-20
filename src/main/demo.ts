@@ -131,8 +131,7 @@ export function buildDemoTelemetry(metadata: DeviceMetadata): DeviceTelemetry {
       return {
         values: {
           contact: 'Fechada',
-          battery: jitter(92, 2),
-          temperature: jitter(22.8, 0.8, 1)
+          battery: jitter(92, 2)
         },
         updatedAt: now()
       }

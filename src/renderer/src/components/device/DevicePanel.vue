@@ -1,17 +1,17 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { Droplets, Power, Thermometer } from '@lucide/vue'
 import type { Device, DeviceCategory } from '@shared/types'
 import { deviceAddress, formatLatency, formatMetricValue, relativeTime, CATEGORY_ICONS, statusText } from '../../utils/device'
 import { useToast } from '../../composables/useToast'
 import Sparkline from './Sparkline.vue'
 import StatusDot from '../StatusDot.vue'
-import ToggleSwitch from '../ToggleSwitch.vue'
 
 const props = defineProps<{ device: Device }>()
 
 const { push } = useToast()
 const busy = ref(false)
-const history = ref<number[]>([])
+const metricHistory = ref<Record<string, number[]>>({})
 
 const METRIC_META: Record<string, { label: string; unit?: string }> = {
   temperature: { label: 'Temperatura', unit: '°C' },
@@ -39,7 +39,7 @@ const METRIC_META: Record<string, { label: string; unit?: string }> = {
 
 const PREFERRED: Record<DeviceCategory, string[]> = {
   camera: ['bitrateMbps', 'fps'],
-  sensor: ['contact', 'motion', 'smoke', 'smoke_state', 'temperature', 'co2', 'battery'],
+  sensor: ['contact', 'motion', 'smoke', 'smoke_state', 'temperature', 'co2'],
   lighting: ['power', 'brightness', 'watts'],
   climate: ['temperature', 'humidity', 'co2'],
   network: ['downloadMbps', 'clients', 'uploadMbps', 'uptimeHours']
@@ -69,6 +69,36 @@ const isSensor = computed(() => props.device.category === 'sensor')
 const isTuya = computed(() => props.device.sourceType === 'tuya')
 const isLighting = computed(() => props.device.category === 'lighting')
 
+const temperatureValue = computed(() =>
+  typeof values.value.temperature === 'number' ? values.value.temperature : null
+)
+const humidityValue = computed(() =>
+  typeof values.value.humidity === 'number' ? values.value.humidity : null
+)
+const co2Value = computed(() =>
+  typeof values.value.co2 === 'number' ? values.value.co2 : null
+)
+const wattsValue = computed(() =>
+  typeof values.value.watts === 'number' ? values.value.watts : null
+)
+
+const hasTemperature = computed(() => temperatureValue.value !== null)
+const hasHumidity = computed(() => humidityValue.value !== null)
+
+const layout = computed<'climate' | 'lighting' | 'state' | 'status' | 'default'>(() => {
+  if (isLighting.value) return 'lighting'
+  if (props.device.category === 'climate') return 'climate'
+  if (isSensor.value) {
+    const stateKeys = ['contact', 'motion', 'smoke', 'smoke_state', 'alarm']
+    if (stateKeys.includes(primaryKey.value ?? '')) return 'state'
+    if (hasTemperature.value || hasHumidity.value || co2Value.value !== null) return 'climate'
+    return 'state'
+  }
+  if (hasTemperature.value || hasHumidity.value || co2Value.value !== null) return 'climate'
+  if (props.device.category === 'network') return 'status'
+  return 'default'
+})
+
 const primaryKey = computed(() => {
   const preferred = PREFERRED[props.device.category].find((key) => key in values.value)
   if (preferred) return preferred
@@ -81,9 +111,6 @@ const primaryValue = computed(() =>
 const primaryMeta = computed(() =>
   primaryKey.value ? (METRIC_META[primaryKey.value] ?? { label: primaryKey.value }) : null
 )
-const primaryNumeric = computed(() =>
-  typeof primaryValue.value === 'number' ? primaryValue.value : null
-)
 
 const contactOpen = (value: unknown): boolean =>
   value === true || (typeof value === 'string' && /abert/i.test(value))
@@ -95,7 +122,11 @@ const primaryDisplay = computed(() => {
   const value = primaryValue.value
   if (value === null || value === undefined) return '—'
   if (key === 'contact') {
-    if (typeof value === 'string') return value
+    if (typeof value === 'string') {
+      if (/abert/i.test(value)) return 'Aberto'
+      if (/fech/i.test(value)) return 'Fechado'
+      return value
+    }
     return contactOpen(value) ? 'Aberto' : 'Fechado'
   }
   if (key === 'motion') {
@@ -121,64 +152,6 @@ const primaryTone = computed(() => {
   }
   return 'neutral'
 })
-
-const showBigReading = computed(() => {
-  if (!isSensor.value) return true
-  return primaryKey.value === 'temperature' || primaryKey.value === 'co2'
-})
-
-const chartKey = computed(() => {
-  if (primaryNumeric.value !== null && primaryKey.value !== 'battery') return primaryKey.value
-  return (
-    keys.value.find(
-      (key) =>
-        key !== 'power' &&
-        key !== 'battery' &&
-        SECONDARY_METRICS.has(key) &&
-        typeof values.value[key] === 'number'
-    ) ?? null
-  )
-})
-
-const chartNumeric = computed(() => {
-  if (!chartKey.value) return null
-  const value = values.value[chartKey.value]
-  return typeof value === 'number' ? value : null
-})
-
-const chartLabel = computed(() =>
-  chartKey.value ? (METRIC_META[chartKey.value]?.label ?? chartKey.value) : ''
-)
-
-const chartValues = computed(() => {
-  if (chartNumeric.value === null) return []
-  return history.value.length >= 2
-    ? history.value
-    : [chartNumeric.value, chartNumeric.value]
-})
-
-const showChart = computed(
-  () =>
-    chartNumeric.value !== null &&
-    chartKey.value !== 'battery' &&
-    !(isSensor.value && !showBigReading.value)
-)
-
-const secondary = computed(() =>
-  keys.value
-    .filter(
-      (key) =>
-        SECONDARY_METRICS.has(key) &&
-        key !== primaryKey.value &&
-        (!showChart.value || key !== chartKey.value)
-    )
-    .map((key) => ({
-      key,
-      label: METRIC_META[key]?.label ?? key,
-      unit: METRIC_META[key]?.unit ?? '',
-      value: formatMetricValue(values.value[key])
-    }))
-)
 
 const batteryLevel = computed(() =>
   typeof values.value.battery === 'number' ? Math.round(values.value.battery) : null
@@ -217,23 +190,58 @@ const switchControls = computed<SwitchControl[]>(() => {
     return {
       dp: dp.id,
       code: dp.code,
-      label: dps.length > 1 ? `Canal ${index + 1}` : 'Acionar',
+      label: dps.length > 1 ? `Canal ${index + 1}` : 'Luz',
       value,
       main
     }
   })
 })
 
-const showTuyaSwitches = computed(() => switchControls.value.length > 0)
-const showDemoPower = computed(
-  () => props.device.isDemo && isLighting.value && 'power' in values.value
+const showChannels = computed(
+  () => switchControls.value.length > 0 || (props.device.isDemo && isLighting.value)
 )
+const demoPowerOn = computed(() => values.value.power !== false)
 
-const powerOn = computed(() => {
-  const value = values.value.power
-  if (typeof value === 'boolean') return value
-  return props.device.metadata.power !== false
+const chips = computed(() => {
+  const result: Array<{ value: string; unit: string }> = []
+  if (layout.value === 'climate') {
+    if (co2Value.value !== null) {
+      result.push({ value: formatMetricValue(co2Value.value), unit: 'ppm CO₂' })
+    }
+    return result
+  }
+  if (layout.value === 'state') {
+    if (temperatureValue.value !== null) {
+      result.push({ value: formatMetricValue(temperatureValue.value), unit: '°C' })
+    }
+    if (humidityValue.value !== null) {
+      result.push({ value: formatMetricValue(humidityValue.value), unit: '%' })
+    }
+    return result
+  }
+  if (layout.value === 'lighting' && wattsValue.value !== null) {
+    result.push({ value: formatMetricValue(wattsValue.value), unit: 'W' })
+  }
+  return result
 })
+
+const secondary = computed(() =>
+  keys.value
+    .filter(
+      (key) =>
+        SECONDARY_METRICS.has(key) &&
+        key !== 'co2' &&
+        key !== 'temperature' &&
+        key !== 'humidity' &&
+        key !== 'watts'
+    )
+    .map((key) => ({
+      key,
+      label: METRIC_META[key]?.label ?? key,
+      unit: METRIC_META[key]?.unit ?? '',
+      value: formatMetricValue(values.value[key])
+    }))
+)
 
 const address = computed(() => deviceAddress(props.device))
 const icon = computed(() => CATEGORY_ICONS[props.device.category])
@@ -250,52 +258,46 @@ const dotState = computed(() =>
       ? 'offline'
       : 'pending'
 )
+const latency = computed(() =>
+  props.device.status.latencyMs === null ? null : formatLatency(props.device.status.latencyMs)
+)
 
-const pauseWarning = computed(() => {
-  if (isCloudOnly.value) {
-    return 'Fora da rede local: o catálogo e o estado vêm apenas da nuvem.'
-  }
-  if (props.device.status.error) return props.device.status.error
-  if (props.device.isDemo) {
-    return isSensor.value ? null : 'Dados simulados para explorar a interface'
-  }
-  if (keys.value.length === 0) return 'Sem métricas — monitorando apenas a disponibilidade'
-  return null
+const reason = computed(() => {
+  if (isCloudOnly.value) return 'Fora da rede local — somente nuvem.'
+  return props.device.status.error
 })
 
-let lastChartKey: string | null = null
+function historyFor(key: string, fallback: number | null): number[] {
+  const history = metricHistory.value[key]
+  if (history && history.length >= 2) return history
+  if (fallback === null) return [0, 0]
+  return [fallback, fallback]
+}
 
 watch(
-  () => [props.device.telemetry, chartKey.value] as const,
-  ([telemetry, key]) => {
-    if (!telemetry || !key) {
-      history.value = []
-      lastChartKey = null
-      return
+  () => props.device.telemetry,
+  (telemetry) => {
+    if (!telemetry) return
+    const next = { ...metricHistory.value }
+    for (const [key, value] of Object.entries(telemetry.values)) {
+      if (typeof value === 'number') {
+        next[key] = [...(next[key] ?? []), value].slice(-24)
+      }
     }
-    if (key !== lastChartKey) {
-      history.value = []
-      lastChartKey = key
-    }
-    const value = telemetry.values[key]
-    if (typeof value !== 'number') {
-      history.value = []
-      return
-    }
-    history.value = [...history.value, value].slice(-30)
+    metricHistory.value = next
   },
   { immediate: true }
 )
 
-async function toggleControl(control: SwitchControl, value: boolean | null): Promise<void> {
+async function toggleControl(control: SwitchControl): Promise<void> {
   if (busy.value) return
   busy.value = true
   try {
     await window.dockiot.devices.command(
       props.device.id,
       control.main
-        ? { type: 'set-power', value: Boolean(value) }
-        : { type: 'set-dp', dp: control.dp, code: control.code, value: Boolean(value) }
+        ? { type: 'set-power', value: !control.value }
+        : { type: 'set-dp', dp: control.dp, code: control.code, value: !control.value }
     )
   } catch (error) {
     push(error instanceof Error ? error.message : 'Não foi possível alterar o dispositivo', 'error')
@@ -304,13 +306,13 @@ async function toggleControl(control: SwitchControl, value: boolean | null): Pro
   }
 }
 
-async function toggleDemo(value: boolean | null): Promise<void> {
+async function toggleDemo(): Promise<void> {
   if (busy.value) return
   busy.value = true
   try {
     await window.dockiot.devices.command(props.device.id, {
       type: 'set-power',
-      value: Boolean(value)
+      value: !demoPowerOn.value
     })
   } catch (error) {
     push(error instanceof Error ? error.message : 'Não foi possível alterar a luz', 'error')
@@ -321,99 +323,125 @@ async function toggleDemo(value: boolean | null): Promise<void> {
 </script>
 
 <template>
-  <div class="panel" :class="{ 'is-compact': isSensor }">
-    <div class="panel-head">
+  <div class="panel" :class="`layout-${layout}`">
+    <header class="panel-head">
       <span class="category-tile" aria-hidden="true">
-        <component :is="icon" :size="16" :stroke-width="1.8" />
+        <component :is="icon" :size="14" :stroke-width="1.9" />
       </span>
       <div class="panel-status">
-        <StatusDot :state="dotState" :size="7" />
+        <StatusDot :state="dotState" :size="6" />
         <span>{{ statusLabel }}</span>
-        <span class="divider" />
-        <span class="mono">{{ formatLatency(device.status.latencyMs) }}</span>
+        <template v-if="latency">
+          <span class="divider" />
+          <span class="mono latency">{{ latency }}</span>
+        </template>
+      </div>
+      <div
+        v-if="batteryLevel !== null"
+        class="battery-pill"
+        :class="`is-${batteryTone}`"
+        :title="`Bateria ${batteryLevel}%`"
+        :aria-label="`Bateria ${batteryLevel}%`"
+      >
+        <span class="battery-track" aria-hidden="true">
+          <span class="battery-fill" :style="{ width: `${batteryLevel}%` }" />
+        </span>
+        <span class="battery-value mono">{{ batteryLevel }}%</span>
+      </div>
+    </header>
+
+    <p v-if="reason" class="reason">{{ reason }}</p>
+
+    <div v-if="layout === 'climate'" class="metric-cards" :class="{ 'is-dual': hasTemperature && hasHumidity }">
+      <div v-if="hasTemperature" class="metric-card is-temp">
+        <div class="metric-card-head">
+          <span class="metric-card-label">Temperatura</span>
+          <Thermometer :size="12" :stroke-width="2" aria-hidden="true" />
+        </div>
+        <div class="metric-card-value mono">
+          {{ formatMetricValue(temperatureValue ?? 0) }}<small>°C</small>
+        </div>
+        <Sparkline
+          :values="historyFor('temperature', temperatureValue)"
+          :height="30"
+          color="var(--d-temp)"
+        />
+      </div>
+      <div v-if="hasHumidity" class="metric-card is-humidity">
+        <div class="metric-card-head">
+          <span class="metric-card-label">Umidade</span>
+          <Droplets :size="12" :stroke-width="2" aria-hidden="true" />
+        </div>
+        <div class="metric-card-value mono">
+          {{ formatMetricValue(humidityValue ?? 0) }}<small>%</small>
+        </div>
+        <Sparkline
+          :values="historyFor('humidity', humidityValue)"
+          :height="30"
+          color="var(--d-humidity)"
+        />
       </div>
     </div>
 
-    <div v-if="primaryMeta" class="reading" :class="`is-${primaryTone}`">
-      <span class="reading-label">{{ primaryMeta.label }}</span>
-      <div v-if="showBigReading" class="reading-value mono">
-        <span>{{ primaryDisplay }}</span>
-        <span v-if="primaryMeta.unit" class="reading-unit">{{ primaryMeta.unit }}</span>
-      </div>
-      <div v-else class="state-chip" :class="`is-${primaryTone}`">
+    <div v-else-if="layout === 'lighting'" class="channel-grid">
+      <button
+        v-for="control in switchControls"
+        :key="control.dp"
+        type="button"
+        class="channel"
+        :class="{ 'is-on': control.value }"
+        :aria-pressed="control.value"
+        :aria-label="`${control.label}: ${control.value ? 'ligado' : 'desligado'}`"
+        :disabled="busy"
+        @click="toggleControl(control)"
+      >
+        <Power :size="16" :stroke-width="2.1" aria-hidden="true" />
+        <span class="channel-label">{{ control.label }}</span>
+      </button>
+      <button
+        v-if="showChannels && !switchControls.length"
+        type="button"
+        class="channel"
+        :class="{ 'is-on': demoPowerOn }"
+        :aria-pressed="demoPowerOn"
+        aria-label="Acionar luz"
+        :disabled="busy"
+        @click="toggleDemo"
+      >
+        <Power :size="16" :stroke-width="2.1" aria-hidden="true" />
+        <span class="channel-label">Luz</span>
+      </button>
+    </div>
+
+    <div v-else-if="layout === 'state'" class="state-row">
+      <span class="state-label">{{ primaryMeta?.label ?? 'Estado' }}</span>
+      <span class="state-chip" :class="`is-${primaryTone}`">
         <span class="state-dot" aria-hidden="true" />
         {{ primaryDisplay }}
-      </div>
+      </span>
     </div>
 
-    <div v-else class="reading empty">
+    <div v-else-if="layout === 'default'" class="reading empty">
       <span class="reading-label">{{ device.category === 'camera' ? 'Fluxo de vídeo' : 'Disponibilidade' }}</span>
       <div class="reading-value mono">{{ device.status.online ? 'Online' : 'Aguardando' }}</div>
     </div>
 
-    <div v-if="showTuyaSwitches" class="switches">
-      <div v-for="control in switchControls" :key="control.dp" class="switch-row">
-        <div class="switch-copy">
-          <span class="switch-label">{{ control.label }}</span>
-          <span class="switch-hint">Comando local Tuya</span>
-        </div>
-        <ToggleSwitch
-          :model-value="control.value"
-          :disabled="busy"
-          :label="control.label"
-          @update:model-value="toggleControl(control, $event)"
-        />
-      </div>
+    <div v-if="chips.length" class="chip-row">
+      <span v-for="chip in chips" :key="chip.unit" class="mini-chip">
+        <b>{{ chip.value }}</b>{{ chip.unit }}
+      </span>
     </div>
 
-    <div v-else-if="showDemoPower" class="switches">
-      <div class="switch-row">
-        <div class="switch-copy">
-          <span class="switch-label">Acionar luz</span>
-          <span class="switch-hint">Comando local de demonstração</span>
-        </div>
-        <ToggleSwitch
-          :model-value="powerOn"
-          :disabled="busy"
-          label="Acionar luz"
-          @update:model-value="toggleDemo"
-        />
-      </div>
+    <div v-if="secondary.length" class="chip-row">
+      <span v-for="metric in secondary" :key="metric.key" class="mini-chip">
+        {{ metric.label }} <b>{{ metric.value }}</b>{{ metric.unit }}
+      </span>
     </div>
 
-    <div v-if="batteryLevel !== null" class="battery-card" :class="`is-${batteryTone}`">
-      <div class="battery-head">
-        <span class="battery-label">Bateria</span>
-        <span class="battery-value mono">{{ batteryLevel }}<small>%</small></span>
-      </div>
-      <div class="battery-track" aria-hidden="true">
-        <span class="battery-fill" :style="{ width: `${batteryLevel}%` }" />
-      </div>
-    </div>
-
-    <div v-if="showChart" class="chart">
-      <div class="chart-head">
-        <span class="chart-label">{{ chartLabel }}</span>
-      </div>
-      <Sparkline
-        :values="chartValues"
-        :height="isSensor ? 26 : 42"
-      />
-    </div>
-
-    <div v-if="secondary.length" class="metrics">
-      <div v-for="metric in secondary" :key="metric.key" class="metric">
-        <span class="metric-label">{{ metric.label }}</span>
-        <span class="metric-value mono">{{ metric.value }}<span v-if="metric.unit" class="metric-unit">{{ metric.unit }}</span></span>
-      </div>
-    </div>
-
-    <div class="panel-foot">
+    <footer class="panel-foot">
       <span class="foot-address mono">{{ address }}</span>
-      <span class="foot-seen">Atualizado {{ relativeTime(device.telemetry?.updatedAt ?? device.status.lastSeenAt) }}</span>
-    </div>
-
-    <p v-if="pauseWarning" class="pause-warning">{{ pauseWarning }}</p>
+      <span class="foot-seen">{{ relativeTime(device.telemetry?.updatedAt ?? device.status.lastSeenAt) }}</span>
+    </footer>
   </div>
 </template>
 
@@ -423,32 +451,24 @@ async function toggleDemo(value: boolean | null): Promise<void> {
   height: 100%;
   display: flex;
   flex-direction: column;
-  padding: 16px 18px 14px;
+  padding: 11px 13px 10px;
   background:
-    radial-gradient(90% 120% at 100% 0%, rgba(53, 214, 194, 0.07), transparent 55%),
+    radial-gradient(90% 120% at 100% 0%, rgba(53, 214, 194, 0.06), transparent 55%),
     linear-gradient(180deg, #0e161f, #090e14);
-  overflow: auto;
-}
-
-.panel.is-compact {
-  padding: 12px 14px 11px;
+  overflow: hidden;
 }
 
 .panel-head {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin-bottom: 18px;
-}
-
-.is-compact .panel-head {
-  margin-bottom: 12px;
+  gap: 6px;
+  margin-bottom: 10px;
 }
 
 .category-tile {
-  width: 27px;
-  height: 27px;
-  border-radius: 8px;
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
   display: grid;
   place-items: center;
   color: var(--d-accent);
@@ -460,86 +480,262 @@ async function toggleDemo(value: boolean | null): Promise<void> {
 .panel-status {
   display: flex;
   align-items: center;
-  gap: 6px;
-  font-size: 10.5px;
+  gap: 5px;
+  font-size: 10px;
   color: var(--d-muted);
   min-width: 0;
+  flex: 1;
+}
+
+.panel-status > span:nth-child(2) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .divider {
   width: 1px;
-  height: 10px;
+  height: 9px;
   background: var(--d-line);
+  flex: none;
 }
 
-.reading {
+.latency {
+  font-size: 8.5px;
+  color: var(--d-faint);
+}
+
+.battery-pill {
   display: flex;
-  flex-direction: column;
-  gap: 2px;
+  align-items: center;
+  gap: 5px;
+  flex: none;
 }
 
-.reading-label {
-  font-size: 11px;
+.battery-track {
+  display: block;
+  width: 28px;
+  height: 3px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.09);
+  overflow: hidden;
+}
+
+.battery-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--d-ok);
+  transition: width 320ms var(--d-ease);
+}
+
+.battery-value {
+  font-size: 9px;
   color: var(--d-muted);
 }
 
-.reading-value {
+.battery-pill.is-ok .battery-value {
+  color: var(--d-ok);
+}
+
+.battery-pill.is-warn .battery-value,
+.battery-pill.is-warn .battery-fill {
+  color: var(--d-warn);
+  background: var(--d-warn);
+}
+
+.battery-pill.is-danger .battery-value,
+.battery-pill.is-danger .battery-fill {
+  color: var(--d-danger);
+  background: var(--d-danger);
+}
+
+.reason {
+  margin: -4px 0 8px;
+  font-size: 8.5px;
+  line-height: 1.35;
+  color: var(--d-faint);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.metric-cards {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+
+.metric-cards.is-dual {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+
+.metric-card {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 8px 9px 5px;
+  border: 1px solid var(--d-line);
+  border-radius: 10px;
+  min-width: 0;
+}
+
+.metric-card.is-temp {
+  border-color: rgba(244, 165, 79, 0.22);
+  background: linear-gradient(180deg, rgba(244, 165, 79, 0.09), rgba(244, 165, 79, 0.015));
+}
+
+.metric-card.is-humidity {
+  border-color: rgba(111, 183, 255, 0.22);
+  background: linear-gradient(180deg, rgba(111, 183, 255, 0.09), rgba(111, 183, 255, 0.015));
+}
+
+.metric-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  color: var(--d-muted);
+}
+
+.metric-card-label {
+  font-size: 9px;
+  font-weight: 550;
+  letter-spacing: 0.01em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.metric-card.is-temp .metric-card-head {
+  color: var(--d-temp);
+}
+
+.metric-card.is-humidity .metric-card-head {
+  color: var(--d-humidity);
+}
+
+.metric-card-value {
   display: flex;
   align-items: baseline;
-  gap: 6px;
-  font-size: 44px;
-  line-height: 1.05;
-  letter-spacing: -0.04em;
+  gap: 3px;
+  font-size: 25px;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
   color: var(--d-text);
-  font-weight: 500;
 }
 
-.is-compact .reading-value {
-  font-size: 30px;
-}
-
-.reading.empty .reading-value {
-  font-size: 28px;
-  letter-spacing: -0.02em;
-}
-
-.reading-unit {
-  font-size: 14px;
+.metric-card-value small {
+  font-size: 10px;
+  color: var(--d-muted);
   letter-spacing: 0;
-  color: var(--d-accent);
-  font-weight: 500;
+}
+
+.metric-card :deep(.sparkline) {
+  margin-top: 2px;
+}
+
+.channel-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-content: flex-start;
+}
+
+.channel {
+  flex: 1 1 70px;
+  min-width: 64px;
+  min-height: 58px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 6px 4px;
+  border: 1px solid var(--d-line);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.02);
+  color: var(--d-muted);
+  cursor: pointer;
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease,
+    transform 120ms ease;
+}
+
+.channel:hover {
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--d-text-soft);
+}
+
+.channel:active {
+  transform: scale(0.97);
+}
+
+.channel:focus-visible {
+  outline: 2px solid var(--d-accent);
+  outline-offset: 2px;
+}
+
+.channel.is-on {
+  color: var(--d-accent-strong);
+  border-color: var(--d-accent-line);
+  background: var(--d-accent-soft);
+  box-shadow: 0 0 14px rgba(53, 214, 194, 0.12);
+}
+
+.channel:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.channel-label {
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.state-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.state-label {
+  font-size: 10.5px;
+  color: var(--d-muted);
 }
 
 .state-chip {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  align-self: flex-start;
-  margin-top: 2px;
-  padding: 5px 12px;
+  padding: 6px 13px;
   border-radius: 999px;
   border: 1px solid var(--d-line-strong);
   background: rgba(255, 255, 255, 0.04);
   color: var(--d-text-soft);
   font-size: 16px;
-  font-weight: 600;
+  font-weight: 650;
   letter-spacing: -0.01em;
 }
 
 .state-chip.is-ok {
-  border-color: rgba(71, 219, 160, 0.28);
+  border-color: rgba(71, 219, 160, 0.3);
   background: rgba(71, 219, 160, 0.1);
   color: var(--d-ok);
 }
 
 .state-chip.is-warn {
-  border-color: rgba(244, 185, 79, 0.3);
+  border-color: rgba(244, 185, 79, 0.32);
   background: rgba(244, 185, 79, 0.1);
   color: var(--d-warn);
 }
 
 .state-chip.is-danger {
-  border-color: rgba(255, 122, 122, 0.3);
+  border-color: rgba(255, 122, 122, 0.32);
   background: rgba(255, 122, 122, 0.1);
   color: var(--d-danger);
 }
@@ -552,195 +748,55 @@ async function toggleDemo(value: boolean | null): Promise<void> {
   flex: none;
 }
 
-.switches {
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-  margin-top: 14px;
+.reading.empty .reading-value {
+  font-size: 22px;
+  letter-spacing: -0.02em;
 }
 
-.is-compact .switches {
-  margin-top: 10px;
-}
-
-.switch-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 8px 10px;
-  border: 1px solid var(--d-line);
-  border-radius: 9px;
-  background: rgba(255, 255, 255, 0.018);
-}
-
-.switch-copy {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  min-width: 0;
-}
-
-.switch-label {
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--d-text);
-}
-
-.switch-hint {
-  font-size: 8.5px;
-  color: var(--d-faint);
-}
-
-.battery-card {
-  margin-top: 14px;
-  padding: 9px 10px 6px;
-  border: 1px solid var(--d-line);
-  border-radius: 9px;
-  background: rgba(255, 255, 255, 0.018);
-}
-
-.is-compact .battery-card {
-  margin-top: 10px;
-}
-
-.battery-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 2px;
-}
-
-.battery-label {
-  font-size: 9.5px;
+.reading-label {
+  font-size: 10px;
   color: var(--d-muted);
 }
 
-.battery-value {
-  font-size: 16px;
-  font-weight: 600;
-  letter-spacing: -0.02em;
+.reading-value {
+  font-size: 22px;
   color: var(--d-text);
 }
 
-.battery-value small {
-  margin-left: 1px;
-  font-size: 9px;
-  color: var(--d-faint);
-}
-
-.battery-card.is-ok .battery-value {
-  color: var(--d-ok);
-}
-
-.battery-card.is-warn .battery-value {
-  color: var(--d-warn);
-}
-
-.battery-card.is-danger .battery-value {
-  color: var(--d-danger);
-}
-
-.battery-track {
-  height: 4px;
-  margin-top: 6px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.08);
-  overflow: hidden;
-}
-
-.battery-fill {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: var(--d-accent);
-  transition: width 320ms var(--d-ease);
-}
-
-.battery-card.is-ok .battery-fill {
-  background: var(--d-ok);
-}
-
-.battery-card.is-warn .battery-fill {
-  background: var(--d-warn);
-}
-
-.battery-card.is-danger .battery-fill {
-  background: var(--d-danger);
-}
-
-.chart {
-  margin-top: 12px;
-}
-
-.chart-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 3px;
-}
-
-.chart-label {
-  font-size: 9px;
-  color: var(--d-faint);
-}
-
-.metrics {
+.chip-row {
   display: flex;
   flex-wrap: wrap;
-  gap: 0;
-  margin-top: 14px;
-  padding-top: 11px;
-  border-top: 1px solid var(--d-line);
+  gap: 6px;
+  margin-top: 8px;
 }
 
-.is-compact .metrics {
-  margin-top: 10px;
-  padding-top: 9px;
-}
-
-.metric {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 78px;
-  padding: 0 16px 0 0;
-  margin-right: 16px;
-  border-right: 1px solid var(--d-line);
-}
-
-.metric:last-child {
-  border-right: 0;
-  margin-right: 0;
-  padding-right: 0;
-}
-
-.metric-label {
-  font-size: 9.5px;
-  color: var(--d-faint);
-}
-
-.metric-value {
-  font-size: 13px;
-  color: var(--d-text-soft);
-}
-
-.metric-unit {
-  margin-left: 3px;
+.mini-chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--d-line);
+  background: rgba(255, 255, 255, 0.025);
   font-size: 9px;
   color: var(--d-faint);
+  white-space: nowrap;
+}
+
+.mini-chip b {
+  font-family: var(--d-mono);
+  font-weight: 500;
+  color: var(--d-text-soft);
 }
 
 .panel-foot {
   margin-top: auto;
-  padding-top: 14px;
+  padding-top: 8px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  font-size: 9.5px;
+  gap: 8px;
+  font-size: 8.5px;
   color: var(--d-faint);
 }
 
@@ -752,11 +808,5 @@ async function toggleDemo(value: boolean | null): Promise<void> {
 
 .foot-seen {
   white-space: nowrap;
-}
-
-.pause-warning {
-  margin: 8px 0 0;
-  font-size: 9.5px;
-  color: var(--d-faint);
 }
 </style>

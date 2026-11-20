@@ -23,8 +23,18 @@ const DOCK_MIN_WIDTH = 280
 const DOCK_MAX_WIDTH = 1400
 const PANEL_WIDTH = 440
 const PANEL_HEIGHT = 400
-const SENSOR_WIDTH = 300
-const SENSOR_HEIGHT = 308
+const CLIMATE_WIDTH = 380
+const CLIMATE_HEIGHT = 240
+const SENSOR_WIDTH = 280
+const SENSOR_HEIGHT = 168
+const LIGHT_WIDTH = 340
+const LIGHT_HEIGHT = 200
+const LIGHT_SINGLE_WIDTH = 280
+const LIGHT_SINGLE_HEIGHT = 176
+const NETWORK_WIDTH = 260
+const NETWORK_HEIGHT = 140
+const NETWORK_FULL_WIDTH = 360
+const NETWORK_FULL_HEIGHT = 230
 const DEVICE_GAP = 16
 
 function intersectionArea(a: Rect, b: Rect): number {
@@ -324,22 +334,23 @@ export class WindowManager {
     const layout = this.deps.layouts.get(device.id)
     if (!layout || layout.width === null || layout.height === null) return null
 
-    const storedWidth = Math.max(device.category === 'sensor' ? 280 : 360, layout.width)
-    const storedHeight = Math.max(device.category === 'sensor' ? 180 : 280, layout.height)
+    const storedWidth = Math.max(device.category === 'camera' ? 360 : 240, layout.width)
+    const storedHeight = Math.max(device.category === 'camera' ? 280 : 140, layout.height)
     const camera = device.category === 'camera' ? this.cameraSize() : null
 
-    // Janelas de sensor criadas antes do layout compacto mantêm a posição e
-    // passam a usar o tamanho pequeno.
+    // Janelas não-câmera no tamanho antigo (440×400) passam a usar o layout
+    // compacto da categoria, mantendo a posição salva.
     if (
-      device.category === 'sensor' &&
+      device.category !== 'camera' &&
       storedWidth >= PANEL_WIDTH - 2 &&
       storedHeight >= PANEL_HEIGHT - 2
     ) {
+      const size = this.standardSize(device)
       return this.clampToDisplays({
         x: layout.x ?? 0,
         y: layout.y ?? 0,
-        width: SENSOR_WIDTH,
-        height: SENSOR_HEIGHT
+        width: size.width,
+        height: size.height
       })
     }
 
@@ -386,8 +397,8 @@ export class WindowManager {
 
     const window = new BrowserWindow({
       ...bounds,
-      minWidth: device.category === 'sensor' ? 280 : 360,
-      minHeight: device.category === 'sensor' ? 180 : 280,
+      minWidth: device.category === 'camera' ? 360 : 240,
+      minHeight: device.category === 'camera' ? 280 : 140,
       frame: false,
       transparent: process.platform !== 'linux',
       backgroundColor: process.platform === 'linux' ? '#0b0f15' : '#00000000',
@@ -512,10 +523,42 @@ export class WindowManager {
     this.showDock()
   }
 
+  private hasTemperatureOrHumidity(device: StoredDevice): boolean {
+    const codes = (device.metadata.tuya?.dps ?? []).map((dp) => dp.code)
+    return (
+      codes.some((code) =>
+        ['temp_current', 'temp_current_f', 'va_temperature'].includes(code)
+      ) ||
+      codes.some((code) => ['humidity_value', 'va_humidity'].includes(code))
+    )
+  }
+
+  private switchCount(device: StoredDevice): number {
+    return (device.metadata.tuya?.dps ?? []).filter(
+      (dp) => /^switch(_\d+)*$/.test(dp.code) || dp.code === 'switch_led'
+    ).length
+  }
+
   private standardSize(device: StoredDevice): { width: number; height: number } {
     if (device.category === 'camera') return this.cameraSize()
+    if (device.category === 'climate') {
+      return { width: CLIMATE_WIDTH, height: CLIMATE_HEIGHT }
+    }
     if (device.category === 'sensor') {
-      return { width: SENSOR_WIDTH, height: SENSOR_HEIGHT }
+      return this.hasTemperatureOrHumidity(device)
+        ? { width: CLIMATE_WIDTH, height: CLIMATE_HEIGHT }
+        : { width: SENSOR_WIDTH, height: SENSOR_HEIGHT }
+    }
+    if (device.category === 'lighting') {
+      return this.switchCount(device) > 1
+        ? { width: LIGHT_WIDTH, height: LIGHT_HEIGHT }
+        : { width: LIGHT_SINGLE_WIDTH, height: LIGHT_SINGLE_HEIGHT }
+    }
+    if (device.category === 'network') {
+      const hasMetrics = device.isDemo || (device.metadata.tuya?.dps ?? []).length > 0
+      return hasMetrics
+        ? { width: NETWORK_FULL_WIDTH, height: NETWORK_FULL_HEIGHT }
+        : { width: NETWORK_WIDTH, height: NETWORK_HEIGHT }
     }
     return { width: PANEL_WIDTH, height: PANEL_HEIGHT }
   }
@@ -618,19 +661,23 @@ export class WindowManager {
     const window = this.deviceWindows.get(deviceId)
     if (!window || window.isDestroyed()) return
 
+    const device = this.deps.listDevices().find((item) => item.id === deviceId)
+    const minWidth = device?.category === 'camera' ? 360 : 240
+    const minHeight = device?.category === 'camera' ? 280 : 140
+
     if (pinned) {
       if (!this.pinRestoreBounds.has(deviceId)) {
         this.pinRestoreBounds.set(deviceId, window.getBounds())
       }
       if (aspect && Number.isFinite(aspect)) this.pinAspect.set(deviceId, aspect)
-      window.setMinimumSize(320, 180)
+      window.setMinimumSize(minWidth, minHeight)
       window.setAlwaysOnTop(true, 'floating')
       this.deps.layouts.save(deviceId, { pinned: true })
       this.applyPinnedAspect(deviceId, window)
       return
     }
 
-    window.setMinimumSize(360, 280)
+    window.setMinimumSize(minWidth, minHeight)
     window.setAlwaysOnTop(false, 'normal')
     this.deps.layouts.save(deviceId, { pinned: false })
     this.pinAspect.delete(deviceId)
