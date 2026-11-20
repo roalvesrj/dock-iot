@@ -78,7 +78,8 @@ async function resolveProfiles(token?: string): Promise<void> {
     profiles.value = resolved
     selectedToken.value = resolved.selectedProfileToken
   } catch (cause) {
-    error.value = cause instanceof Error ? cause.message : 'Não foi possível consultar os perfis da câmera'
+    error.value =
+      cause instanceof Error ? cause.message : 'Não foi possível consultar os perfis da câmera'
     profiles.value = null
   } finally {
     loading.value = false
@@ -132,8 +133,6 @@ async function save(): Promise<void> {
     saving.value = false
   }
 }
-
-
 </script>
 
 <template>
@@ -145,7 +144,12 @@ async function save(): Promise<void> {
           <h2 class="dialog-title">Configurar câmera ONVIF</h2>
           <p class="dialog-copy">{{ result?.host }} · {{ result?.xaddr }}</p>
         </div>
-        <button type="button" class="icon-button dialog-close" aria-label="Fechar" @click="open = false">
+        <button
+          type="button"
+          class="icon-button dialog-close"
+          aria-label="Fechar"
+          @click="open = false"
+        >
           <X :size="15" :stroke-width="2" />
         </button>
       </header>
@@ -154,11 +158,7 @@ async function save(): Promise<void> {
         <div class="field-grid">
           <div>
             <label class="field-label" for="onvif-name">Nome</label>
-            <VTextField
-              id="onvif-name"
-              v-model="cameraName"
-              :disabled="saving || loading"
-            />
+            <VTextField id="onvif-name" v-model="cameraName" :disabled="saving || loading" />
           </div>
           <div>
             <label class="field-label" for="onvif-location">Local</label>
@@ -199,25 +199,32 @@ async function save(): Promise<void> {
           </div>
         </div>
         <p class="field-hint">
-          Muitas câmeras exigem autenticação para listar perfis. As credenciais são guardadas no cofre
-          do sistema e usadas apenas localmente.
+          Muitas câmeras exigem autenticação para listar perfis. As credenciais são guardadas no
+          cofre do sistema e usadas apenas localmente.
         </p>
 
         <div class="resolve-row">
-          <button type="button" class="btn" :disabled="loading || saving" @click="resolveProfiles()">
+          <button
+            type="button"
+            class="btn"
+            :disabled="loading || saving"
+            @click="resolveProfiles()"
+          >
             <Radar :size="13" :stroke-width="1.9" />
             {{ loading ? 'Consultando câmera…' : profiles ? 'Atualizar perfis' : 'Buscar perfis' }}
           </button>
           <span v-if="profiles" class="tag accent">ONVIF conectado</span>
         </div>
 
-        <div v-if="error" class="inline-note is-error">{{ error }}</div>
+        <div v-if="error" class="inline-note is-error" role="alert">{{ error }}</div>
 
         <template v-if="profiles">
           <div class="device-facts">
             <div class="fact">
               <span class="fact-label">Fabricante</span>
-              <span class="fact-value">{{ profiles.device.manufacturer ?? result?.manufacturer ?? '—' }}</span>
+              <span class="fact-value">{{
+                profiles.device.manufacturer ?? result?.manufacturer ?? '—'
+              }}</span>
             </div>
             <div class="fact">
               <span class="fact-label">Modelo</span>
@@ -255,7 +262,9 @@ async function save(): Promise<void> {
       </div>
 
       <footer class="dialog-foot">
-        <button type="button" class="btn ghost" :disabled="saving" @click="open = false">Cancelar</button>
+        <button type="button" class="btn ghost" :disabled="saving" @click="open = false">
+          Cancelar
+        </button>
         <button
           type="button"
           class="btn primary"

@@ -24,8 +24,7 @@ const location = computed(() =>
 )
 
 const cloudOnly = computed(
-  () =>
-    props.device.sourceType === 'tuya' && props.device.metadata.tuya?.supportLocal === false
+  () => props.device.sourceType === 'tuya' && props.device.metadata.tuya?.supportLocal === false
 )
 const statusTone = computed(() => {
   if (cloudOnly.value) return 'cloud'
@@ -53,6 +52,7 @@ const statusTitle = computed(() => {
           class="pinned-status-dot"
           :class="statusTone"
           :title="statusTitle"
+          role="img"
           :aria-label="statusTitle"
         />
         <span class="name-text">{{ device.name }}</span>
@@ -70,12 +70,19 @@ const statusTitle = computed(() => {
         class="ctl"
         :class="{ active: pinned }"
         :aria-pressed="pinned"
+        :aria-label="pinned ? 'Desafixar janela' : 'Fixar acima das outras janelas'"
         :title="pinned ? 'Desafixar janela' : 'Fixar acima das outras janelas'"
         @click="$emit('toggle-pin')"
       >
         <Pin :size="13" :stroke-width="2" />
       </button>
-      <button type="button" class="ctl" title="Minimizar" aria-label="Minimizar janela" @click="$emit('minimize')">
+      <button
+        type="button"
+        class="ctl"
+        title="Minimizar"
+        aria-label="Minimizar janela"
+        @click="$emit('minimize')"
+      >
         <Minus :size="14" :stroke-width="2.2" />
       </button>
       <button
@@ -235,6 +242,11 @@ const statusTitle = computed(() => {
 .ctl:hover {
   color: var(--d-text);
   background: rgba(255, 255, 255, 0.07);
+}
+
+.ctl:focus-visible {
+  outline: 2px solid var(--d-accent);
+  outline-offset: 2px;
 }
 
 .ctl.active {

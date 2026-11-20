@@ -1,14 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, shallowRef } from 'vue'
-import {
-  Cloud,
-  Info,
-  LayoutGrid,
-  Minus,
-  ScanSearch,
-  SlidersHorizontal,
-  X
-} from '@lucide/vue'
+import { Cloud, Info, LayoutGrid, Minus, ScanSearch, SlidersHorizontal, X } from '@lucide/vue'
 import type {
   AppSettings,
   Bootstrap,
@@ -92,6 +84,8 @@ const pageCopy = computed(() => {
         title: 'Sobre',
         subtitle: 'Como o DockIoT funciona — e o que fica no seu computador.'
       }
+    default:
+      return { title: 'DockIoT', subtitle: '' }
   }
 })
 
@@ -107,6 +101,8 @@ const metaLabel = computed(() => {
       return `v${props.bootstrap.version}`
     case 'about':
       return `${props.bootstrap.platform} · ${props.bootstrap.arch}`
+    default:
+      return ''
   }
 })
 
@@ -211,10 +207,22 @@ onBeforeUnmount(() => {
       </div>
 
       <div class="title-actions no-drag">
-        <button type="button" class="title-btn" title="Minimizar" aria-label="Minimizar" @click="minimize">
+        <button
+          type="button"
+          class="title-btn"
+          title="Minimizar"
+          aria-label="Minimizar"
+          @click="minimize"
+        >
           <Minus :size="14" :stroke-width="2.1" />
         </button>
-        <button type="button" class="title-btn close" title="Fechar" aria-label="Fechar configurações" @click="close">
+        <button
+          type="button"
+          class="title-btn close"
+          title="Fechar"
+          aria-label="Fechar configurações"
+          @click="close"
+        >
           <X :size="14" :stroke-width="2.1" />
         </button>
       </div>

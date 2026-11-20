@@ -9,7 +9,12 @@ import type {
   ShortcutState,
   VideoEngineStatus
 } from '@shared/types'
-import { CATEGORY_LABELS, CATEGORY_ORDER, MONITOR_INTERVALS, SHORTCUT_PRESETS } from '@shared/constants'
+import {
+  CATEGORY_LABELS,
+  CATEGORY_ORDER,
+  MONITOR_INTERVALS,
+  SHORTCUT_PRESETS
+} from '@shared/constants'
 import { useToast } from '../../composables/useToast'
 import { CATEGORY_ICONS } from '../../utils/device'
 import { playEventSound, primeAudio } from '../../utils/sound'
@@ -97,7 +102,10 @@ async function update(patch: Partial<AppSettings>): Promise<void> {
   }
 }
 
-function setBoolean(key: 'launchAtLogin' | 'restoreOpenWindows' | 'alwaysOnTop' | 'showCategoryLabels', value: unknown): void {
+function setBoolean(
+  key: 'launchAtLogin' | 'restoreOpenWindows' | 'alwaysOnTop' | 'showCategoryLabels',
+  value: unknown
+): void {
   void update({ [key]: Boolean(value) } as Partial<AppSettings>)
 }
 
@@ -170,7 +178,10 @@ async function removeDemos(): Promise<void> {
   busy.value = 'remove-demos'
   try {
     const removed = await window.dockiot.devices.removeDemos()
-    push(`${removed} ${removed === 1 ? 'dispositivo removido' : 'dispositivos removidos'}`, 'success')
+    push(
+      `${removed} ${removed === 1 ? 'dispositivo removido' : 'dispositivos removidos'}`,
+      'success'
+    )
   } catch (error) {
     push(error instanceof Error ? error.message : 'Falha ao remover', 'error')
   } finally {
@@ -303,6 +314,7 @@ async function restoreDemos(): Promise<void> {
         <div class="slider-row">
           <VSlider
             v-model="opacity"
+            aria-label="Opacidade do dock"
             :min="75"
             :max="100"
             :step="1"
@@ -320,6 +332,7 @@ async function restoreDemos(): Promise<void> {
         <VSelect
           :model-value="settings.globalShortcut"
           :items="shortcutItems"
+          aria-label="Atalho global"
           density="compact"
           hide-details
           class="shortcut-select"
@@ -328,7 +341,10 @@ async function restoreDemos(): Promise<void> {
       </SettingRow>
 
       <div v-if="!shortcut.registered" class="inline-note is-warn shortcut-warning">
-        {{ shortcut.error ?? 'O atalho não foi registrado. Outro aplicativo pode estar usando a combinação.' }}
+        {{
+          shortcut.error ??
+          'O atalho não foi registrado. Outro aplicativo pode estar usando a combinação.'
+        }}
       </div>
 
       <SettingRow label="Tema" description="A identidade visual do dock e das janelas." stacked>
@@ -369,14 +385,20 @@ async function restoreDemos(): Promise<void> {
       <div class="section-heading">
         <div>
           <h2 class="section-title">Monitoramento</h2>
-          <p class="section-copy">Frequência com que o DockIoT verifica a disponibilidade dos dispositivos.</p>
+          <p class="section-copy">
+            Frequência com que o DockIoT verifica a disponibilidade dos dispositivos.
+          </p>
         </div>
       </div>
 
-      <SettingRow label="Intervalo de verificação" description="Uma conexão TCP local, sem enviar dados para fora.">
+      <SettingRow
+        label="Intervalo de verificação"
+        description="Uma conexão TCP local, sem enviar dados para fora."
+      >
         <VSelect
           :model-value="settings.monitorIntervalSec"
           :items="intervalItems"
+          aria-label="Intervalo de verificação"
           density="compact"
           hide-details
           class="interval-select"
@@ -390,8 +412,8 @@ async function restoreDemos(): Promise<void> {
         <div>
           <h2 class="section-title">Eventos</h2>
           <p class="section-copy">
-            Cada categoria pode mostrar uma notificação do sistema e tocar um som no dock. A borda e a
-            pílula na janela da câmera continuam como alerta visual.
+            Cada categoria pode mostrar uma notificação do sistema e tocar um som no dock. A borda e
+            a pílula na janela da câmera continuam como alerta visual.
           </p>
         </div>
       </div>
@@ -408,11 +430,7 @@ async function restoreDemos(): Promise<void> {
               <span>Notificação</span>
               <span>Som</span>
             </div>
-            <div
-              v-for="item in categoryAlertItems"
-              :key="item.category"
-              class="category-alert-row"
-            >
+            <div v-for="item in categoryAlertItems" :key="item.category" class="category-alert-row">
               <span class="category-alert-name">
                 <component :is="item.icon" :size="14" :stroke-width="1.8" />
                 {{ item.label }}
@@ -427,6 +445,7 @@ async function restoreDemos(): Promise<void> {
               <VSelect
                 :model-value="settings.categoryAlerts[item.category].sound"
                 :items="eventSoundItems"
+                :aria-label="`Som de ${item.label}`"
                 density="compact"
                 hide-details
                 class="category-sound-select"
@@ -453,6 +472,7 @@ async function restoreDemos(): Promise<void> {
         <div class="slider-row">
           <VSlider
             v-model="eventVolume"
+            aria-label="Volume do alerta"
             :min="0"
             :max="100"
             :step="5"
@@ -486,14 +506,20 @@ async function restoreDemos(): Promise<void> {
         </div>
       </div>
 
-      <SettingRow label="Pasta de dados" description="Banco SQLite, layouts de janelas e configuração do motor.">
+      <SettingRow
+        label="Pasta de dados"
+        description="Banco SQLite, layouts de janelas e configuração do motor."
+      >
         <button type="button" class="btn sm" @click="openFolder('data')">
           <FolderOpen :size="12" :stroke-width="1.9" />
           Abrir
         </button>
       </SettingRow>
 
-      <SettingRow label="Logs do motor" description="Útil para investigar falhas de conexão com câmeras.">
+      <SettingRow
+        label="Logs do motor"
+        description="Útil para investigar falhas de conexão com câmeras."
+      >
         <button type="button" class="btn sm" @click="openFolder('logs')">
           <FileText :size="12" :stroke-width="1.9" />
           Abrir

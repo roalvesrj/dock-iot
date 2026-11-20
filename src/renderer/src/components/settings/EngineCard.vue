@@ -54,7 +54,10 @@ async function run(action: 'install' | 'restart' | 'choose'): Promise<void> {
           : await window.dockiot.engine.chooseBinary()
 
     if (action === 'choose' && !status.path) return
-    push(status.state === 'ready' ? 'Motor de vídeo pronto' : (status.message ?? 'Estado atualizado'), status.state === 'ready' ? 'success' : 'error')
+    push(
+      status.state === 'ready' ? 'Motor de vídeo pronto' : (status.message ?? 'Estado atualizado'),
+      status.state === 'ready' ? 'success' : 'error'
+    )
   } catch (error) {
     push(error instanceof Error ? error.message : 'Falha ao controlar o motor', 'error')
   } finally {
@@ -82,7 +85,7 @@ function openProject(): void {
       <div class="engine-copy">
         <div class="engine-title-line">
           <span class="engine-title">go2rtc</span>
-          <span class="engine-version mono" v-if="engine.version">v{{ engine.version }}</span>
+          <span v-if="engine.version" class="engine-version mono">v{{ engine.version }}</span>
           <span class="tag" :class="state.tone === 'ok' ? 'accent' : ''">
             {{ state.label }}
           </span>
@@ -101,7 +104,11 @@ function openProject(): void {
       <span class="mono">{{ progressPercent }}%</span>
     </div>
 
-    <div v-if="engine.message && engine.state !== 'ready'" class="engine-message" :class="state.tone">
+    <div
+      v-if="engine.message && engine.state !== 'ready'"
+      class="engine-message"
+      :class="state.tone"
+    >
       <TriangleAlert v-if="engine.state === 'error'" :size="12" :stroke-width="2" />
       <span>{{ engine.message }}</span>
     </div>
@@ -117,7 +124,9 @@ function openProject(): void {
         @click="run('install')"
       >
         <Download :size="13" :stroke-width="2" />
-        {{ engine.downloading ? 'Baixando…' : busy === 'install' ? 'Instalando…' : 'Instalar motor' }}
+        {{
+          engine.downloading ? 'Baixando…' : busy === 'install' ? 'Instalando…' : 'Instalar motor'
+        }}
       </button>
 
       <template v-else>

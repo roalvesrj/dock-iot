@@ -42,7 +42,7 @@ const titleText = computed(() => {
     class="cat no-drag"
     :class="{ 'is-active': active, 'is-motion': motion, 'no-label': !showLabel }"
     :style="{ '--tile': accent }"
-    :aria-label="`Abrir ${label}`"
+    :aria-label="showLabel ? undefined : `Abrir ${label}`"
     :aria-pressed="active"
     :title="titleText"
     @click="$emit('select')"

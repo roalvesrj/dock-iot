@@ -1,7 +1,13 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, shallowRef, useTemplateRef } from 'vue'
 import { ChevronUp, Settings2, X } from '@lucide/vue'
-import type { AppSettings, Bootstrap, CameraEventPayload, Device, DeviceCategory } from '@shared/types'
+import type {
+  AppSettings,
+  Bootstrap,
+  CameraEventPayload,
+  Device,
+  DeviceCategory
+} from '@shared/types'
 import { CATEGORY_ORDER } from '@shared/constants'
 import { playEventSound, primeAudio } from '../utils/sound'
 import AppLogo from '../components/AppLogo.vue'
@@ -24,22 +30,43 @@ let reportFrame = 0
 let lastWidth = 0
 let lastHeight = 0
 
-const onlineCount = computed(() => devices.value.filter((device) => device.status.online === true).length)
+const onlineCount = computed(
+  () => devices.value.filter((device) => device.status.online === true).length
+)
+const isCloudOnly = (device: Device): boolean => device.metadata.tuya?.supportLocal === false
+const cloudOnlyCount = computed(() => devices.value.filter(isCloudOnly).length)
 const pendingCount = computed(
-  () => devices.value.filter((device) => device.status.online === null).length
+  () =>
+    devices.value.filter((device) => device.status.online === null && !isCloudOnly(device)).length
 )
 const allDemo = computed(
   () => devices.value.length > 0 && devices.value.every((device) => device.isDemo)
 )
-const openDevices = computed(() => devices.value.filter((device) => openIds.value.includes(device.id)))
-const presenceState = computed(() => {
-  if (onlineCount.value > 0) return 'online' as const
-  if (pendingCount.value > 0) return 'pending' as const
-  return 'offline' as const
+const openDevices = computed(() =>
+  devices.value.filter((device) => openIds.value.includes(device.id))
+)
+const presenceState = computed<'online' | 'pending' | 'cloud' | 'offline'>(() => {
+  if (onlineCount.value > 0) return 'online'
+  if (pendingCount.value > 0) return 'pending'
+  if (cloudOnlyCount.value > 0) return 'cloud'
+  return 'offline'
+})
+const presenceLabel = computed(() => {
+  switch (presenceState.value) {
+    case 'online':
+      return 'Dispositivos online'
+    case 'pending':
+      return 'Verificando dispositivos'
+    case 'cloud':
+      return 'Somente nuvem'
+    default:
+      return 'Todos offline'
+  }
 })
 const brandTitle = computed(() => {
   if (!devices.value.length) return 'DockIoT — nenhum dispositivo cadastrado'
-  return `DockIoT — ${onlineCount.value} de ${devices.value.length} online${allDemo.value ? ' · demonstração' : ''}`
+  const cloud = cloudOnlyCount.value > 0 ? ` · ${cloudOnlyCount.value} na nuvem` : ''
+  return `DockIoT — ${onlineCount.value} de ${devices.value.length} online${cloud}${allDemo.value ? ' · demonstração' : ''}`
 })
 
 const categories = computed(() =>
@@ -185,6 +212,7 @@ onBeforeUnmount(() => {
             :state="presenceState"
             :size="5"
             :pulse="onlineCount > 0"
+            :label="presenceLabel"
           />
         </span>
         <span class="brand-name">DockIoT</span>

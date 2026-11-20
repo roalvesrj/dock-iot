@@ -89,10 +89,15 @@ function handleSaved(device: Device): void {
       </div>
     </div>
 
-    <div v-if="state.error" class="inline-note is-error scan-error">{{ state.error }}</div>
+    <div v-if="state.error" class="inline-note is-error scan-error" role="alert">
+      {{ state.error }}
+    </div>
 
     <div v-if="resultCount > 0" class="results-head">
-      <span class="results-title">{{ resultCount }} {{ resultCount === 1 ? 'câmera encontrada' : 'câmeras encontradas' }}</span>
+      <span class="results-title"
+        >{{ resultCount }}
+        {{ resultCount === 1 ? 'câmera encontrada' : 'câmeras encontradas' }}</span
+      >
       <span class="results-meta mono">probe ONVIF</span>
     </div>
 
@@ -120,7 +125,8 @@ function handleSaved(device: Device): void {
       </div>
       <p class="scan-wait-title">Aguardando respostas</p>
       <p class="scan-wait-copy">
-        Se a câmera não aparecer, confirme que ela está na mesma rede e que o multicast não está bloqueado.
+        Se a câmera não aparecer, confirme que ela está na mesma rede e que o multicast não está
+        bloqueado.
       </p>
     </div>
 
@@ -128,15 +134,19 @@ function handleSaved(device: Device): void {
       <span class="empty-icon"><WifiOff :size="20" :stroke-width="1.7" /></span>
       <h3 class="empty-title">Nenhuma varredura em andamento</h3>
       <p class="empty-copy">
-        Inicie a descoberta para listar câmeras ONVIF. Se sua câmera não suportar descoberta automática,
-        cadastre o endereço RTSP manualmente.
+        Inicie a descoberta para listar câmeras ONVIF. Se sua câmera não suportar descoberta
+        automática, cadastre o endereço RTSP manualmente.
       </p>
       <div class="empty-actions">
         <button type="button" class="btn primary" @click="start">
           <ScanSearch :size="14" :stroke-width="1.9" />
           Escanear rede
         </button>
-        <button type="button" class="btn" @click="emit('navigate', { tab: 'devices', category: 'camera' })">
+        <button
+          type="button"
+          class="btn"
+          @click="emit('navigate', { tab: 'devices', category: 'camera' })"
+        >
           <Cable :size="13" :stroke-width="1.9" />
           Adicionar manualmente
         </button>
@@ -148,21 +158,28 @@ function handleSaved(device: Device): void {
         <span class="note-dot" />
         <div>
           <span class="note-title">Sem nuvem</span>
-          <span class="note-copy">A busca usa apenas a rede local, por UDP multicast na porta 3702.</span>
+          <span class="note-copy"
+            >A busca usa apenas a rede local, por UDP multicast na porta 3702.</span
+          >
         </div>
       </div>
       <div class="note-item">
         <span class="note-dot" />
         <div>
           <span class="note-title">Credenciais no cofre</span>
-          <span class="note-copy">Usuário e senha são cifrados com o cofre do sistema operacional quando disponível.</span>
+          <span class="note-copy"
+            >Usuário e senha são cifrados com o cofre do sistema operacional quando
+            disponível.</span
+          >
         </div>
       </div>
       <div class="note-item">
         <span class="note-dot" />
         <div>
           <span class="note-title">Perfis de vídeo</span>
-          <span class="note-copy">O DockIoT lê os perfis ONVIF e prefere H.264 na maior resolução.</span>
+          <span class="note-copy"
+            >O DockIoT lê os perfis ONVIF e prefere H.264 na maior resolução.</span
+          >
         </div>
       </div>
     </div>

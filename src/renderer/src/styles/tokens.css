@@ -1,5 +1,6 @@
 :root {
-  --d-font: 'Instrument Sans Variable', 'Instrument Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --d-font:
+    'Instrument Sans Variable', 'Instrument Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --d-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 
   --d-bg: #070b10;
@@ -12,7 +13,7 @@
   --d-text: #e9eff6;
   --d-text-soft: #b6c2d0;
   --d-muted: #8493a5;
-  --d-faint: #5c6a7c;
+  --d-faint: #7a8797;
 
   --d-accent: #35d6c2;
   --d-accent-strong: #7ff0e1;
@@ -49,7 +50,7 @@
   --d-text: #f1f3f7;
   --d-text-soft: #c2c7d1;
   --d-muted: #8f97a5;
-  --d-faint: #666f7e;
+  --d-faint: #7a8797;
 
   --d-accent: #8fbaff;
   --d-accent-strong: #c0d8ff;

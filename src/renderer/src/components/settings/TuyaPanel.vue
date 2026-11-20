@@ -14,7 +14,9 @@ const status = ref<TuyaCloudStatus>({
   lastError: null,
   deviceCount: 0,
   localOnline: 0,
-  qrCodeDataUrl: null
+  qrCodeDataUrl: null,
+  secureStorage: true,
+  syncStage: null
 })
 const userCode = ref('')
 const busy = ref<'login' | 'sync' | 'logout' | null>(null)
@@ -33,8 +35,7 @@ const localOnline = computed(
   () => tuyaDevices.value.filter((device) => device.status.online === true).length
 )
 const cloudOnly = computed(
-  () =>
-    tuyaDevices.value.filter((device) => device.metadata.tuya?.supportLocal === false).length
+  () => tuyaDevices.value.filter((device) => device.metadata.tuya?.supportLocal === false).length
 )
 
 function reasonFor(device: Device): string {
@@ -124,6 +125,21 @@ const lastSyncLabel = computed(() => {
   return Number.isNaN(date.getTime()) ? status.value.lastSyncAt : date.toLocaleString()
 })
 
+const syncStageLabel = computed(() => {
+  switch (status.value.syncStage) {
+    case 'homes':
+      return 'Lendo casas e ambientes…'
+    case 'schemas':
+      return 'Lendo schemas e local keys…'
+    case 'probe':
+      return 'Sondando dispositivos na rede local…'
+    case 'saving':
+      return 'Gravando catálogo local…'
+    default:
+      return null
+  }
+})
+
 function stopPolling(): void {
   if (timer !== null) {
     window.clearInterval(timer)
@@ -193,8 +209,7 @@ async function pollLogin(): Promise<void> {
     }
   } catch (error) {
     stopPolling()
-    localError.value =
-      error instanceof Error ? error.message : 'Falha ao confirmar o login Tuya'
+    localError.value = error instanceof Error ? error.message : 'Falha ao confirmar o login Tuya'
     push(localError.value, 'error')
   } finally {
     polling = false
@@ -210,12 +225,13 @@ async function sync(): Promise<void> {
     status.value = await window.dockiot.tuya.status()
     await refreshDevices()
     push(
-      `Sincronizado: ${result.total} dispositivos (${result.created} novos, ${result.updated} atualizados)`,
+      `Sincronizado: ${result.total} dispositivos (${result.created} novos, ${result.updated} atualizados${
+        result.removed ? `, ${result.removed} removidos` : ''
+      })`,
       'success'
     )
   } catch (error) {
-    localError.value =
-      error instanceof Error ? error.message : 'Falha ao sincronizar a Tuya'
+    localError.value = error instanceof Error ? error.message : 'Falha ao sincronizar a Tuya'
     push(localError.value, 'error')
   } finally {
     busy.value = null
@@ -239,10 +255,12 @@ async function logout(): Promise<void> {
 }
 
 onMounted(() => {
-  unsubscribers.push(window.dockiot.tuya.onStatus((next) => {
-    status.value = next
-    if (next.state === 'authenticated') stopPolling()
-  }))
+  unsubscribers.push(
+    window.dockiot.tuya.onStatus((next) => {
+      status.value = next
+      if (next.state === 'authenticated') stopPolling()
+    })
+  )
   unsubscribers.push(
     window.dockiot.devices.onChanged(({ devices }) => {
       allDevices.value = devices
@@ -280,8 +298,8 @@ onBeforeUnmount(() => {
         <div>
           <h2 class="section-title">Comunicação Tuya</h2>
           <p class="section-copy">
-            A nuvem é usada apenas para autorizar e sincronizar o catálogo. Depois disso, os dispositivos
-            são lidos e controlados localmente.
+            A nuvem é usada apenas para autorizar e sincronizar o catálogo. Depois disso, os
+            dispositivos são lidos e controlados localmente.
           </p>
         </div>
       </div>
@@ -306,6 +324,11 @@ onBeforeUnmount(() => {
         </div>
       </div>
 
+      <div v-if="!status.secureStorage" class="inline-note is-warn tuya-note">
+        Cofre de credenciais do sistema indisponível: a sessão e as local keys não serão lembradas
+        entre execuções. Instale um keyring (GNOME Keyring/KWallet) para persistir com segurança.
+      </div>
+
       <template v-if="status.authenticated">
         <div class="tuya-actions">
           <button type="button" class="btn primary" :disabled="Boolean(busy)" @click="sync">
@@ -318,9 +341,17 @@ onBeforeUnmount(() => {
           </button>
           <span class="tuya-actions-note">
             <ShieldCheck :size="12" :stroke-width="1.8" />
-            Chaves e sessão ficam criptografadas no cofre local.
+            {{
+              status.secureStorage
+                ? 'Chaves e sessão ficam criptografadas no cofre local.'
+                : 'Sessão e chaves ficam apenas nesta execução.'
+            }}
           </span>
         </div>
+
+        <p v-if="busy === 'sync' && syncStageLabel" class="tuya-sync-stage mono" aria-live="polite">
+          {{ syncStageLabel }}
+        </p>
 
         <div v-if="localError" class="inline-note is-error tuya-error" role="alert">
           <span>{{ localError }}</span>
@@ -340,9 +371,11 @@ onBeforeUnmount(() => {
             <li v-for="item in diagnostics" :key="item.device.id">
               <StatusDot
                 :state="
-                  item.device.status.online === false
-                    ? 'offline'
-                    : 'pending'
+                  item.device.metadata.tuya?.supportLocal === false
+                    ? 'cloud'
+                    : item.device.status.online === false
+                      ? 'offline'
+                      : 'pending'
                 "
                 :size="6"
               />
@@ -354,10 +387,7 @@ onBeforeUnmount(() => {
             </li>
           </ul>
         </details>
-        <div
-          v-else-if="deviceCount"
-          class="inline-note is-success tuya-note"
-        >
+        <div v-else-if="deviceCount" class="inline-note is-success tuya-note">
           Todos os dispositivos estão respondendo localmente.
         </div>
       </template>
@@ -402,16 +432,13 @@ onBeforeUnmount(() => {
           </div>
 
           <div class="tuya-step-action">
-            <button
-              type="button"
-              class="btn primary"
-              :disabled="Boolean(busy)"
-              @click="startLogin"
-            >
+            <button type="button" class="btn primary" :disabled="Boolean(busy)" @click="startLogin">
               <QrCode :size="13" :stroke-width="1.9" />
               {{ busy === 'login' ? 'Gerando QR…' : 'Gerar QR de autorização' }}
             </button>
-            <span class="tuya-step-hint">O QR abaixo é gerado na hora e expira em poucos minutos.</span>
+            <span class="tuya-step-hint"
+              >O QR abaixo é gerado na hora e expira em poucos minutos.</span
+            >
           </div>
         </li>
 
@@ -559,6 +586,12 @@ onBeforeUnmount(() => {
   margin-left: auto;
   font-size: 8.5px;
   color: var(--d-faint);
+}
+
+.tuya-sync-stage {
+  margin: 8px 0 0;
+  font-size: 9.5px;
+  color: var(--d-muted);
 }
 
 .tuya-flow {

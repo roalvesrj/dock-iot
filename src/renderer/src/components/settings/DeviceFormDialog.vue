@@ -67,9 +67,7 @@ const dialogCopy = computed(() =>
 
 const dialogIcon = computed(() => (isDemo.value ? Pencil : CATEGORY_ICONS[form.category]))
 
-const canTest = computed(
-  () => isDemo.value || Boolean(form.streamUrl.trim() || form.host.trim())
-)
+const canTest = computed(() => isDemo.value || Boolean(form.streamUrl.trim() || form.host.trim()))
 
 function resetForm(): void {
   const device = props.device
@@ -156,9 +154,7 @@ const eventStatus = computed(() => {
     return {
       tone: 'ok',
       text:
-        eventsSource === 'dahua'
-          ? 'Eventos nativos Dahua/Intelbras ativos'
-          : 'Eventos ONVIF ativos'
+        eventsSource === 'dahua' ? 'Eventos nativos Dahua/Intelbras ativos' : 'Eventos ONVIF ativos'
     }
   }
   if (eventsState === 'video') {
@@ -191,7 +187,8 @@ function validate(): string | null {
 
   if (form.port.trim()) {
     const port = Number(form.port)
-    if (!Number.isInteger(port) || port < 1 || port > 65535) return 'A porta deve ficar entre 1 e 65535.'
+    if (!Number.isInteger(port) || port < 1 || port > 65535)
+      return 'A porta deve ficar entre 1 e 65535.'
   }
 
   return null
@@ -271,16 +268,14 @@ async function save(): Promise<void> {
               ? form.sourceType
               : 'virtual',
           streamUrl:
-            !isTuya.value && form.category === 'camera'
-              ? form.streamUrl.trim() || null
-              : null,
+            !isTuya.value && form.category === 'camera' ? form.streamUrl.trim() || null : null,
           snapshotUrl:
             !isTuya.value && form.category === 'camera' && form.sourceType === 'mjpeg'
               ? form.snapshotUrl.trim() || null
               : null,
-          host: isTuya.value ? device?.host ?? null : form.host.trim() || null,
-          port: isTuya.value ? device?.port ?? null : form.port.trim() ? Number(form.port) : null,
-          username: isTuya.value ? device?.username ?? null : form.username.trim() || null,
+          host: isTuya.value ? (device?.host ?? null) : form.host.trim() || null,
+          port: isTuya.value ? (device?.port ?? null) : form.port.trim() ? Number(form.port) : null,
+          username: isTuya.value ? (device?.username ?? null) : form.username.trim() || null,
           password: isTuya.value ? undefined : form.password || undefined,
           clearPassword: isTuya.value ? false : form.clearPassword,
           onvifXaddr: device?.onvifXaddr ?? null,
@@ -296,12 +291,12 @@ async function save(): Promise<void> {
     emit('saved', saved, !device)
     open.value = false
   } catch (error) {
-    saveError.value = error instanceof Error ? error.message : 'Não foi possível salvar o dispositivo'
+    saveError.value =
+      error instanceof Error ? error.message : 'Não foi possível salvar o dispositivo'
   } finally {
     saving.value = false
   }
 }
-
 </script>
 
 <template>
@@ -315,12 +310,18 @@ async function save(): Promise<void> {
           <h2 class="dialog-title">{{ dialogTitle }}</h2>
           <p class="dialog-copy">{{ dialogCopy }}</p>
         </div>
-        <button type="button" class="icon-button dialog-close" aria-label="Fechar" @click="open = false">
+        <button
+          type="button"
+          class="icon-button dialog-close"
+          aria-label="Fechar"
+          @click="open = false"
+        >
           <X :size="15" :stroke-width="2" />
         </button>
       </header>
 
       <div class="dialog-body">
+        <!-- prettier-ignore -->
         <div v-if="isDemo" class="inline-note is-warn demo-note">
           <Radio :size="13" :stroke-width="1.9" />
           <span>Este é um dispositivo de demonstração. Para conectar hardware real, adicione um novo dispositivo.</span>
@@ -395,6 +396,7 @@ async function save(): Promise<void> {
             <label class="field-label" for="device-stream">
               {{ form.sourceType === 'rtsp' ? 'Endereço RTSP' : 'Endereço MJPEG' }}
             </label>
+            <!-- prettier-ignore -->
             <VTextField
               id="device-stream"
               v-model="form.streamUrl"
@@ -405,7 +407,8 @@ async function save(): Promise<void> {
               spellcheck="false"
             />
             <p class="field-hint">
-              Você pode colar o endereço com usuário e senha embutidos; o DockIoT move as credenciais para o cofre local.
+              Você pode colar o endereço com usuário e senha embutidos; o DockIoT move as
+              credenciais para o cofre local.
             </p>
 
             <div v-if="isUnifiLink" class="inline-note is-warn unifi-note">
@@ -444,7 +447,11 @@ async function save(): Promise<void> {
                 <PlugZap :size="12" :stroke-width="1.9" />
                 Senha guardada no cofre do sistema
               </span>
-              <button type="button" class="text-action" @click="form.clearPassword = !form.clearPassword">
+              <button
+                type="button"
+                class="text-action"
+                @click="form.clearPassword = !form.clearPassword"
+              >
                 {{ form.clearPassword ? 'Manter senha salva' : 'Remover senha salva' }}
               </button>
             </div>
@@ -534,8 +541,8 @@ async function save(): Promise<void> {
                 spellcheck="false"
               />
               <p class="field-hint">
-                O DockIoT abre uma conexão TCP nesta porta para indicar disponibilidade. Integrações específicas de
-                sensores, luzes e clima chegam nas próximas versões.
+                O DockIoT abre uma conexão TCP nesta porta para indicar disponibilidade. Integrações
+                específicas de sensores, luzes e clima chegam nas próximas versões.
               </p>
               <div v-if="!isCamera" class="field-grid">
                 <div>
@@ -553,7 +560,7 @@ async function save(): Promise<void> {
           </template>
         </template>
 
-        <div v-if="saveError" class="inline-note is-error save-error">
+        <div v-if="saveError" class="inline-note is-error save-error" role="alert">
           <span>{{ saveError }}</span>
         </div>
       </div>

@@ -40,6 +40,11 @@ const { push } = useToast()
 
 const search = shallowRef('')
 const filter = shallowRef<DeviceCategory | 'all'>('all')
+
+function clearFilters(): void {
+  search.value = ''
+  filter.value = 'all'
+}
 const formOpen = ref(false)
 const editingDevice = shallowRef<Device | null>(null)
 const defaultCategory = shallowRef<DeviceCategory>('camera')
@@ -124,7 +129,10 @@ async function confirmDelete(): Promise<void> {
 async function removeDemos(): Promise<void> {
   try {
     const removed = await window.dockiot.devices.removeDemos()
-    push(`${removed} ${removed === 1 ? 'dispositivo de demonstração removido' : 'dispositivos de demonstração removidos'}`, 'success')
+    push(
+      `${removed} ${removed === 1 ? 'dispositivo de demonstração removido' : 'dispositivos de demonstração removidos'}`,
+      'success'
+    )
   } catch (error) {
     push(error instanceof Error ? error.message : 'Falha ao remover a demonstração', 'error')
   }
@@ -215,11 +223,15 @@ onMounted(handleTarget)
     <div v-if="demoCount > 0" class="demo-banner">
       <span class="demo-icon" aria-hidden="true"><Sparkles :size="15" :stroke-width="1.8" /></span>
       <div class="demo-copy">
-        <span class="demo-title">{{ allDemo ? 'Você está no modo demonstração' : `${demoCount} dispositivos de demonstração` }}</span>
+        <span class="demo-title">{{
+          allDemo ? 'Você está no modo demonstração' : `${demoCount} dispositivos de demonstração`
+        }}</span>
         <span class="demo-text">
-          {{ allDemo
-            ? 'Câmeras e leituras simuladas para explorar o dock. Adicione hardware real quando quiser.'
-            : 'Dispositivos simulados convivendo com os seus dispositivos reais.' }}
+          {{
+            allDemo
+              ? 'Câmeras e leituras simuladas para explorar o dock. Adicione hardware real quando quiser.'
+              : 'Dispositivos simulados convivendo com os seus dispositivos reais.'
+          }}
         </span>
       </div>
       <button type="button" class="btn sm" @click="removeDemos">Remover demonstração</button>
@@ -229,12 +241,16 @@ onMounted(handleTarget)
       <span class="empty-icon"><Plus :size="20" :stroke-width="1.7" /></span>
       <h3 class="empty-title">Seu dock está vazio</h3>
       <p class="empty-copy">
-        Adicione uma câmera IP ou descubra câmeras ONVIF na rede. Também é possível cadastrar sensores,
-        luzes, clima e dispositivos de rede.
+        Adicione uma câmera IP ou descubra câmeras ONVIF na rede. Também é possível cadastrar
+        sensores, luzes, clima e dispositivos de rede.
       </p>
       <div class="empty-actions">
-        <button type="button" class="btn primary" @click="openForm('camera')">Adicionar câmera</button>
-        <button type="button" class="btn" @click="emit('navigate', { tab: 'discovery' })">Descobrir na rede</button>
+        <button type="button" class="btn primary" @click="openForm('camera')">
+          Adicionar câmera
+        </button>
+        <button type="button" class="btn" @click="emit('navigate', { tab: 'discovery' })">
+          Descobrir na rede
+        </button>
       </div>
     </div>
 
@@ -242,7 +258,7 @@ onMounted(handleTarget)
       <span class="empty-icon"><Search :size="19" :stroke-width="1.8" /></span>
       <h3 class="empty-title">Nenhum dispositivo encontrado</h3>
       <p class="empty-copy">Ajuste a busca ou selecione outra categoria.</p>
-      <button type="button" class="btn" @click="search = ''; filter = 'all'">
+      <button type="button" class="btn" @click="clearFilters">
         <X :size="13" :stroke-width="2" />
         Limpar filtros
       </button>
@@ -281,7 +297,13 @@ onMounted(handleTarget)
 
         <div class="col-status status-cell">
           <StatusDot
-            :state="device.status.online === true ? 'online' : device.status.online === false ? 'offline' : 'pending'"
+            :state="
+              device.status.online === true
+                ? 'online'
+                : device.status.online === false
+                  ? 'offline'
+                  : 'pending'
+            "
             :size="6"
           />
           <span class="status-label">{{ statusText(device.status) }}</span>
@@ -352,7 +374,11 @@ onMounted(handleTarget)
       @saved="handleSaved"
     />
 
-    <VDialog :model-value="Boolean(deleteTarget)" max-width="440" @update:model-value="deleteTarget = null">
+    <VDialog
+      :model-value="Boolean(deleteTarget)"
+      max-width="440"
+      @update:model-value="deleteTarget = null"
+    >
       <div class="confirm-dialog">
         <header class="dialog-head">
           <span class="dialog-icon danger-icon" aria-hidden="true">
@@ -361,13 +387,15 @@ onMounted(handleTarget)
           <div>
             <h2 class="dialog-title">Remover dispositivo?</h2>
             <p class="dialog-copy">
-              {{ deleteTarget?.name }} sai do dock, a janela é fechada e o layout salvo é descartado.
-              A câmera ou equipamento continua intacto na rede.
+              {{ deleteTarget?.name }} sai do dock, a janela é fechada e o layout salvo é
+              descartado. A câmera ou equipamento continua intacto na rede.
             </p>
           </div>
         </header>
         <footer class="dialog-foot">
-          <button type="button" class="btn ghost" :disabled="deleting" @click="deleteTarget = null">Cancelar</button>
+          <button type="button" class="btn ghost" :disabled="deleting" @click="deleteTarget = null">
+            Cancelar
+          </button>
           <button type="button" class="btn danger" :disabled="deleting" @click="confirmDelete">
             {{ deleting ? 'Removendo…' : 'Remover' }}
           </button>

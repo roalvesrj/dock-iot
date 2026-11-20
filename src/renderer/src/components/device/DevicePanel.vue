@@ -2,7 +2,14 @@
 import { computed, ref, watch } from 'vue'
 import { Droplets, Power, Thermometer } from '@lucide/vue'
 import type { Device, DeviceCategory } from '@shared/types'
-import { deviceAddress, formatLatency, formatMetricValue, relativeTime, CATEGORY_ICONS, statusText } from '../../utils/device'
+import {
+  deviceAddress,
+  formatLatency,
+  formatMetricValue,
+  relativeTime,
+  CATEGORY_ICONS,
+  statusText
+} from '../../utils/device'
 import { useToast } from '../../composables/useToast'
 import Sparkline from './Sparkline.vue'
 import StatusDot from '../StatusDot.vue'
@@ -75,9 +82,7 @@ const temperatureValue = computed(() =>
 const humidityValue = computed(() =>
   typeof values.value.humidity === 'number' ? values.value.humidity : null
 )
-const co2Value = computed(() =>
-  typeof values.value.co2 === 'number' ? values.value.co2 : null
-)
+const co2Value = computed(() => (typeof values.value.co2 === 'number' ? values.value.co2 : null))
 const wattsValue = computed(() =>
   typeof values.value.watts === 'number' ? values.value.watts : null
 )
@@ -105,9 +110,7 @@ const primaryKey = computed(() => {
   return keys.value.find((key) => !PRIMARY_HIDDEN.has(key)) ?? keys.value[0] ?? null
 })
 
-const primaryValue = computed(() =>
-  primaryKey.value ? values.value[primaryKey.value] : null
-)
+const primaryValue = computed(() => (primaryKey.value ? values.value[primaryKey.value] : null))
 const primaryMeta = computed(() =>
   primaryKey.value ? (METRIC_META[primaryKey.value] ?? { label: primaryKey.value }) : null
 )
@@ -274,6 +277,8 @@ function historyFor(key: string, fallback: number | null): number[] {
   return [fallback, fallback]
 }
 
+const MAX_METRIC_KEYS = 12
+
 watch(
   () => props.device.telemetry,
   (telemetry) => {
@@ -283,6 +288,10 @@ watch(
       if (typeof value === 'number') {
         next[key] = [...(next[key] ?? []), value].slice(-24)
       }
+    }
+    const keys = Object.keys(next)
+    if (keys.length > MAX_METRIC_KEYS) {
+      for (const key of keys.slice(0, keys.length - MAX_METRIC_KEYS)) delete next[key]
     }
     metricHistory.value = next
   },
@@ -352,7 +361,11 @@ async function toggleDemo(): Promise<void> {
 
     <p v-if="reason" class="reason">{{ reason }}</p>
 
-    <div v-if="layout === 'climate'" class="metric-cards" :class="{ 'is-dual': hasTemperature && hasHumidity }">
+    <div
+      v-if="layout === 'climate'"
+      class="metric-cards"
+      :class="{ 'is-dual': hasTemperature && hasHumidity }"
+    >
       <div v-if="hasTemperature" class="metric-card is-temp">
         <div class="metric-card-head">
           <span class="metric-card-label">Temperatura</span>
@@ -422,7 +435,9 @@ async function toggleDemo(): Promise<void> {
     </div>
 
     <div v-else-if="layout === 'default'" class="reading empty">
-      <span class="reading-label">{{ device.category === 'camera' ? 'Fluxo de vídeo' : 'Disponibilidade' }}</span>
+      <span class="reading-label">{{
+        device.category === 'camera' ? 'Fluxo de vídeo' : 'Disponibilidade'
+      }}</span>
       <div class="reading-value mono">{{ device.status.online ? 'Online' : 'Aguardando' }}</div>
     </div>
 
@@ -440,7 +455,9 @@ async function toggleDemo(): Promise<void> {
 
     <footer class="panel-foot">
       <span class="foot-address mono">{{ address }}</span>
-      <span class="foot-seen">{{ relativeTime(device.telemetry?.updatedAt ?? device.status.lastSeenAt) }}</span>
+      <span class="foot-seen">{{
+        relativeTime(device.telemetry?.updatedAt ?? device.status.lastSeenAt)
+      }}</span>
     </footer>
   </div>
 </template>

@@ -1,13 +1,24 @@
 <script setup lang="ts">
+type StatusState = 'online' | 'offline' | 'pending' | 'error' | 'live' | 'cloud'
+
 withDefaults(
   defineProps<{
-    state: 'online' | 'offline' | 'pending' | 'error' | 'live'
+    state: StatusState
     size?: number
     pulse?: boolean
     label?: string
   }>(),
   { size: 8, pulse: false, label: '' }
 )
+
+const DEFAULT_LABELS: Record<StatusState, string> = {
+  online: 'Online',
+  offline: 'Offline',
+  pending: 'Verificando',
+  error: 'Erro',
+  live: 'Ao vivo',
+  cloud: 'Somente nuvem'
+}
 </script>
 
 <template>
@@ -15,9 +26,9 @@ withDefaults(
     class="status-dot"
     :class="[`is-${state}`, { 'is-pulse': pulse || state === 'live' }]"
     :style="{ width: `${size}px`, height: `${size}px` }"
-    :title="label"
+    :title="label || DEFAULT_LABELS[state]"
     role="img"
-    :aria-label="label || state"
+    :aria-label="label || DEFAULT_LABELS[state]"
   />
 </template>
 
@@ -49,6 +60,11 @@ withDefaults(
 
 .is-pending {
   background: var(--d-warn);
+}
+
+.is-cloud {
+  background: var(--d-humidity, var(--d-accent));
+  box-shadow: 0 0 0 3px rgba(111, 183, 255, 0.1);
 }
 
 .is-pulse {
