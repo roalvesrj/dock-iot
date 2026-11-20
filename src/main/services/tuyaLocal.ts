@@ -247,8 +247,15 @@ export class TuyaLocalService {
         timer: null,
         retryTimer: null
       }
+      for (const row of rows) {
+        this.options.onStatus(row.id, null, 'Conectando localmente…')
+      }
       this.groups.set(key, group)
-      void this.connectGroup(group)
+      void this.connectGroup(group).catch((error) => {
+        const message = error instanceof Error ? error.message : 'Falha ao conectar localmente'
+        for (const row of group.rows) this.options.onStatus(row.id, false, message)
+        this.scheduleRetry(group, 20_000)
+      })
     }
   }
 
@@ -326,36 +333,45 @@ export class TuyaLocalService {
       }
       return
     }
+    if (group.keyValue.length !== 16) {
+      for (const row of group.rows) {
+        this.options.onStatus(row.id, false, 'Local key inválida (tamanho diferente de 16)')
+      }
+      return
+    }
 
     const versions = [group.version, ...PROTOCOL_VERSIONS].filter(
       (value, index, list) => list.indexOf(value) === index
     )
+    let lastError = 'Não foi possível conectar localmente'
 
     for (const version of versions) {
       if (group.stopped || this.stopped) return
-      const device = new TuyaDevice({
-        id: group.gatewayId,
-        ip: group.host,
-        key: group.keyValue,
-        version,
-        issueGetOnConnect: false,
-        issueRefreshOnConnect: false,
-        issueRefreshOnPing: false
-      })
-
-      // tuyapi emite 'error' no EventEmitter; sem listener o processo principal cai.
-      device.on('error', () => undefined)
-      device.on('disconnected', () => {
-        if (group.stopped || group.device !== device) return
-        group.device = null
-        if (group.timer) {
-          clearTimeout(group.timer)
-          group.timer = null
-        }
-        this.scheduleRetry(group, 5000)
-      })
+      let device: TuyaDevice | null = null
 
       try {
+        device = new TuyaDevice({
+          id: group.gatewayId,
+          ip: group.host,
+          key: group.keyValue,
+          version,
+          issueGetOnConnect: false,
+          issueRefreshOnConnect: false,
+          issueRefreshOnPing: false
+        })
+
+        // tuyapi emite 'error' no EventEmitter; sem listener o processo principal cai.
+        device.on('error', () => undefined)
+        device.on('disconnected', () => {
+          if (group.stopped || group.device !== device) return
+          group.device = null
+          if (group.timer) {
+            clearTimeout(group.timer)
+            group.timer = null
+          }
+          this.scheduleRetry(group, 5000)
+        })
+
         await withTimeout(device.connect(), 6000, 'Tempo esgotado no handshake Tuya')
         // connect() resolve mesmo quando a versão não combina (3.3 não tem handshake),
         // então a versão só é aceita depois de uma leitura real de DPs.
@@ -378,10 +394,11 @@ export class TuyaLocalService {
         this.options.onStatus(probeRow.id, true, null)
         await this.pollGroup(group)
         return
-      } catch {
+      } catch (error) {
+        lastError = error instanceof Error ? error.message : String(error)
         group.device = null
         try {
-          device.disconnect()
+          device?.disconnect()
         } catch {
           // ignora
         }
@@ -389,7 +406,7 @@ export class TuyaLocalService {
     }
 
     for (const row of group.rows) {
-      this.options.onStatus(row.id, false, 'Não foi possível conectar localmente')
+      this.options.onStatus(row.id, false, lastError)
     }
     this.scheduleRetry(group, 20_000)
   }
