@@ -60,8 +60,7 @@ function clampCategoryAlerts(base: AppSettings): CategoryAlerts {
 
   for (const category of CATEGORY_ORDER) {
     const entry = record?.[category]
-    const settings =
-      entry && typeof entry === 'object' ? (entry as Record<string, unknown>) : null
+    const settings = entry && typeof entry === 'object' ? (entry as Record<string, unknown>) : null
     alerts[category] = {
       notify: settings?.notify === true,
       sound: soundKind(settings?.sound) ?? fallback
@@ -78,7 +77,10 @@ function clampSettings(base: AppSettings): AppSettings {
     alwaysOnTop: Boolean(base.alwaysOnTop),
     showCategoryLabels: Boolean(base.showCategoryLabels),
     theme: base.theme === 'graphite' ? 'graphite' : 'midnight',
-    dockOpacity: Math.min(1, Math.max(0.75, Number(base.dockOpacity) || DEFAULT_SETTINGS.dockOpacity)),
+    dockOpacity: Math.min(
+      1,
+      Math.max(0.75, Number(base.dockOpacity) || DEFAULT_SETTINGS.dockOpacity)
+    ),
     cameraWindowSize: base.cameraWindowSize === 'small' ? 'small' : 'large',
     globalShortcut: base.globalShortcut?.trim() || DEFAULT_SETTINGS.globalShortcut,
     monitorIntervalSec: Math.min(120, Math.max(5, Math.round(base.monitorIntervalSec) || 15)),
@@ -95,7 +97,8 @@ function endpointForInput(input: Pick<DeviceInput, 'host' | 'port' | 'streamUrl'
   const host = input.host?.trim() || parsed?.host
   if (!host) return null
   const protocol = parsed?.protocol
-  const fallbackPort = protocol === 'rtsp' || protocol === 'rtsps' || protocol === 'rtspx' ? 554 : 80
+  const fallbackPort =
+    protocol === 'rtsp' || protocol === 'rtsps' || protocol === 'rtspx' ? 554 : 80
   return {
     host,
     port: input.port ?? parsed?.port ?? fallbackPort
@@ -134,8 +137,10 @@ export class DockiotRuntime {
     this.monitor = new DeviceMonitor(
       this.devicesRepo,
       {
-        onStatus: (deviceId, status) => this.windows?.broadcast('device:status', { deviceId, status }),
-        onTelemetry: (deviceId, telemetry) => this.windows?.broadcast('device:telemetry', { deviceId, telemetry })
+        onStatus: (deviceId, status) =>
+          this.windows?.broadcast('device:status', { deviceId, status }),
+        onTelemetry: (deviceId, telemetry) =>
+          this.windows?.broadcast('device:telemetry', { deviceId, telemetry })
       },
       () => this.settings.monitorIntervalSec
     )
@@ -379,7 +384,9 @@ export class DockiotRuntime {
       openDeviceIds: this.windows.getOpenDeviceIds(),
       firstRun:
         this.devicesRepo.count() > 0 && this.devicesRepo.count() === this.devicesRepo.countDemos(),
-      pinned: roleInfo.deviceId ? (this.layoutsRepo.get(roleInfo.deviceId)?.pinned ?? false) : false,
+      pinned: roleInfo.deviceId
+        ? (this.layoutsRepo.get(roleInfo.deviceId)?.pinned ?? false)
+        : false,
       settingsTarget: this.windows.getSettingsTarget()
     }
   }
@@ -392,11 +399,17 @@ export class DockiotRuntime {
     this.windows.broadcast('app:shortcut', this.getShortcutState())
   }
 
-  private normalizeInput(input: DeviceInput): { normalized: DeviceInput; password: string | null | undefined } {
+  private normalizeInput(input: DeviceInput): {
+    normalized: DeviceInput
+    password: string | null | undefined
+  } {
     const name = input.name.trim()
     if (!name) throw new Error('Informe um nome para o dispositivo')
 
-    if (input.category !== 'camera' && (input.sourceType === 'rtsp' || input.sourceType === 'mjpeg')) {
+    if (
+      input.category !== 'camera' &&
+      (input.sourceType === 'rtsp' || input.sourceType === 'mjpeg')
+    ) {
       throw new Error('Streams RTSP/MJPEG são suportados apenas para câmeras')
     }
     if (input.category === 'camera' && input.sourceType === 'virtual') {
@@ -412,7 +425,9 @@ export class DockiotRuntime {
     if (streamUrl) {
       const parsed = parseStreamUrl(streamUrl)
       if (!parsed) {
-        throw new Error('Endereço de stream inválido. Use rtsp://, rtsps://, rtspx:// ou http(s)://')
+        throw new Error(
+          'Endereço de stream inválido. Use rtsp://, rtsps://, rtspx:// ou http(s)://'
+        )
       }
       streamUrl = parsed.sanitizedUrl
       username = parsed.username ?? username
@@ -425,7 +440,12 @@ export class DockiotRuntime {
       throw new Error('Informe o endereço RTSP ou MJPEG da câmera')
     }
 
-    if ((input.sourceType === 'rtsp' || input.sourceType === 'mjpeg' || input.sourceType === 'virtual') && !host) {
+    if (
+      (input.sourceType === 'rtsp' ||
+        input.sourceType === 'mjpeg' ||
+        input.sourceType === 'virtual') &&
+      !host
+    ) {
       throw new Error('Informe o endereço do dispositivo')
     }
 
@@ -479,6 +499,7 @@ export class DockiotRuntime {
 
   removeDevice(id: string): void {
     this.windows.closeDevice(id)
+    this.windows.forgetDevice(id)
     void this.engine.removeStream(id)
     this.layoutsRepo.removeForDevice(id)
     this.devicesRepo.remove(id)
@@ -490,7 +511,10 @@ export class DockiotRuntime {
 
   removeDemos(): number {
     const demos = this.devicesRepo.list().filter((device) => device.isDemo)
-    for (const demo of demos) this.windows.closeDevice(demo.id)
+    for (const demo of demos) {
+      this.windows.closeDevice(demo.id)
+      this.windows.forgetDevice(demo.id)
+    }
     const removed = this.devicesRepo.removeDemos()
     this.monitor.sync()
     this.events.sync()
@@ -569,9 +593,12 @@ export class DockiotRuntime {
     return testEndpoint(endpoint.host, endpoint.port)
   }
 
-  async testInput(input: Pick<DeviceInput, 'host' | 'port' | 'streamUrl'>): Promise<TestConnectionResult> {
+  async testInput(
+    input: Pick<DeviceInput, 'host' | 'port' | 'streamUrl'>
+  ): Promise<TestConnectionResult> {
     const endpoint = endpointForInput(input)
-    if (!endpoint) return { ok: false, latencyMs: null, message: 'Informe o endereço do dispositivo' }
+    if (!endpoint)
+      return { ok: false, latencyMs: null, message: 'Informe o endereço do dispositivo' }
     return testEndpoint(endpoint.host, endpoint.port)
   }
 
@@ -582,7 +609,11 @@ export class DockiotRuntime {
     if (device.sourceType === 'demo') {
       const variant =
         device.metadata.demoVariant ??
-        (device.category === 'camera' ? 'entrada' : device.category === 'lighting' ? 'light' : 'sensor')
+        (device.category === 'camera'
+          ? 'entrada'
+          : device.category === 'lighting'
+            ? 'light'
+            : 'sensor')
       return {
         deviceId,
         engine: this.engine.getStatus(),
@@ -801,7 +832,9 @@ export class DockiotRuntime {
           ? [{ name: 'Executáveis', extensions: ['exe'] }]
           : [{ name: 'Todos os arquivos', extensions: ['*'] }]
     }
-    const result = parent ? await dialog.showOpenDialog(parent, options) : await dialog.showOpenDialog(options)
+    const result = parent
+      ? await dialog.showOpenDialog(parent, options)
+      : await dialog.showOpenDialog(options)
 
     if (result.canceled || !result.filePaths[0]) return this.engine.getStatus()
     return this.engine.setBinaryPath(result.filePaths[0])
@@ -839,7 +872,11 @@ export class DockiotRuntime {
     await shell.openExternal(url)
   }
 
-  async saveSnapshot(parent: BrowserWindow | null, dataUrl: string, suggestedName: string): Promise<boolean> {
+  async saveSnapshot(
+    parent: BrowserWindow | null,
+    dataUrl: string,
+    suggestedName: string
+  ): Promise<boolean> {
     const match = dataUrl.match(/^data:image\/(jpeg|png);base64,(.+)$/)
     if (!match) throw new Error('Imagem inválida')
 
@@ -848,9 +885,13 @@ export class DockiotRuntime {
     const options: Electron.SaveDialogOptions = {
       title: 'Salvar captura',
       defaultPath: join(app.getPath('pictures'), `${safeName}.${extension}`),
-      filters: [{ name: extension === 'png' ? 'Imagem PNG' : 'Imagem JPEG', extensions: [extension] }]
+      filters: [
+        { name: extension === 'png' ? 'Imagem PNG' : 'Imagem JPEG', extensions: [extension] }
+      ]
     }
-    const result = parent ? await dialog.showSaveDialog(parent, options) : await dialog.showSaveDialog(options)
+    const result = parent
+      ? await dialog.showSaveDialog(parent, options)
+      : await dialog.showSaveDialog(options)
 
     if (result.canceled || !result.filePath) return false
     writeFileSync(result.filePath, Buffer.from(match[2], 'base64'))

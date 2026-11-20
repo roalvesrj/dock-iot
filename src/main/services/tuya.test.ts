@@ -2,14 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { DeviceInput, TuyaDpSpec } from '@shared/types'
 import type { DevicesRepository, StoredDevice } from '../db/devices'
 import type { SettingsRepository } from '../db/settings'
-import {
-  TuyaCloudService,
-  categoryFor,
-  decryptPayload,
-  powerDpFor,
-  signString
-} from './tuyaCloud'
-import { telemetryFor } from './tuyaLocal'
+import { TuyaCloudService, categoryFor, decryptPayload, powerDpFor, signString } from './tuyaCloud'
+import { telemetryFor, translateTuyaError } from './tuyaLocal'
 import { encryptSecret } from './secrets'
 import { isPrivateHost } from './tuyaNet'
 
@@ -25,7 +19,9 @@ function dp(id: number, code: string, type = 'Boolean'): TuyaDpSpec {
   return { id, code, type }
 }
 
-function cloudDevice(partial: Partial<Parameters<typeof categoryFor>[0]>): Parameters<typeof categoryFor>[0] {
+function cloudDevice(
+  partial: Partial<Parameters<typeof categoryFor>[0]>
+): Parameters<typeof categoryFor>[0] {
   return { id: 'dev-1', name: 'Dispositivo', category: '', ...partial }
 }
 
@@ -62,8 +58,7 @@ describe('Tuya cloud request crypto', () => {
   // Valores gerados pela implementação de referência (tuya-device-sharing-sdk)
   // com rid fixo, refresh token fixo e nonce "ABCDEFGHJKLM".
   const secret = 'bafbb0b31eb5cbd0'
-  const encrypted =
-    'QUJDREVGR0hKS0xNCijrAg0PFhnGx24ncVLWumwSAQEFmgi3XQtO07gNMgs='
+  const encrypted = 'QUJDREVGR0hKS0xNCijrAg0PFhnGx24ncVLWumwSAQEFmgi3XQtO07gNMgs='
   const hashKey = '77bbb3384945fc6ca3129500a261a9b9'
   const headers = {
     'X-appKey': 'HA_3y9q4ak7g4ephrvke',
@@ -196,14 +191,15 @@ function jsonResponse(result: unknown): Response {
   } as unknown as Response
 }
 
-function createSyncService(discovered = new Map<string, string>()) {
+function createSyncService(discovered = new Map<string, string>(), existing: StoredDevice[] = []) {
   const created: Array<{ input: DeviceInput; passwordEnc: string | null }> = []
   const updates: Array<{ id: string; input: DeviceInput }> = []
+  const removed: string[] = []
   const store = new Map<string, string>()
 
   const devicesRepo = {
-    list: () => [] as StoredDevice[],
-    get: () => undefined,
+    list: () => existing,
+    get: (id: string) => existing.find((device) => device.id === id),
     create: (input: DeviceInput, passwordEnc: string | null) => {
       created.push({ input, passwordEnc })
       return { id: `row-${created.length}`, ...input } as unknown as StoredDevice
@@ -211,6 +207,10 @@ function createSyncService(discovered = new Map<string, string>()) {
     update: (id: string, input: DeviceInput) => {
       updates.push({ id, input })
       return null
+    },
+    remove: (id: string) => {
+      removed.push(id)
+      return true
     }
   } as unknown as DevicesRepository
 
@@ -247,7 +247,7 @@ function createSyncService(discovered = new Map<string, string>()) {
     }
   }
 
-  return { service, created, updates, store }
+  return { service, created, updates, removed, store }
 }
 
 function stubCloudFetch(devices: unknown[]): void {
@@ -324,7 +324,7 @@ describe('Tuya cloud sync', () => {
     const { service, created, store } = createSyncService()
     const result = await service.sync()
 
-    expect(result).toEqual({ created: 2, updated: 0, total: 2 })
+    expect(result).toEqual({ created: 2, updated: 0, removed: 0, total: 2 })
     expect(created).toHaveLength(2)
 
     const hub = created.find((item) => item.input.metadata?.tuya?.deviceId === 'hub1')
@@ -445,6 +445,77 @@ describe('Tuya cloud sync', () => {
     expect(created[0]?.input.host).toBe('179.233.124.51')
     expect(created[0]?.input.metadata?.tuya?.supportLocal).toBe(false)
   })
+
+  it('preserva nome e categoria ajustados pelo usuário', async () => {
+    stubCloudFetch([
+      {
+        id: 'hub1',
+        name: 'Hub Zigbee',
+        category: 'zigbee',
+        ip: '192.168.1.50',
+        local_key: 'HUBKEY',
+        sub: false
+      }
+    ])
+
+    const existing: StoredDevice = {
+      ...storedDevice([]),
+      id: 'row-1',
+      name: 'Meu Hub da sala',
+      category: 'sensor',
+      metadata: {
+        tuya: {
+          deviceId: 'hub1',
+          gatewayId: 'hub1',
+          syncedName: 'Hub Zigbee',
+          syncedCategory: 'network'
+        }
+      }
+    }
+
+    const { service, updates, removed } = createSyncService(new Map(), [existing])
+    const result = await service.sync()
+
+    expect(result.updated).toBe(1)
+    expect(removed).toHaveLength(0)
+    expect(updates[0]?.input.name).toBe('Meu Hub da sala')
+    expect(updates[0]?.input.category).toBe('sensor')
+    expect(updates[0]?.input.metadata?.tuya?.syncedName).toBe('Hub Zigbee')
+    expect(updates[0]?.input.metadata?.tuya?.syncedCategory).toBe('network')
+  })
+
+  it('remove dispositivos Tuya que não existem mais na conta', async () => {
+    stubCloudFetch([
+      {
+        id: 'hub1',
+        name: 'Hub Zigbee',
+        category: 'zigbee',
+        ip: '192.168.1.50',
+        local_key: 'HUBKEY',
+        sub: false
+      }
+    ])
+
+    const stale: StoredDevice = {
+      ...storedDevice([]),
+      id: 'row-old',
+      name: 'Dispositivo removido',
+      metadata: {
+        tuya: {
+          deviceId: 'old1',
+          gatewayId: 'old1',
+          syncedName: 'Dispositivo removido',
+          syncedCategory: 'sensor'
+        }
+      }
+    }
+
+    const { service, removed } = createSyncService(new Map(), [stale])
+    const result = await service.sync()
+
+    expect(removed).toEqual(['row-old'])
+    expect(result.removed).toBe(1)
+  })
 })
 
 describe('Tuya LAN host detection', () => {
@@ -456,5 +527,22 @@ describe('Tuya LAN host detection', () => {
     expect(isPrivateHost('172.32.0.1')).toBe(false)
     expect(isPrivateHost('179.233.124.51')).toBe(false)
     expect(isPrivateHost(null)).toBe(false)
+  })
+})
+
+describe('Tuya error translation', () => {
+  it('traduz erros comuns de rede', () => {
+    expect(translateTuyaError('connect ETIMEDOUT')).toBe(
+      'Tempo esgotado ao falar com o dispositivo'
+    )
+    expect(translateTuyaError('connect ECONNREFUSED 10.0.0.2:6668')).toBe(
+      'Conexão recusada pelo dispositivo'
+    )
+    expect(translateTuyaError('socket hang up')).toBe('Conexão encerrada pelo dispositivo')
+    expect(translateTuyaError('invalid local key')).toBe('Local key inválida ou ausente')
+  })
+
+  it('mantém erros desconhecidos para diagnóstico', () => {
+    expect(translateTuyaError('erro proprietário 42')).toBe('erro proprietário 42')
   })
 })

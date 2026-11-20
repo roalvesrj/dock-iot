@@ -28,6 +28,46 @@ interface DeviceGroup {
 
 const PROTOCOL_VERSIONS = ['3.3', '3.4', '3.5', '3.1'] as const
 
+/**
+ * Traduz os erros mais comuns do tuyapi/socket para pt-BR. Erros desconhecidos
+ * são mantidos como estão para não esconder detalhes de diagnóstico.
+ */
+export function translateTuyaError(message: string): string {
+  const text = message.trim()
+  const lower = text.toLowerCase()
+  if (!text) return 'Falha na comunicação local'
+  if (
+    lower.includes('tempo esgotado') ||
+    lower.includes('timeout') ||
+    lower.includes('timed out') ||
+    lower.includes('etimedout')
+  ) {
+    return 'Tempo esgotado ao falar com o dispositivo'
+  }
+  if (lower.includes('econnrefused') || lower.includes('connection refused')) {
+    return 'Conexão recusada pelo dispositivo'
+  }
+  if (lower.includes('econnreset') || lower.includes('connection reset')) {
+    return 'Conexão interrompida pelo dispositivo'
+  }
+  if (lower.includes('ehostunreach') || lower.includes('host unreachable')) {
+    return 'Dispositivo inacessível na rede'
+  }
+  if (lower.includes('enotfound') || lower.includes('getaddrinfo')) {
+    return 'Endereço do dispositivo não encontrado'
+  }
+  if (lower.includes('socket closed') || lower.includes('socket hang up')) {
+    return 'Conexão encerrada pelo dispositivo'
+  }
+  if (lower.includes('local key')) {
+    return 'Local key inválida ou ausente'
+  }
+  if (lower.includes('no device') || lower.includes('not found')) {
+    return 'Dispositivo não encontrado na rede'
+  }
+  return text
+}
+
 function withTimeout<T>(promise: Promise<T>, ms: number, message: string): Promise<T> {
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error(message)), ms)
@@ -93,8 +133,7 @@ export function telemetryFor(device: StoredDevice, raw: Record<string, unknown>)
       scale > 0 ? Number((value / 10 ** scale).toFixed(scale)) : value
 
     if (/^switch(_\d+)*$/.test(code) || code === 'switch_led') {
-      const on =
-        rawValue === true || rawValue === 1 || rawValue === '1' || rawValue === 'true'
+      const on = rawValue === true || rawValue === 1 || rawValue === '1' || rawValue === 'true'
       if (['switch', 'switch_1', 'switch_led', 'switch_1_1'].includes(code)) {
         values.power = on
       } else {
@@ -103,7 +142,8 @@ export function telemetryFor(device: StoredDevice, raw: Record<string, unknown>)
       continue
     }
     if (code === 'doorcontact_state') {
-      values.contact = rawValue === true || rawValue === 1 || rawValue === '1' || rawValue === 'true'
+      values.contact =
+        rawValue === true || rawValue === 1 || rawValue === '1' || rawValue === 'true'
       continue
     }
     if (code === 'pir' || code === 'motion') {
@@ -125,7 +165,8 @@ export function telemetryFor(device: StoredDevice, raw: Record<string, unknown>)
       case 'temp_current':
       case 'temp_current_f':
       case 'va_temperature':
-        values.temperature = scale > 0 ? scaled(numeric) : Math.abs(numeric) > 100 ? numeric / 10 : numeric
+        values.temperature =
+          scale > 0 ? scaled(numeric) : Math.abs(numeric) > 100 ? numeric / 10 : numeric
         break
       case 'humidity_value':
       case 'va_humidity':
@@ -200,9 +241,8 @@ export class TuyaLocalService {
     for (const device of devices) {
       const key = groupKey(device)
       if (!key) {
-        const reason = device.metadata.tuya?.supportLocal === false
-          ? 'Somente nuvem'
-          : 'Sem local key ou IP'
+        const reason =
+          device.metadata.tuya?.supportLocal === false ? 'Somente nuvem' : 'Sem local key ou IP'
         this.options.onStatus(device.id, null, reason)
         continue
       }
@@ -258,7 +298,9 @@ export class TuyaLocalService {
       }
       this.groups.set(key, group)
       void this.connectGroup(group).catch((error) => {
-        const message = error instanceof Error ? error.message : 'Falha ao conectar localmente'
+        const message = translateTuyaError(
+          error instanceof Error ? error.message : 'Falha ao conectar localmente'
+        )
         for (const row of group.rows) this.options.onStatus(row.id, false, message)
         this.scheduleRetry(group, 20_000)
       })
@@ -318,9 +360,7 @@ export class TuyaLocalService {
       }
 
       const telemetryCode =
-        code && !['switch', 'switch_1', 'switch_led', 'switch_1_1'].includes(code)
-          ? code
-          : 'power'
+        code && !['switch', 'switch_1', 'switch_led', 'switch_1_1'].includes(code) ? code : 'power'
       this.options.onTelemetry(deviceId, {
         values: { [telemetryCode]: value },
         updatedAt: new Date().toISOString()
@@ -329,7 +369,7 @@ export class TuyaLocalService {
       this.options.onStatus(
         deviceId,
         false,
-        error instanceof Error ? error.message : 'Falha ao enviar comando Tuya'
+        translateTuyaError(error instanceof Error ? error.message : 'Falha ao enviar comando Tuya')
       )
       throw error
     }
@@ -432,9 +472,7 @@ export class TuyaLocalService {
         // Prefere um filho alimentado na rede (luz/interruptor) e depois qualquer
         // filho com cid: sensores Zigbee dormem e podem não responder ao probe.
         const probeRow =
-          group.rows.find(
-            (row) => row.metadata.tuya?.nodeId && row.category === 'lighting'
-          ) ??
+          group.rows.find((row) => row.metadata.tuya?.nodeId && row.category === 'lighting') ??
           group.rows.find((row) => row.metadata.tuya?.nodeId) ??
           group.rows[0]
         const probe = (await withTimeout(
@@ -454,7 +492,7 @@ export class TuyaLocalService {
         await this.pollGroup(group)
         return
       } catch (error) {
-        lastError = error instanceof Error ? error.message : String(error)
+        lastError = translateTuyaError(error instanceof Error ? error.message : String(error))
         group.device = null
         try {
           device?.disconnect()
@@ -492,7 +530,7 @@ export class TuyaLocalService {
               schema: true,
               cid: row.metadata.tuya?.nodeId
             }),
-            4000,
+            2000,
             'Tempo esgotado na leitura local'
           )) as { dps?: Record<string, unknown> } | null
           if (!result?.dps) {
@@ -503,7 +541,9 @@ export class TuyaLocalService {
           this.options.onStatus(row.id, true, null)
           successes += 1
         } catch (error) {
-          const message = error instanceof Error ? error.message : 'Falha na leitura local'
+          const message = translateTuyaError(
+            error instanceof Error ? error.message : 'Falha na leitura local'
+          )
           lastError = message
           failed.push({ id: row.id, message })
         }
@@ -552,6 +592,7 @@ export class TuyaLocalService {
 
   private scheduleRetry(group: DeviceGroup, delay: number): void {
     if (group.stopped || this.stopped) return
+    if (group.retryTimer) clearTimeout(group.retryTimer)
     group.retryTimer = setTimeout(() => {
       group.retryTimer = null
       void this.connectGroup(group)

@@ -1,0 +1,16 @@
+﻿{
+    "version":  "v1.9.15",
+    "assets":  {
+                   "go2rtc_linux_amd64":  "20b46c6910734cb05ecefb234066f36868ff19b42ba1418a7a32e13a3e035712",
+                   "go2rtc_linux_arm":  "cbffe4075a004e2015fd9d7e324800ab7968b52f49e9ce803361879d5e246028",
+                   "go2rtc_linux_arm64":  "af416f22b21a24ab83b8d78642190b4932ae695b4e386853f11d1b0319781763",
+                   "go2rtc_linux_armv6":  "7dc73f47548fbe472fb6e90b01abe6c1eb50e0073b22bfc4bcf34feaabc6c88d",
+                   "go2rtc_linux_i386":  "3a4d74b7d6ba2a04c5c7e7c7ee6208f9060fd17dfcce5a0975d44b6621a85c1e",
+                   "go2rtc_linux_mipsel":  "2a72e0acf2d5cb02b65ab99723e72faa8d786180f916048da7a78c831dbc7222",
+                   "go2rtc_mac_amd64.zip":  "7ca6075421b824eebe0383d20bd42a6f6a7ec7591a60931d42290f1d375169b9",
+                   "go2rtc_mac_arm64.zip":  "d0cf858a71803dce2377423bc830639137ee96c335f88e9912e7f7898374266d",
+                   "go2rtc_win32.zip":  "98f639d9b3c1bf36242e5c745d87fb6875dfbe8c78bb3d7086c77445e486896b",
+                   "go2rtc_win64.zip":  "5b448fc90f15c925406d8da0984301985e385050222c1c2bbdf0a76fe4b1e9cb",
+                   "go2rtc_win_arm64.zip":  "fc5f7397d740899fb1d5f865821eb8c88b3e3951175ce60dde2dce4d1b858c7c"
+               }
+}

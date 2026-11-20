@@ -257,10 +257,7 @@ export class WindowManager {
       Math.max(Math.round(bounds.x + (bounds.width - nextWidth) / 2), area.x),
       area.x + area.width - nextWidth
     )
-    const nextY = Math.min(
-      Math.max(bounds.y, area.y),
-      area.y + area.height - nextHeight
-    )
+    const nextY = Math.min(Math.max(bounds.y, area.y), area.y + area.height - nextHeight)
 
     window.setBounds({ x: nextX, y: nextY, width: nextWidth, height: nextHeight })
     this.deps.settingsRepo.setJson('dock.bounds', { x: nextX, y: nextY })
@@ -298,7 +295,8 @@ export class WindowManager {
     const col = index % cols
     const blockWidth = cols * width + (cols - 1) * DEVICE_GAP
     const startX = workArea.x + Math.round((workArea.width - blockWidth) / 2)
-    const dock = this.dockWindow && !this.dockWindow.isDestroyed() ? this.dockWindow.getBounds() : null
+    const dock =
+      this.dockWindow && !this.dockWindow.isDestroyed() ? this.dockWindow.getBounds() : null
     const startY = (dock ? dock.y + dock.height : workArea.y) + 24
 
     const candidate: Rect = {
@@ -428,8 +426,7 @@ export class WindowManager {
     const persistBounds = (): void => {
       if (window.isDestroyed()) return
       const current = window.getBounds()
-      const fullscreenLike =
-        this.fullscreenIds.has(deviceId) || this.maximizedIds.has(deviceId)
+      const fullscreenLike = this.fullscreenIds.has(deviceId) || this.maximizedIds.has(deviceId)
       const saved = fullscreenLike ? this.restoreBounds.get(deviceId) : current
       if (!saved) return
       this.deps.layouts.save(deviceId, {
@@ -540,9 +537,7 @@ export class WindowManager {
   private hasTemperatureOrHumidity(device: StoredDevice): boolean {
     const codes = (device.metadata.tuya?.dps ?? []).map((dp) => dp.code)
     return (
-      codes.some((code) =>
-        ['temp_current', 'temp_current_f', 'va_temperature'].includes(code)
-      ) ||
+      codes.some((code) => ['temp_current', 'temp_current_f', 'va_temperature'].includes(code)) ||
       codes.some((code) => ['humidity_value', 'va_humidity'].includes(code))
     )
   }
@@ -585,7 +580,8 @@ export class WindowManager {
   applyCameraWindowSize(): void {
     const size = this.cameraSize()
     const cameraIds = new Set(
-      this.deps.listDevices()
+      this.deps
+        .listDevices()
         .filter((device) => device.category === 'camera')
         .map((device) => device.id)
     )
@@ -671,6 +667,21 @@ export class WindowManager {
     for (const id of [...this.deviceWindows.keys()]) this.closeDevice(id)
   }
 
+  forgetDevice(deviceId: string): void {
+    this.pinnedIds.delete(deviceId)
+    this.pinAspect.delete(deviceId)
+    this.pinRestoreBounds.delete(deviceId)
+    this.restoreBounds.delete(deviceId)
+    this.maximizedIds.delete(deviceId)
+    this.fullscreenIds.delete(deviceId)
+    this.forcedBounds.delete(deviceId)
+    const map = this.pinnedSizeMap()
+    if (map[deviceId]) {
+      delete map[deviceId]
+      this.savePinnedSizeMap(map)
+    }
+  }
+
   private pinnedSizeMap(): Record<string, { pinned?: Rect; unpinned?: Rect }> {
     return (
       this.deps.settingsRepo.getJson<Record<string, { pinned?: Rect; unpinned?: Rect }>>(
@@ -679,9 +690,7 @@ export class WindowManager {
     )
   }
 
-  private savePinnedSizeMap(
-    map: Record<string, { pinned?: Rect; unpinned?: Rect }>
-  ): void {
+  private savePinnedSizeMap(map: Record<string, { pinned?: Rect; unpinned?: Rect }>): void {
     this.deps.settingsRepo.setJson('layout.pinnedSizes', map)
   }
 
@@ -929,7 +938,8 @@ export class WindowManager {
       this.hideDock()
       return
     }
-    const window = role === 'settings' ? this.settingsWindow : deviceId ? this.deviceWindows.get(deviceId) : null
+    const window =
+      role === 'settings' ? this.settingsWindow : deviceId ? this.deviceWindows.get(deviceId) : null
     if (window && !window.isDestroyed()) window.minimize()
   }
 

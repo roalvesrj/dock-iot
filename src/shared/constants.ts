@@ -1,16 +1,23 @@
 import type { AppSettings, CategoryAlerts, DeviceCategory, DeviceStatus, SourceType } from './types'
+import go2rtcAssets from '../../resources/go2rtc-assets.json'
 
 export const APP_NAME = 'DockIoT'
 export const APP_ID = 'dev.dockiot.app'
 
-export const CATEGORY_ORDER: DeviceCategory[] = ['camera', 'sensor', 'lighting', 'climate', 'network']
+export const CATEGORY_ORDER: DeviceCategory[] = [
+  'camera',
+  'sensor',
+  'lighting',
+  'climate',
+  'network'
+]
 
 export const CATEGORY_LABELS: Record<DeviceCategory, string> = {
   camera: 'Câmeras',
   sensor: 'Sensores',
   lighting: 'Iluminação',
   climate: 'Clima',
-  network: 'Rede',
+  network: 'Rede'
 }
 
 export const CATEGORY_SINGULAR: Record<DeviceCategory, string> = {
@@ -18,7 +25,7 @@ export const CATEGORY_SINGULAR: Record<DeviceCategory, string> = {
   sensor: 'Sensor',
   lighting: 'Luz',
   climate: 'Clima',
-  network: 'Rede',
+  network: 'Rede'
 }
 
 export const SOURCE_LABELS: Record<SourceType, string> = {
@@ -26,7 +33,7 @@ export const SOURCE_LABELS: Record<SourceType, string> = {
   rtsp: 'RTSP / ONVIF',
   mjpeg: 'MJPEG (HTTP)',
   virtual: 'Virtual (monitorado)',
-  tuya: 'Tuya local',
+  tuya: 'Tuya local'
 }
 
 export const DEFAULT_CATEGORY_ALERTS: CategoryAlerts = {
@@ -48,10 +55,15 @@ export const DEFAULT_SETTINGS: AppSettings = {
   globalShortcut: 'Alt+Shift+D',
   monitorIntervalSec: 15,
   categoryAlerts: DEFAULT_CATEGORY_ALERTS,
-  eventSoundVolume: 0.65,
+  eventSoundVolume: 0.65
 }
 
-export const SHORTCUT_PRESETS = ['Alt+Shift+D', 'Ctrl+Shift+D', 'Ctrl+Alt+D', 'Alt+Shift+I'] as const
+export const SHORTCUT_PRESETS = [
+  'Alt+Shift+D',
+  'Ctrl+Shift+D',
+  'Ctrl+Alt+D',
+  'Alt+Shift+I'
+] as const
 
 export const MONITOR_INTERVALS = [10, 15, 30, 60] as const
 
@@ -68,9 +80,11 @@ export const EMPTY_STATUS: DeviceStatus = {
   streamState: 'idle',
   eventsState: 'idle',
   eventsSource: null,
-  eventsError: null,
+  eventsError: null
 }
 
-export const GO2RTC_DOWNLOAD_BASE = 'https://github.com/AlexxIT/go2rtc/releases/latest/download'
+export const GO2RTC_VERSION = go2rtcAssets.version
+export const GO2RTC_DOWNLOAD_BASE = `https://github.com/AlexxIT/go2rtc/releases/download/${GO2RTC_VERSION}`
+export const GO2RTC_ASSET_SHA256: Record<string, string> = go2rtcAssets.assets
 
 export const MAX_DEVICE_WINDOWS = 8

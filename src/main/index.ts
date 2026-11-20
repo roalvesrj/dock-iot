@@ -29,7 +29,10 @@ if (process.env.DOCKIOT_USER_DATA) {
 
 function resolveIconPath(): string {
   const candidates = app.isPackaged
-    ? [join(process.resourcesPath, 'icon.png'), join(process.resourcesPath, 'resources', 'icon.png')]
+    ? [
+        join(process.resourcesPath, 'icon.png'),
+        join(process.resourcesPath, 'resources', 'icon.png')
+      ]
     : [join(app.getAppPath(), 'build', 'icon.png'), join(app.getAppPath(), 'resources', 'icon.png')]
   return candidates.find((candidate) => existsSync(candidate)) ?? ''
 }
@@ -180,6 +183,14 @@ if (!gotLock) {
 
 process.on('uncaughtException', (error) => {
   console.error('[DockIoT] Exceção não tratada:', error)
+  // Durante o encerramento, operações assíncronas podem tocar o banco já fechado.
+  // Não bloqueia a saída com um diálogo nesse caso.
+  if (disposing || !app.isReady()) return
+  dialog.showErrorBox(
+    'DockIoT encontrou um erro inesperado',
+    error instanceof Error ? error.message : String(error)
+  )
+  app.quit()
 })
 
 process.on('unhandledRejection', (reason) => {

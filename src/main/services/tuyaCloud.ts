@@ -1,4 +1,11 @@
-import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, randomUUID } from 'node:crypto'
+import {
+  createCipheriv,
+  createDecipheriv,
+  createHash,
+  createHmac,
+  randomBytes,
+  randomUUID
+} from 'node:crypto'
 import { toDataURL } from 'qrcode'
 import type {
   DeviceCategory,
@@ -7,11 +14,12 @@ import type {
   TuyaCloudStatus,
   TuyaDeviceMetadata,
   TuyaDpSpec,
-  TuyaSyncResult
+  TuyaSyncResult,
+  TuyaSyncStage
 } from '@shared/types'
 import type { DevicesRepository, StoredDevice } from '../db/devices'
 import type { SettingsRepository } from '../db/settings'
-import { decryptSecret, encryptSecret } from './secrets'
+import { decryptSecret, encryptSecret, isSecretStorageAvailable } from './secrets'
 import { isPrivateHost, type LanDevice } from './tuyaNet'
 
 const CLIENT_ID = 'HA_3y9q4ak7g4ephrvke'
@@ -37,10 +45,39 @@ const HUB_CATEGORIES = new Set([
 ])
 
 const LIGHTING_CATEGORIES = new Set([
-  'cz', 'kg', 'pc', 'dlq', 'dj', 'dd', 'xdd', 'fwd', 'tgq', 'tgkg', 'dc', 'cl', 'tdq', 'kj', 'cj', 'zndb'
+  'cz',
+  'kg',
+  'pc',
+  'dlq',
+  'dj',
+  'dd',
+  'xdd',
+  'fwd',
+  'tgq',
+  'tgkg',
+  'dc',
+  'cl',
+  'tdq',
+  'kj',
+  'cj',
+  'zndb'
 ])
 const SENSOR_CATEGORIES = new Set([
-  'wsdcg', 'mcs', 'pir', 'sj', 'ldcg', 'door', 'ywbj', 'rqbj', 'jwbj', 'zd', 'ths', 'hps', 'sos', 'ms', 'co2'
+  'wsdcg',
+  'mcs',
+  'pir',
+  'sj',
+  'ldcg',
+  'door',
+  'ywbj',
+  'rqbj',
+  'jwbj',
+  'zd',
+  'ths',
+  'hps',
+  'sos',
+  'ms',
+  'co2'
 ])
 const CLIMATE_CATEGORIES = new Set(['kt', 'qn', 'wkq', 'rs', 'wkf', 'ktkzq'])
 const CAMERA_CATEGORIES = new Set(['sp', 'ipc', 'dgh', 'sp_ipc'])
@@ -124,7 +161,12 @@ function randomString(length: number): string {
   return out
 }
 
-export function signString(hashKey: string, query: string, body: string, headers: Record<string, string>): string {
+export function signString(
+  hashKey: string,
+  query: string,
+  body: string,
+  headers: Record<string, string>
+): string {
   const ordered = ['X-appKey', 'X-requestId', 'X-sid', 'X-time', 'X-token']
   const parts: string[] = []
   for (const key of ordered) {
@@ -166,10 +208,20 @@ export function categoryFor(device: TuyaCloudDevice, dps: TuyaDpSpec[]): DeviceC
   if (LIGHTING_CATEGORIES.has(code)) return 'lighting'
 
   const codes = dps.map((dp) => dp.code.toLowerCase())
-  if (codes.some((item) => item.includes('temp') || item.includes('humidity') || item.includes('co2'))) {
+  if (
+    codes.some((item) => item.includes('temp') || item.includes('humidity') || item.includes('co2'))
+  ) {
     return 'climate'
   }
-  if (codes.some((item) => item.includes('motion') || item.includes('door') || item.includes('contact') || item.includes('battery'))) {
+  if (
+    codes.some(
+      (item) =>
+        item.includes('motion') ||
+        item.includes('door') ||
+        item.includes('contact') ||
+        item.includes('battery')
+    )
+  ) {
     return 'sensor'
   }
   if (codes.some((item) => item.startsWith('switch'))) return 'lighting'
@@ -215,6 +267,7 @@ export class TuyaCloudService {
   private session: TuyaSession | null = null
   private refreshing = false
   private syncPromise: Promise<TuyaSyncResult> | null = null
+  private syncStage: TuyaSyncStage = null
 
   constructor(private readonly options: TuyaCloudOptions) {
     this.session = this.loadSession()
@@ -230,7 +283,9 @@ export class TuyaCloudService {
       lastError: this.lastError,
       deviceCount: tuyaDevices.length,
       localOnline: this.options.getLocalOnline(),
-      qrCodeDataUrl: this.qrCodeDataUrl
+      qrCodeDataUrl: this.qrCodeDataUrl,
+      secureStorage: isSecretStorageAvailable(),
+      syncStage: this.syncStage
     }
   }
 
@@ -329,7 +384,7 @@ export class TuyaCloudService {
     if (!this.session) throw new Error('Conecte a conta Tuya primeiro')
     this.state = 'syncing'
     this.lastError = null
-    this.emit()
+    this.setSyncStage('homes')
 
     try {
       const homes = await this.request<Array<{ ownerId?: string; id?: string; name?: string }>>(
@@ -373,7 +428,9 @@ export class TuyaCloudService {
         known.set(`${meta.deviceId}|${meta.nodeId ?? ''}`, device)
       }
 
+      this.setSyncStage('schemas')
       const specs = await mapLimit(devicesByHome, 4, (item) => this.fetchSpec(item.id))
+      this.setSyncStage('probe')
       const lanHosts = devicesByHome.length
         ? await this.options.discoverHosts().catch(() => new Map<string, string>())
         : new Map<string, string>()
@@ -412,6 +469,9 @@ export class TuyaCloudService {
 
       let created = 0
       let updated = 0
+      let removed = 0
+      const matchedIds = new Set<string>()
+      this.setSyncStage('saving')
       for (const [index, device] of devicesByHome.entries()) {
         const hub = hubFor(device)
         const localKey = device.local_key || hub?.local_key || ''
@@ -428,9 +488,15 @@ export class TuyaCloudService {
           (Boolean(discoveredHost) || isPrivateHost(host)) &&
           (!device.sub || Boolean(nodeId))
         const version =
-          lanVersions.get(device.id) ??
-          (hub ? lanVersions.get(hub.id) : undefined) ??
-          '3.3'
+          lanVersions.get(device.id) ?? (hub ? lanVersions.get(hub.id) : undefined) ?? '3.3'
+        let encodedKey: string | null = null
+        if (localKey) {
+          try {
+            encodedKey = encryptSecret(localKey)
+          } catch {
+            encodedKey = null
+          }
+        }
         const meta: TuyaDeviceMetadata = {
           deviceId: device.id,
           gatewayId,
@@ -440,15 +506,30 @@ export class TuyaCloudService {
           protocolVersion: version,
           tuyaCategory: device.category,
           isHub,
-          supportLocal: spec.supportLocal && canControlLocal,
+          supportLocal: spec.supportLocal && canControlLocal && Boolean(encodedKey),
           dps: spec.dps,
-          powerDp: spec.powerDp
+          powerDp: spec.powerDp,
+          syncedName: device.name || device.product_name || device.id,
+          syncedCategory: category
         }
         const current = known.get(`${device.id}|${nodeId ?? ''}`)
+        const previous = current?.metadata.tuya
+        // Se o nome/categoria atual difere do último valor sincronizado, foi o
+        // usuário quem mudou: preserva o ajuste em vez de sobrescrever.
+        const customizedName = current
+          ? previous?.syncedName
+            ? current.name !== previous.syncedName
+            : true
+          : false
+        const customizedCategory = current
+          ? previous?.syncedCategory
+            ? current.category !== previous.syncedCategory
+            : true
+          : false
         const metadata = { ...(current?.metadata ?? {}), tuya: meta }
         const input: DeviceInput = {
-          name: device.name || device.product_name || device.id,
-          category,
+          name: customizedName && current ? current.name : meta.syncedName!,
+          category: customizedCategory && current ? current.category : category,
           sourceType: 'tuya',
           host,
           port: 6668,
@@ -457,26 +538,32 @@ export class TuyaCloudService {
         }
 
         if (current) {
-          this.options.devices.update(
-            current.id,
-            input,
-            localKey ? (encryptSecret(localKey) ?? undefined) : undefined
-          )
+          matchedIds.add(current.id)
+          this.options.devices.update(current.id, input, encodedKey ?? undefined)
           updated += 1
         } else {
-          this.options.devices.create(input, localKey ? encryptSecret(localKey) : null)
+          const createdDevice = this.options.devices.create(input, encodedKey)
+          matchedIds.add(createdDevice.id)
           created += 1
         }
       }
 
+      // Remove dispositivos Tuya que não existem mais na conta sincronizada.
+      for (const device of existing) {
+        if (matchedIds.has(device.id)) continue
+        if (this.options.devices.remove(device.id)) removed += 1
+      }
+
       this.options.settings.set(LAST_SYNC_KEY, new Date().toISOString())
       this.state = 'authenticated'
+      this.setSyncStage(null)
       this.saveSession()
       this.options.onDevicesChanged()
       this.emit()
-      return { created, updated, total: devicesByHome.length }
+      return { created, updated, removed, total: devicesByHome.length }
     } catch (error) {
       this.state = 'error'
+      this.setSyncStage(null)
       this.lastError = error instanceof Error ? error.message : 'Falha ao sincronizar com a Tuya'
       this.emit()
       throw error
@@ -489,6 +576,7 @@ export class TuyaCloudService {
     this.qrCodeDataUrl = null
     this.state = 'disabled'
     this.lastError = null
+    this.syncStage = null
     this.options.settings.delete(SESSION_KEY)
     this.emit()
     return this.getStatus()
@@ -617,8 +705,12 @@ export class TuyaCloudService {
           t: Date.now(),
           expireTime: Number(result.expireTime ?? result.expire_time ?? 0),
           uid: String(result.uid ?? this.session.token.uid),
-          accessToken: String(result.accessToken ?? result.access_token ?? this.session.token.accessToken),
-          refreshToken: String(result.refreshToken ?? result.refresh_token ?? this.session.token.refreshToken)
+          accessToken: String(
+            result.accessToken ?? result.access_token ?? this.session.token.accessToken
+          ),
+          refreshToken: String(
+            result.refreshToken ?? result.refresh_token ?? this.session.token.refreshToken
+          )
         }
         this.saveSession()
       }
@@ -630,10 +722,7 @@ export class TuyaCloudService {
     }
   }
 
-  private async requestWithoutRefresh<T>(
-    method: string,
-    path: string
-  ): Promise<T | null> {
+  private async requestWithoutRefresh<T>(method: string, path: string): Promise<T | null> {
     if (!this.session) return null
     const rid = randomUUID()
     const hashKey = hashMd5(`${rid}${this.session.token.refreshToken}`)
@@ -656,7 +745,9 @@ export class TuyaCloudService {
       result?: unknown
     }
     if (!data.success) return null
-    return (typeof data.result === 'string' ? decryptPayload<T>(data.result, secret) : data.result) as T
+    return (
+      typeof data.result === 'string' ? decryptPayload<T>(data.result, secret) : data.result
+    ) as T
   }
 
   private loadSession(): TuyaSession | null {
@@ -670,10 +761,20 @@ export class TuyaCloudService {
     }
   }
 
+  private setSyncStage(stage: TuyaSyncStage): void {
+    this.syncStage = stage
+    this.emit()
+  }
+
   private saveSession(): void {
     if (!this.session) return
-    const encoded = encryptSecret(JSON.stringify(this.session))
-    if (encoded) this.options.settings.set(SESSION_KEY, encoded)
+    try {
+      const encoded = encryptSecret(JSON.stringify(this.session))
+      if (encoded) this.options.settings.set(SESSION_KEY, encoded)
+    } catch {
+      // Sem cofre do sistema: a sessão vale apenas para esta execução.
+      // O status expõe secureStorage=false para a UI avisar.
+    }
   }
 
   private fail(error: unknown): never {

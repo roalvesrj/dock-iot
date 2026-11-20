@@ -43,7 +43,7 @@ interface DeviceRow {
 }
 
 function mapRow(row: DeviceRow): StoredDevice {
-  let metadata: DeviceMetadata = {}
+  let metadata: DeviceMetadata
   try {
     metadata = JSON.parse(row.metadata) as DeviceMetadata
   } catch {
@@ -82,7 +82,8 @@ export class DevicesRepository {
   }
 
   get(id: string): StoredDevice | null {
-    const row = this.db.prepare('SELECT * FROM devices WHERE id = ?').get(id) as DeviceRow | undefined
+    const row = this.db.prepare('SELECT * FROM devices WHERE id = ?').get(id) as
+      DeviceRow | undefined
     return row ? mapRow(row) : null
   }
 
@@ -93,7 +94,9 @@ export class DevicesRepository {
     id: string = randomUUID()
   ): StoredDevice {
     const now = new Date().toISOString()
-    const maxRow = this.db.prepare('SELECT COALESCE(MAX(position), 0) AS max FROM devices').get() as {
+    const maxRow = this.db
+      .prepare('SELECT COALESCE(MAX(position), 0) AS max FROM devices')
+      .get() as {
       max: number
     }
 
@@ -128,7 +131,11 @@ export class DevicesRepository {
     return this.get(id) as StoredDevice
   }
 
-  update(id: string, input: DeviceInput, passwordEnc: string | null | undefined): StoredDevice | null {
+  update(
+    id: string,
+    input: DeviceInput,
+    passwordEnc: string | null | undefined
+  ): StoredDevice | null {
     const current = this.get(id)
     if (!current) return null
 
@@ -183,7 +190,9 @@ export class DevicesRepository {
   }
 
   countDemos(): number {
-    const row = this.db.prepare('SELECT COUNT(*) AS count FROM devices WHERE is_demo = 1').get() as {
+    const row = this.db
+      .prepare('SELECT COUNT(*) AS count FROM devices WHERE is_demo = 1')
+      .get() as {
       count: number
     }
     return row.count

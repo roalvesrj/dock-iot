@@ -115,4 +115,15 @@ export const saveSnapshotSchema = z.object({
   suggestedName: z.string().trim().min(1).max(120)
 })
 
-export const externalUrlSchema = z.string().url().max(2048)
+export const externalUrlSchema = z
+  .string()
+  .url()
+  .max(2048)
+  .refine((value) => {
+    try {
+      const protocol = new URL(value).protocol
+      return protocol === 'http:' || protocol === 'https:'
+    } catch {
+      return false
+    }
+  }, 'Somente links http(s) são permitidos')

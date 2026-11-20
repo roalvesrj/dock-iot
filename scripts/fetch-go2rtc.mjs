@@ -1,4 +1,14 @@
-import { chmodSync, createWriteStream, existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  chmodSync,
+  createWriteStream,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync
+} from 'node:fs'
+import { createHash } from 'node:crypto'
 import { join } from 'node:path'
 import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
@@ -6,6 +16,15 @@ import AdmZip from 'adm-zip'
 
 const platform = process.platform
 const arch = process.arch
+const assets = JSON.parse(
+  readFileSync(join(process.cwd(), 'resources', 'go2rtc-assets.json'), 'utf8')
+)
+const MAX_DOWNLOAD_BYTES = 25 * 1024 * 1024
+const ALLOWED_HOSTS = new Set([
+  'github.com',
+  'objects.githubusercontent.com',
+  'release-assets.githubusercontent.com'
+])
 
 function assetName() {
   if (platform === 'win32') {
@@ -42,7 +61,13 @@ if (existsSync(target)) {
   process.exit(0)
 }
 
-const url = `https://github.com/AlexxIT/go2rtc/releases/latest/download/${asset}`
+const expectedHash = assets.assets[asset]
+if (!expectedHash) {
+  console.error(`Sem checksum conhecido para ${asset}; download bloqueado`)
+  process.exit(1)
+}
+
+const url = `https://github.com/AlexxIT/go2rtc/releases/download/${assets.version}/${asset}`
 console.log(`Baixando ${url}`)
 
 const response = await fetch(url, { redirect: 'follow' })
@@ -51,12 +76,38 @@ if (!response.ok || !response.body) {
   process.exit(1)
 }
 
+const finalHost = new URL(response.url).hostname
+if (!ALLOWED_HOSTS.has(finalHost)) {
+  console.error(`Download redirecionado para host não permitido: ${finalHost}`)
+  process.exit(1)
+}
+const contentLength = Number(response.headers.get('content-length') ?? 0)
+if (contentLength > MAX_DOWNLOAD_BYTES) {
+  console.error('Pacote acima do limite permitido')
+  process.exit(1)
+}
+
 const tempDownload = join(targetDir, `${asset}.download`)
 await pipeline(Readable.fromWeb(response.body), createWriteStream(tempDownload))
 
+const downloaded = readFileSync(tempDownload)
+if (downloaded.byteLength > MAX_DOWNLOAD_BYTES) {
+  rmSync(tempDownload, { force: true })
+  console.error('Pacote acima do limite permitido')
+  process.exit(1)
+}
+const actualHash = createHash('sha256').update(downloaded).digest('hex')
+if (actualHash !== expectedHash) {
+  rmSync(tempDownload, { force: true })
+  console.error(`Checksum não confere para ${asset}; download descartado`)
+  process.exit(1)
+}
+
 if (asset.endsWith('.zip')) {
-  const zip = new AdmZip(tempDownload)
-  const entry = zip.getEntries().find((item) => !item.isDirectory && /go2rtc(\.exe)?$/i.test(item.entryName))
+  const zip = new AdmZip(downloaded)
+  const entry = zip
+    .getEntries()
+    .find((item) => !item.isDirectory && /go2rtc(\.exe)?$/i.test(item.entryName))
   if (!entry) {
     console.error('Binário não encontrado no zip')
     process.exit(1)

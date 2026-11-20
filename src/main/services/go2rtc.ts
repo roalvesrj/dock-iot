@@ -1,13 +1,36 @@
 import { spawn, type ChildProcess } from 'node:child_process'
-import { chmodSync, createWriteStream, existsSync, mkdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import {
+  chmodSync,
+  createWriteStream,
+  existsSync,
+  mkdirSync,
+  renameSync,
+  rmSync,
+  statSync,
+  writeFileSync
+} from 'node:fs'
 import { createServer } from 'node:net'
 import { join } from 'node:path'
 import AdmZip from 'adm-zip'
 import type { VideoEngineStatus } from '@shared/types'
-import { GO2RTC_DOWNLOAD_BASE } from '@shared/constants'
+import { GO2RTC_ASSET_SHA256, GO2RTC_DOWNLOAD_BASE } from '@shared/constants'
 import { normalizeCameraSource } from '@shared/url'
 import type { StoredDevice } from '../db/devices'
 import type { SettingsRepository } from '../db/settings'
+
+const MAX_GO2RTC_DOWNLOAD_BYTES = 25 * 1024 * 1024
+const ALLOWED_DOWNLOAD_HOSTS = new Set([
+  'github.com',
+  'objects.githubusercontent.com',
+  'release-assets.githubusercontent.com'
+])
+
+export function redactSecrets(text: string): string {
+  return text
+    .replace(/(\b[a-z][a-z0-9+.-]*:\/\/)([^@\s/]+)@/gi, '$1***@')
+    .replace(/(Authorization:\s*(?:Basic|Digest)\s+)[^\r\n]+/gi, '$1***')
+}
 
 interface EngineEvents {
   onStatus: (status: VideoEngineStatus) => void
@@ -210,7 +233,7 @@ export class Go2rtcService {
         // rotação é best effort
       }
       this.logLines.length = 0
-      const logStream = createWriteStream(this.logFile, { flags: 'a' })
+      const logStream = createWriteStream(this.logFile, { flags: 'a', mode: 0o600 })
       logStream.write(`\n--- ${new Date().toISOString()} iniciando go2rtc ---\n`)
 
       const child = spawn(binary, ['-config', configPath], {
@@ -221,7 +244,7 @@ export class Go2rtcService {
       this.process = child
 
       const capture = (chunk: Buffer): void => {
-        const text = chunk.toString('utf8')
+        const text = redactSecrets(chunk.toString('utf8'))
         logStream.write(text)
         this.logLines.push(text)
         while (this.logLines.length > 200) this.logLines.shift()
@@ -242,7 +265,9 @@ export class Go2rtcService {
           state: 'error',
           version: null,
           apiPort: null,
-          message: detail ? `Motor encerrado (${code}): ${detail}` : `Motor encerrado com código ${code}`
+          message: detail
+            ? `Motor encerrado (${code}): ${detail}`
+            : `Motor encerrado com código ${code}`
         })
 
         if (this.restartAttempts < 2) {
@@ -282,7 +307,7 @@ export class Go2rtcService {
     const configPath = join(this.engineDir, 'go2rtc.yaml')
     const config = [
       'log:',
-      '  level: info',
+      '  level: warning',
       'api:',
       `  listen: "127.0.0.1:${apiPort}"`,
       'rtsp:',
@@ -293,7 +318,7 @@ export class Go2rtcService {
       '    loopback: true',
       ''
     ].join('\n')
-    writeFileSync(configPath, config, 'utf8')
+    writeFileSync(configPath, config, { encoding: 'utf8', mode: 0o600 })
     return configPath
   }
 
@@ -374,7 +399,9 @@ export class Go2rtcService {
 
     if (!response.ok) {
       const text = await response.text().catch(() => '')
-      throw new Error(`O motor recusou o stream (${response.status})${text ? `: ${text.slice(0, 180)}` : ''}`)
+      throw new Error(
+        `O motor recusou o stream (${response.status})${text ? `: ${text.slice(0, 180)}` : ''}`
+      )
     }
 
     this.configuredStreams.add(name)
@@ -399,7 +426,9 @@ export class Go2rtcService {
 
     if (!response.ok) {
       const text = await response.text().catch(() => '')
-      throw new Error(`WebRTC recusado (${response.status})${text ? `: ${text.slice(0, 180)}` : ''}`)
+      throw new Error(
+        `WebRTC recusado (${response.status})${text ? `: ${text.slice(0, 180)}` : ''}`
+      )
     }
 
     const payload = (await response.json()) as { sdp?: string; answer?: string }
@@ -461,13 +490,21 @@ export class Go2rtcService {
 
     const asset = downloadAsset()
     if (!asset) {
-      this.setStatus({ state: 'error', message: 'Plataforma sem binário disponível para o motor de vídeo' })
+      this.setStatus({
+        state: 'error',
+        message: 'Plataforma sem binário disponível para o motor de vídeo'
+      })
       return this.getStatus()
     }
 
     this.setStatus({ downloading: true, downloadProgress: 0, message: 'Baixando motor de vídeo' })
 
     try {
+      const expectedHash = GO2RTC_ASSET_SHA256[asset]
+      if (!expectedHash) {
+        throw new Error(`Sem checksum conhecido para ${asset}; instalação bloqueada`)
+      }
+
       const response = await fetch(`${GO2RTC_DOWNLOAD_BASE}/${asset}`, {
         redirect: 'follow',
         signal: AbortSignal.timeout(120_000)
@@ -476,7 +513,15 @@ export class Go2rtcService {
         throw new Error(`Falha no download (${response.status})`)
       }
 
+      const finalHost = new URL(response.url).hostname
+      if (!ALLOWED_DOWNLOAD_HOSTS.has(finalHost)) {
+        throw new Error(`Download redirecionado para host não permitido: ${finalHost}`)
+      }
+
       const total = Number(response.headers.get('content-length') ?? 0)
+      if (total > MAX_GO2RTC_DOWNLOAD_BYTES) {
+        throw new Error('Pacote do motor de vídeo acima do limite permitido')
+      }
       const chunks: Uint8Array[] = []
       const reader = response.body.getReader()
       let received = 0
@@ -485,8 +530,11 @@ export class Go2rtcService {
         const { done, value } = await reader.read()
         if (done) break
         if (value) {
-          chunks.push(value)
           received += value.byteLength
+          if (received > MAX_GO2RTC_DOWNLOAD_BYTES) {
+            throw new Error('Pacote do motor de vídeo acima do limite permitido')
+          }
+          chunks.push(value)
           if (total > 0) {
             this.setStatus({ downloadProgress: Math.min(0.99, received / total) })
           }
@@ -494,6 +542,11 @@ export class Go2rtcService {
       }
 
       const buffer = Buffer.concat(chunks.map((chunk) => Buffer.from(chunk)))
+      const actualHash = createHash('sha256').update(buffer).digest('hex')
+      if (actualHash !== expectedHash) {
+        throw new Error('Checksum do motor de vídeo não confere; download descartado')
+      }
+
       let binary: Buffer
 
       if (asset.endsWith('.zip')) {

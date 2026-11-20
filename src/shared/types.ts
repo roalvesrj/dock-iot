@@ -21,14 +21,14 @@ export interface TuyaDeviceMetadata {
   supportLocal?: boolean
   dps?: TuyaDpSpec[]
   powerDp?: number
+  /** Nome e categoria vindos da última sincronização, usados para detectar ajustes do usuário. */
+  syncedName?: string
+  syncedCategory?: DeviceCategory
 }
 
-export type TuyaCloudState =
-  | 'disabled'
-  | 'awaiting-scan'
-  | 'authenticated'
-  | 'syncing'
-  | 'error'
+export type TuyaCloudState = 'disabled' | 'awaiting-scan' | 'authenticated' | 'syncing' | 'error'
+
+export type TuyaSyncStage = 'homes' | 'schemas' | 'probe' | 'saving' | null
 
 export interface TuyaCloudStatus {
   state: TuyaCloudState
@@ -38,11 +38,14 @@ export interface TuyaCloudStatus {
   deviceCount: number
   localOnline: number
   qrCodeDataUrl: string | null
+  secureStorage: boolean
+  syncStage: TuyaSyncStage
 }
 
 export interface TuyaSyncResult {
   created: number
   updated: number
+  removed: number
   total: number
 }
 
@@ -52,7 +55,8 @@ export type SourceType = (typeof SOURCE_TYPES)[number]
 
 export type DemoVariant = 'entrada' | 'jardim' | 'sala' | 'sensor' | 'light' | 'climate' | 'network'
 
-export type CameraEventType = 'motion' | 'person' | 'vehicle' | 'sound' | 'tamper' | 'alarm' | 'event'
+export type CameraEventType =
+  'motion' | 'person' | 'vehicle' | 'sound' | 'tamper' | 'alarm' | 'event'
 
 export type CameraEventSource = 'dahua' | 'onvif' | 'video'
 
@@ -245,7 +249,8 @@ export interface StreamSourceUnsupported {
   installable: boolean
 }
 
-export type StreamSource = StreamSourceDemo | StreamSourceWebRtc | StreamSourceMjpeg | StreamSourceUnsupported
+export type StreamSource =
+  StreamSourceDemo | StreamSourceWebRtc | StreamSourceMjpeg | StreamSourceUnsupported
 
 export interface StreamSession {
   deviceId: string
