@@ -54,6 +54,7 @@ export class WindowManager {
   private readonly restoreBounds = new Map<string, Rect>()
   private readonly pinRestoreBounds = new Map<string, Rect>()
   private readonly pinAspect = new Map<string, number>()
+  private readonly pinnedIds = new Set<string>()
   private readonly forcedBounds = new Set<string>()
   private readonly forcedBoundsTimers = new Map<string, NodeJS.Timeout>()
   private quitting = false
@@ -421,18 +422,29 @@ export class WindowManager {
 
     this.deviceWindows.set(deviceId, window)
     this.secure(window, 'device', deviceId)
+    if (layout?.pinned) this.pinnedIds.add(deviceId)
     this.deps.layouts.save(deviceId, { open: true })
 
     const persistBounds = (): void => {
       if (window.isDestroyed()) return
-      const restored = this.restoreBounds.get(deviceId) ?? this.pinRestoreBounds.get(deviceId)
-      const bounds = restored ?? window.getBounds()
+      const current = window.getBounds()
+      const fullscreenLike =
+        this.fullscreenIds.has(deviceId) || this.maximizedIds.has(deviceId)
+      const saved = fullscreenLike ? this.restoreBounds.get(deviceId) : current
+      if (!saved) return
       this.deps.layouts.save(deviceId, {
-        x: bounds.x,
-        y: bounds.y,
-        width: bounds.width,
-        height: bounds.height
+        x: saved.x,
+        y: saved.y,
+        width: saved.width,
+        height: saved.height
       })
+      if (this.pinnedIds.has(deviceId) && !fullscreenLike) {
+        const map = this.pinnedSizeMap()
+        const entry = map[deviceId] ?? {}
+        entry.pinned = current
+        map[deviceId] = entry
+        this.savePinnedSizeMap(map)
+      }
     }
 
     const schedulePersist = (): void => {
@@ -495,17 +507,19 @@ export class WindowManager {
 
     const categoryDevices = devices.slice(0, MAX_DEVICE_WINDOWS)
 
-    const needsNormalize = categoryDevices.some((device) => {
-      const window = this.deviceWindows.get(device.id)
-      if (!window || window.isDestroyed()) return false
-      if (this.fullscreenIds.has(device.id) || this.maximizedIds.has(device.id)) return true
-      const bounds = window.getBounds()
-      const standard = this.standardSize(device)
-      return (
-        Math.abs(bounds.width - standard.width) > 2 ||
-        Math.abs(bounds.height - standard.height) > 2
-      )
-    })
+    const needsNormalize =
+      category === 'camera' &&
+      categoryDevices.some((device) => {
+        const window = this.deviceWindows.get(device.id)
+        if (!window || window.isDestroyed()) return false
+        if (this.fullscreenIds.has(device.id) || this.maximizedIds.has(device.id)) return true
+        const bounds = window.getBounds()
+        const standard = this.standardSize(device)
+        return (
+          Math.abs(bounds.width - standard.width) > 2 ||
+          Math.abs(bounds.height - standard.height) > 2
+        )
+      })
 
     categoryDevices.forEach((device, index) => {
       const slot = this.deviceDefaultBounds(index, device)
@@ -657,41 +671,59 @@ export class WindowManager {
     for (const id of [...this.deviceWindows.keys()]) this.closeDevice(id)
   }
 
-  setPinned(deviceId: string, pinned: boolean, aspect?: number): void {    const window = this.deviceWindows.get(deviceId)
+  private pinnedSizeMap(): Record<string, { pinned?: Rect; unpinned?: Rect }> {
+    return (
+      this.deps.settingsRepo.getJson<Record<string, { pinned?: Rect; unpinned?: Rect }>>(
+        'layout.pinnedSizes'
+      ) ?? {}
+    )
+  }
+
+  private savePinnedSizeMap(
+    map: Record<string, { pinned?: Rect; unpinned?: Rect }>
+  ): void {
+    this.deps.settingsRepo.setJson('layout.pinnedSizes', map)
+  }
+
+  setPinned(deviceId: string, pinned: boolean, aspect?: number): void {
+    const window = this.deviceWindows.get(deviceId)
     if (!window || window.isDestroyed()) return
 
     const device = this.deps.listDevices().find((item) => item.id === deviceId)
     const minWidth = device?.category === 'camera' ? 360 : 240
     const minHeight = device?.category === 'camera' ? 280 : 100
+    const map = this.pinnedSizeMap()
+    const entry = map[deviceId] ?? {}
 
     if (pinned) {
-      if (!this.pinRestoreBounds.has(deviceId)) {
-        this.pinRestoreBounds.set(deviceId, window.getBounds())
-      }
+      entry.unpinned = window.getBounds()
+      map[deviceId] = entry
+      this.savePinnedSizeMap(map)
+
       if (aspect && Number.isFinite(aspect)) this.pinAspect.set(deviceId, aspect)
-      window.setMinimumSize(minWidth, 100)
+      window.setMinimumSize(minWidth, minHeight)
       window.setAlwaysOnTop(true, 'floating')
-
-      if (device?.category === 'camera') {
-        this.deps.layouts.save(deviceId, { pinned: true })
-        this.applyPinnedAspect(deviceId, window)
-        return
-      }
-
-      // Sem o cabeçalho (43 px) no modo pinado, reduz a altura para o conteúdo.
-      const bounds = window.getBounds()
-      const target = { ...bounds, height: Math.max(100, bounds.height - 43) }
-      window.setBounds(target)
-      this.deps.layouts.save(deviceId, { ...target, pinned: true })
+      this.pinnedIds.add(deviceId)
+      if (entry.pinned) window.setBounds(entry.pinned)
+      this.deps.layouts.save(deviceId, {
+        ...(entry.pinned ?? window.getBounds()),
+        pinned: true
+      })
+      this.applyPinnedAspect(deviceId, window)
       return
     }
 
+    entry.pinned = window.getBounds()
+    map[deviceId] = entry
+    this.savePinnedSizeMap(map)
+
+    this.pinnedIds.delete(deviceId)
     window.setMinimumSize(minWidth, minHeight)
     window.setAlwaysOnTop(false, 'normal')
     this.deps.layouts.save(deviceId, { pinned: false })
     this.pinAspect.delete(deviceId)
 
-    const restore = this.pinRestoreBounds.get(deviceId)
+    const restore = entry.unpinned ?? this.pinRestoreBounds.get(deviceId)
     if (restore) {
       this.pinRestoreBounds.delete(deviceId)
       this.restoreBounds.delete(deviceId)

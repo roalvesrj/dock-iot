@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, shallowRef, useTemplateRef, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, shallowRef, useTemplateRef, watch } from 'vue'
 import {
   Activity,
   Camera,
@@ -327,28 +327,6 @@ async function togglePinned(): Promise<void> {
   const aspect = next ? currentCameraAspect() : null
   lastPinAspect = aspect
   await window.dockiot.windows.setPinned(next, aspect ?? undefined)
-  if (next && !isCamera.value) await fitPinnedContent()
-}
-
-async function fitPinnedContent(): Promise<void> {
-  await nextTick()
-  const panel = document.querySelector<HTMLElement>('.panel')
-  if (!panel) return
-  const style = getComputedStyle(panel)
-  const children = Array.from(panel.children).filter((element) => {
-    const childStyle = getComputedStyle(element)
-    return childStyle.display !== 'none' && childStyle.position !== 'absolute'
-  })
-  let height = parseFloat(style.paddingTop) + parseFloat(style.paddingBottom)
-  for (const child of children) {
-    const childStyle = getComputedStyle(child)
-    height += child.getBoundingClientRect().height
-    const marginTop = parseFloat(childStyle.marginTop)
-    const marginBottom = parseFloat(childStyle.marginBottom)
-    if (Number.isFinite(marginTop)) height += marginTop
-    if (Number.isFinite(marginBottom)) height += marginBottom
-  }
-  await window.dockiot.windows.fitContent(Math.ceil(height), pinned.value)
 }
 
 watch(

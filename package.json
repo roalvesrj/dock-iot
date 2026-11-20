@@ -1,6 +1,6 @@
 {
   "name": "dockiot",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "description": "Dock local para dispositivos IoT — câmeras, sensores, luzes, clima e rede.",
   "main": "./out/main/index.js",
   "author": {
