@@ -319,9 +319,14 @@ export class TuyaLocalService {
         await device.connect()
         // connect() resolve mesmo quando a versão não combina (3.3 não tem handshake),
         // então a versão só é aceita depois de uma leitura real de DPs.
-        // Prefere um filho Zigbee: o hub pode não expor DPs próprios.
+        // Prefere um filho alimentado na rede (luz/interruptor) e depois qualquer
+        // filho com cid: sensores Zigbee dormem e podem não responder ao probe.
         const probeRow =
-          group.rows.find((row) => row.metadata.tuya?.nodeId) ?? group.rows[0]
+          group.rows.find(
+            (row) => row.metadata.tuya?.nodeId && row.category === 'lighting'
+          ) ??
+          group.rows.find((row) => row.metadata.tuya?.nodeId) ??
+          group.rows[0]
         const probe = (await device.get({
           schema: true,
           cid: probeRow.metadata.tuya?.nodeId
