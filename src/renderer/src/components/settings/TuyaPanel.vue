@@ -16,6 +16,7 @@ const status = ref<TuyaCloudStatus>({
 })
 const userCode = ref('')
 const busy = ref<'login' | 'sync' | 'logout' | null>(null)
+const localError = ref<string | null>(null)
 const tuyaDevices = ref<Device[]>([])
 let timer: number | null = null
 let pollAttempts = 0
@@ -106,13 +107,20 @@ async function refreshDevices(): Promise<void> {
 
 async function startLogin(): Promise<void> {
   if (busy.value) return
+  if (!userCode.value.trim()) {
+    localError.value = 'Informe o User Code do app Tuya/Smart Life antes de gerar o QR.'
+    return
+  }
   busy.value = 'login'
+  localError.value = null
   try {
     status.value = await window.dockiot.tuya.startLogin(userCode.value)
     startPolling()
     push('QR gerado. Escaneie no app Tuya ou Smart Life.', 'success')
   } catch (error) {
-    push(error instanceof Error ? error.message : 'Não foi possível iniciar o login Tuya', 'error')
+    localError.value =
+      error instanceof Error ? error.message : 'Não foi possível iniciar o login Tuya'
+    push(localError.value, 'error')
   } finally {
     busy.value = null
   }
@@ -127,6 +135,7 @@ async function pollLogin(): Promise<void> {
     status.value = next
     if (next.state === 'authenticated') {
       stopPolling()
+      localError.value = null
       push('Conta Tuya autenticada. Sincronizando o catálogo…', 'success')
       await sync()
       return
@@ -134,11 +143,14 @@ async function pollLogin(): Promise<void> {
     if (pollAttempts >= MAX_POLL_ATTEMPTS) {
       stopPolling()
       status.value = await window.dockiot.tuya.logout()
-      push('O QR expirou. Gere um novo código para conectar.', 'error')
+      localError.value = 'O QR expirou. Gere um novo código para conectar.'
+      push(localError.value, 'error')
     }
   } catch (error) {
     stopPolling()
-    push(error instanceof Error ? error.message : 'Falha ao confirmar o login Tuya', 'error')
+    localError.value =
+      error instanceof Error ? error.message : 'Falha ao confirmar o login Tuya'
+    push(localError.value, 'error')
   } finally {
     polling = false
   }
@@ -147,6 +159,7 @@ async function pollLogin(): Promise<void> {
 async function sync(): Promise<void> {
   if (busy.value) return
   busy.value = 'sync'
+  localError.value = null
   try {
     const result = await window.dockiot.tuya.sync()
     status.value = await window.dockiot.tuya.status()
@@ -156,7 +169,9 @@ async function sync(): Promise<void> {
       'success'
     )
   } catch (error) {
-    push(error instanceof Error ? error.message : 'Falha ao sincronizar a Tuya', 'error')
+    localError.value =
+      error instanceof Error ? error.message : 'Falha ao sincronizar a Tuya'
+    push(localError.value, 'error')
   } finally {
     busy.value = null
   }
@@ -165,12 +180,14 @@ async function sync(): Promise<void> {
 async function logout(): Promise<void> {
   if (busy.value) return
   busy.value = 'logout'
+  localError.value = null
   try {
     status.value = await window.dockiot.tuya.logout()
     stopPolling()
     push('Sessão da nuvem Tuya encerrada. Os dispositivos locais foram mantidos.', 'success')
   } catch (error) {
-    push(error instanceof Error ? error.message : 'Falha ao desconectar', 'error')
+    localError.value = error instanceof Error ? error.message : 'Falha ao desconectar'
+    push(localError.value, 'error')
   } finally {
     busy.value = null
   }
@@ -241,7 +258,7 @@ onBeforeUnmount(() => {
           v-if="!status.authenticated"
           type="button"
           class="btn primary"
-          :disabled="Boolean(busy) || !userCode.trim()"
+          :disabled="Boolean(busy)"
           @click="startLogin"
         >
           <Smartphone :size="13" :stroke-width="1.9" />
@@ -275,6 +292,10 @@ onBeforeUnmount(() => {
         </span>
       </div>
 
+      <div v-if="localError" class="inline-note is-error tuya-error" role="alert">
+        <span>{{ localError }}</span>
+      </div>
+
       <div v-if="!status.authenticated" class="tuya-login">
         <div>
           <label class="field-label" for="tuya-user-code">User Code do app</label>
@@ -286,6 +307,7 @@ onBeforeUnmount(() => {
             hide-details
             autocomplete="off"
             :disabled="Boolean(busy)"
+            @keyup.enter="startLogin"
           />
           <p class="field-hint">
             No app Tuya ou Smart Life: <strong>Me → engrenagem → Account and Security → User Code</strong>.
@@ -473,6 +495,11 @@ onBeforeUnmount(() => {
 
 .tuya-note {
   margin-top: 12px;
+  font-size: 9.5px;
+}
+
+.tuya-error {
+  margin-top: 10px;
   font-size: 9.5px;
 }
 

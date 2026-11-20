@@ -233,74 +233,85 @@ export class TuyaCloudService {
 
   async startLogin(userCode: string): Promise<TuyaCloudStatus> {
     const code = userCode.trim()
-    if (!code) throw new Error('Informe o User Code do app Tuya/Smart Life')
+    try {
+      if (!code) throw new Error('Informe o User Code do app Tuya/Smart Life')
 
-    const url = `${QR_HOST}/v1.0/m/life/home-assistant/qrcode/tokens?clientid=${encodeQuery(CLIENT_ID)}&usercode=${encodeQuery(code)}&schema=${SCHEMA}`
-    const response = await fetchTuya(url, { method: 'POST', signal: AbortSignal.timeout(15_000) })
-    const data = (await response.json()) as {
-      success?: boolean
-      msg?: string
-      code?: number
-      result?: { qrcode?: string }
-    }
-    if (!response.ok || !data.success || !data.result?.qrcode) {
-      throw new Error(data.msg || `Não foi possível gerar o QR (${data.code ?? response.status})`)
-    }
+      const url = `${QR_HOST}/v1.0/m/life/home-assistant/qrcode/tokens?clientid=${encodeQuery(CLIENT_ID)}&usercode=${encodeQuery(code)}&schema=${SCHEMA}`
+      const response = await fetchTuya(url, {
+        method: 'POST',
+        signal: AbortSignal.timeout(15_000)
+      })
+      const data = (await response.json()) as {
+        success?: boolean
+        msg?: string
+        code?: number
+        result?: { qrcode?: string }
+      }
+      if (!response.ok || !data.success || !data.result?.qrcode) {
+        throw new Error(data.msg || `Não foi possível gerar o QR (${data.code ?? response.status})`)
+      }
 
-    this.pendingLogin = { token: data.result.qrcode, userCode: code }
-    this.qrCodeDataUrl = await toDataURL(`tuyaSmart--qrLogin?token=${data.result.qrcode}`, {
-      width: 220,
-      margin: 1,
-      errorCorrectionLevel: 'Q'
-    })
-    this.state = 'awaiting-scan'
-    this.lastError = null
-    this.emit()
-    return this.getStatus()
+      this.pendingLogin = { token: data.result.qrcode, userCode: code }
+      this.qrCodeDataUrl = await toDataURL(`tuyaSmart--qrLogin?token=${data.result.qrcode}`, {
+        width: 220,
+        margin: 1,
+        errorCorrectionLevel: 'Q'
+      })
+      this.state = 'awaiting-scan'
+      this.lastError = null
+      this.emit()
+      return this.getStatus()
+    } catch (error) {
+      this.fail(error)
+    }
   }
 
   async pollLogin(): Promise<TuyaCloudStatus> {
     if (!this.pendingLogin) return this.getStatus()
     const { token, userCode } = this.pendingLogin
-    const url = `${QR_HOST}/v1.0/m/life/home-assistant/qrcode/tokens/${encodeQuery(token)}?clientid=${encodeQuery(CLIENT_ID)}&usercode=${encodeQuery(userCode)}`
-    const response = await fetchTuya(url, { signal: AbortSignal.timeout(15_000) })
-    const data = (await response.json()) as {
-      success?: boolean
-      msg?: string
-      code?: number
-      t?: number
-      result?: Record<string, unknown>
-    }
-    if (!data.success || !data.result) return this.getStatus()
+    try {
+      const url = `${QR_HOST}/v1.0/m/life/home-assistant/qrcode/tokens/${encodeQuery(token)}?clientid=${encodeQuery(CLIENT_ID)}&usercode=${encodeQuery(userCode)}`
+      const response = await fetchTuya(url, { signal: AbortSignal.timeout(15_000) })
+      const data = (await response.json()) as {
+        success?: boolean
+        msg?: string
+        code?: number
+        t?: number
+        result?: Record<string, unknown>
+      }
+      if (!data.success || !data.result) return this.getStatus()
 
-    const result = data.result
-    const tokenInfo = {
-      t: Number(data.t ?? result.t ?? Date.now()),
-      expireTime: Number(result.expire_time ?? result.expireTime ?? 0),
-      uid: String(result.uid ?? ''),
-      accessToken: String(result.access_token ?? result.accessToken ?? ''),
-      refreshToken: String(result.refresh_token ?? result.refreshToken ?? '')
-    }
-    if (!tokenInfo.accessToken || !tokenInfo.refreshToken) {
-      throw new Error('Login concluído sem token de acesso')
-    }
+      const result = data.result
+      const tokenInfo = {
+        t: Number(data.t ?? result.t ?? Date.now()),
+        expireTime: Number(result.expire_time ?? result.expireTime ?? 0),
+        uid: String(result.uid ?? ''),
+        accessToken: String(result.access_token ?? result.accessToken ?? ''),
+        refreshToken: String(result.refresh_token ?? result.refreshToken ?? '')
+      }
+      if (!tokenInfo.accessToken || !tokenInfo.refreshToken) {
+        throw new Error('Login concluído sem token de acesso')
+      }
 
-    const endpoint = String(result.endpoint ?? result.end_point ?? '')
-    if (!endpoint) throw new Error('A Tuya não retornou o endpoint da conta')
+      const endpoint = String(result.endpoint ?? result.end_point ?? '')
+      if (!endpoint) throw new Error('A Tuya não retornou o endpoint da conta')
 
-    this.session = {
-      userCode,
-      terminalId: String(result.terminal_id ?? result.terminalId ?? ''),
-      endpoint,
-      token: tokenInfo
+      this.session = {
+        userCode,
+        terminalId: String(result.terminal_id ?? result.terminalId ?? ''),
+        endpoint,
+        token: tokenInfo
+      }
+      this.pendingLogin = null
+      this.qrCodeDataUrl = null
+      this.state = 'authenticated'
+      this.lastError = null
+      this.saveSession()
+      this.emit()
+      return this.getStatus()
+    } catch (error) {
+      this.fail(error)
     }
-    this.pendingLogin = null
-    this.qrCodeDataUrl = null
-    this.state = 'authenticated'
-    this.lastError = null
-    this.saveSession()
-    this.emit()
-    return this.getStatus()
   }
 
   async sync(): Promise<TuyaSyncResult> {
@@ -617,6 +628,13 @@ export class TuyaCloudService {
     if (!this.session) return
     const encoded = encryptSecret(JSON.stringify(this.session))
     if (encoded) this.options.settings.set(SESSION_KEY, encoded)
+  }
+
+  private fail(error: unknown): never {
+    this.state = 'error'
+    this.lastError = error instanceof Error ? error.message : 'Falha ao falar com a nuvem Tuya'
+    this.emit()
+    throw error instanceof Error ? error : new Error(this.lastError)
   }
 
   private emit(): void {
