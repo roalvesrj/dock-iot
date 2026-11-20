@@ -17,6 +17,7 @@ Este documento descreve como o DockIoT está montado, quais são os limites entr
 │        ├─ CameraEventService     Dahua HTTP, ONVIF PullPoint, fallback por vídeo                     │
 │        ├─ TuyaCloudService       QR auth, catálogo/schemas/local keys (sync sob demanda)             │
 │        ├─ TuyaLocalService       TCP 6668 3.1–3.5, hub via cid, telemetria/comandos                 │
+│        ├─ RokuService            ECP HTTP 8060, status, app ativo, keypress e launch                 │
 │        ├─ WindowManager          dock, janelas de dispositivo, configurações                         │
 │        └─ IPC handlers           validação zod, broadcast de eventos                                  │
 │                                                                                                      │
@@ -300,11 +301,25 @@ O renderer usa layouts compactos por categoria: luzes/tomadas mostram um botão 
 
 Se a conexão local falhar, o dispositivo permanece no catálogo com status local de erro e a nuvem **não** é usada como fallback automático. Câmeras Tuya ainda não têm pipeline de vídeo local.
 
+## Roku e mídia
+
+A categoria `media` usa o **Roku ECP** em HTTP na porta 8060. O `RokuService` mantém um poll por dispositivo a cada 6 s:
+
+- `GET /query/device-info` → modelo, nome, versão, resolução, `power-mode` e `ecp-setting-mode`;
+- `GET /query/active-app` → app ativo;
+- telemetria `rokuApp`, `rokuAppId`, `rokuPower`, `rokuModel`, `rokuSoftware`, `rokuMode`;
+- status online/latência vindo do próprio ECP, não da sonda TCP genérica (o `DeviceMonitor` ignora `sourceType = 'roku'`).
+
+Comandos usam `POST /keypress/<tecla>` e `POST /launch/<appId>`. A lista de apps vem de `GET /query/apps`. O modo **Limited** do Roku retorna 403 para apps/keypress/launch; o serviço traduz para uma mensagem que explica como mudar para **Default**. O modo **Disabled** derruba o ECP e o dispositivo fica offline.
+
+O host é validado como IPv4 privado ou nome `.local` antes de qualquer requisição. A descoberta (`/roku/discover`) varre a sub-rede privada em TCP 8060 e confirma com `device-info`; o cadastro manual por IP é o fallback. A janela usa `MediaPanel` (380×460), com controle remoto, app ativo, seletor de apps e rodapé de endereço/atualização.
+
 ## Monitoramento
 
 - Demos: online sempre, latência simulada, telemetria gerada a cada ciclo.
 - Dispositivos reais: conexão TCP no host/porta derivados de `host`/`port` ou da URL do stream (554 para RTSP, 80 para HTTP).
 - Dispositivos Tuya são excluídos da sonda TCP: o status vem do `TuyaLocalService`, porque filhos Zigbee compartilham o IP do hub e a sonda não valida a local key.
+- Dispositivos Roku também são excluídos: o `RokuService` usa ECP HTTP e fornece status, latência e telemetria.
 - Resultado: `online`, `latencyMs`, `lastSeenAt`, `error`, `streamState` controlado pelo renderer e `eventsState`/`eventsSource`/`eventsError` vindos do `CameraEventService`.
 - O intervalo vem das preferências (10–60 s). Alterações reagendam o monitor.
 
@@ -324,8 +339,8 @@ Se a conexão local falhar, o dispositivo permanece no catálogo com status loca
 - DevTools bloqueado em produção por `before-input-event` (F12/Ctrl+Shift+I).
 - CSP: `default-src 'self'`, scripts apenas do app; `img-src` inclui HTTP(S) para MJPEG; `connect-src` apenas o dev server/loopback.
 - API do go2rtc escuta em loopback e sem autenticação; o acesso é restrito à máquina. Isso é confiável apenas em um host controlado.
-- O binário do go2rtc é baixado do release oficial no GitHub ou selecionado manualmente; não há verificação de assinatura/checksum embutida nesta versão.
-- O banco não persiste senhas em claro quando o cofre do SO está disponível. O log do go2rtc pode conter URLs de origem e deve ser tratado como sensível; ele fica restrito ao diretório do usuário.
+- O binário do go2rtc é baixado de uma versão fixa do release oficial no GitHub, com host validado, limite de tamanho e SHA-256 conferido contra `resources/go2rtc-assets.json`.
+- O banco não persiste senhas em claro quando o cofre do SO está disponível. O log do go2rtc é redigido e restrito ao diretório do usuário.
 
 ## Decisões e trade-offs
 

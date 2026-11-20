@@ -2,7 +2,15 @@
 
 Todas as mudanças relevantes deste projeto são registradas aqui.
 
-## [Não lançado] — 0.2.4
+## [Não lançado] — 0.3.0
+
+### Novidades
+
+- Nova categoria **Mídia** no dock e no cadastro, preparada para Roku, Echo e smart TVs.
+- Integração nativa com **Roku via ECP** (TCP 8060): status, modelo, app ativo, controle remoto (Home, voltar, setas, OK, play/pause, info), lista de apps e abertura de apps.
+- Descoberta de Roku na sub-rede privada e cadastro manual por IP.
+- Aviso claro quando o Roku está em **Limited mode**, com o caminho para liberar o controle em **Default**.
+- Janela de mídia dedicada (380×460), com controle remoto compacto e acessível.
 
 ### Segurança
 

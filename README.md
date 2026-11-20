@@ -20,6 +20,7 @@ Um dock flutuante para os dispositivos da sua rede. Câmeras IP primeiro; sensor
 - **Três fontes de eventos em cascata**: stream HTTP Dahua/Intelbras (`eventManager.cgi`), ONVIF PullPoint e detecção local de movimento por vídeo quando não há API ou credenciais — o evento fica ativo por ~6 s.
 - **Alertas por categoria**: notificação do sistema e som (Desligado/Suave/Alerta) independentes para Câmeras, Sensores, Iluminação, Clima e Rede, com volume global.
 - **Tuya local**: autorização por QR do app Smart Life/Tuya, sincronização sob demanda de catálogo, local keys, schemas e node IDs; depois o controle é local (3.1–3.5), inclusive subdispositivos Zigbee atrás do hub. Luzes e tomadas têm acionamento por canal; a nuvem só é usada ao autorizar/sincronizar e o status fica visível na aba Tuya.
+- **Mídia / Roku**: nova categoria **Mídia** com controle remoto local via ECP (TCP 8060), status, app ativo, lista de apps e atalhos para abrir apps. Funciona sem nuvem e sem senha; a descoberta pode ser manual ou por varredura local.
 - **Cartões compactos**: sensores de porta/janela usam uma janela pequena com estado (Aberto/Fechado) e bateria em porcentagem com barra fina colorida por nível.
 - **Câmeras IP** com três modos de exibição:
   - `demo` — imagens de demonstração com HUD e timestamp;
@@ -204,6 +205,19 @@ Luzes e tomadas expõem um botão de power por canal (`switch`, `switch_2`, `swi
 
 Se a chave local estiver ausente ou o dispositivo não responder, ele continua listado na categoria correta, com o status local indicando a falha. Nenhum dado de nuvem é enviado de volta.
 
+### Roku / mídia
+
+A categoria **Mídia** usa o **External Control Protocol (ECP)** do Roku, na porta TCP 8060. Não há nuvem, conta ou senha: o DockIoT fala diretamente com o aparelho na rede local.
+
+1. No Roku, abra **Settings → System → Advanced system settings → Control by mobile apps → Network access** e selecione **Default**.
+2. No DockIoT, abra **Dispositivos → Adicionar → Roku / Smart TV**.
+3. Informe o IP (por exemplo `192.168.0.31`) e a porta `8060`, ou clique em **Procurar Roku na rede**.
+4. Salve. A janela mostra status, modelo, app ativo, controle remoto e lista de apps.
+
+O modo **Limited** do Roku permite ler `device-info` e `active-app`, mas bloqueia lista de apps, `keypress` e `launch`. O DockIoT detecta isso, mostra um aviso na janela e explica como mudar para **Default**. O modo **Disabled** desliga o ECP e o Roku aparece offline.
+
+O controle é 100% local, com timeouts curtos e sem enviar credenciais. A descoberta tenta SSDP unicast e TCP 8060 na sub-rede privada; o IP manual continua sendo o caminho mais confiável quando o roteador bloqueia multicast. Echo e smart TVs entram na mesma categoria em versões futuras.
+
 ## Atalhos e comportamento de janela
 
 | Ação | Como |
@@ -277,7 +291,7 @@ scripts/                 # verificações E2E, capturas e pipeline Linux/WSL
 | `npm run dev` | electron-vite em modo desenvolvimento |
 | `npm run build` | typecheck completo + build de produção em `out/` |
 | `npm start` | abre o build de produção |
-| `npm test` | Vitest (54 testes) |
+| `npm test` | Vitest (64 testes) |
 | `npm run typecheck` | `tsc` no main/preload e `vue-tsc` no renderer |
 | `npm run lint` | ESLint (TypeScript + Vue) |
 | `npm run format` | Prettier em `src`, `scripts` e configs |
@@ -287,6 +301,8 @@ scripts/                 # verificações E2E, capturas e pipeline Linux/WSL
 | `npm run verify:stream` | sobe RTSP sintético com vídeo/áudio e valida WebRTC, snapshot, H.264 forçado e áudio Opus |
 | `npm run verify:windows` | valida dock, tamanhos grande/pequeno, maximizar/restaurar, tela cheia, pinado e reabertura |
 | `npm run verify:events` | valida borda animada, pílula, dock, hold de 6 s, preferências de som e fallback por vídeo |
+| `npm run verify:a11y` | axe-core nas janelas reais |
+| `ROKU_HOST=192.168.0.31 npm run verify:roku` | valida um Roku real (ECP, apps, keypress e a11y) |
 | `npm run test:linux` | sincroniza para o WSL, roda testes e build Linux |
 | `npm run verify:linux` | testa/builda no WSL e roda `verify:events` com GUI via WSLg |
 | `npm run verify:linux:packaged` | empacota no WSL e faz smoke test do app Linux (`linux-unpacked`) |
@@ -345,6 +361,7 @@ node -v
 ## Limitações conhecidas
 
 - **Sem gravação, PTZ ou áudio bidirecional** nesta versão.
+- **Roku**: o controle remoto e a lista de apps exigem **Network access = Default** no Roku. Em **Limited**, o DockIoT mostra status e app ativo, mas não controla. A categoria Mídia cobre apenas Roku nesta versão; Echo e smart TVs estão no roadmap.
 - **Eventos nativos** dependem de Dahua/Intelbras HTTP ou ONVIF PullPoint; câmeras que só oferecem API proprietária (por exemplo, UniFi Protect sem credenciais) usam detecção local por vídeo, que só roda enquanto a janela da câmera estiver aberta.
 - **Links compartilhados do UniFi Protect** não expõem eventos por este app; a detecção local é o fallback. O stream continua funcionando normalmente.
 - **Modo pinado** ajusta a janela à proporção da câmera para manter o quadro inteiro, sem barras e sem corte. O tamanho base continua sendo definido em Preferências → Tamanho das janelas de câmera.
