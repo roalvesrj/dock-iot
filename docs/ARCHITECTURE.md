@@ -283,6 +283,8 @@ A integração Tuya é **híbrida com sincronização explícita**. A nuvem não
 `sync()` busca as casas, os dispositivos de cada casa, as especificações (`/v1.1/m/life/{id}/specifications`) e a estratégia de DPs (`/v1.0/m/life/devices/{id}/status`). Para cada dispositivo:
 
 - grava um `Device` com `sourceType = 'tuya'`, host/porta e metadados (`deviceId`, `gatewayId`, `nodeId`, product, protocolo, specs e `powerDp`);
+- roda uma **descoberta UDP** (`tuyapi`, portas 6666/6667) e substitui o IP público informado pela nuvem pelo **IP de LAN** do dispositivo; filhos Zigbee usam o IP de LAN do hub;
+- marca como **somente nuvem** os dispositivos que não foram encontrados na rede local (IP público sem rota local), sem tentar conexões fadadas ao erro;
 - grava a **local key criptografada** no campo de senha do dispositivo;
 - classifica em câmera, sensor, iluminação, clima ou rede por categoria/product name/DPs;
 - resolve subdispositivos Zigbee usando o hub (IP/key) + `node_id`;

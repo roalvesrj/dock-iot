@@ -12,6 +12,7 @@ import type {
 import type { DevicesRepository, StoredDevice } from '../db/devices'
 import type { SettingsRepository } from '../db/settings'
 import { decryptSecret, encryptSecret } from './secrets'
+import { isPrivateHost } from './tuyaNet'
 
 const CLIENT_ID = 'HA_3y9q4ak7g4ephrvke'
 const SCHEMA = 'haauthorize'
@@ -63,6 +64,7 @@ interface TuyaCloudOptions {
   onStatus: (status: TuyaCloudStatus) => void
   onDevicesChanged: () => void
   getLocalOnline: () => number
+  discoverHosts: () => Promise<Map<string, string>>
 }
 
 export interface TuyaCloudDevice {
@@ -371,20 +373,27 @@ export class TuyaCloudService {
       }
 
       const specs = await mapLimit(devicesByHome, 4, (item) => this.fetchSpec(item.id))
+      const lanHosts = devicesByHome.length
+        ? await this.options.discoverHosts().catch(() => new Map<string, string>())
+        : new Map<string, string>()
 
       let created = 0
       let updated = 0
       for (const [index, device] of devicesByHome.entries()) {
         const hub = hubFor(device)
         const localKey = device.local_key || hub?.local_key || ''
-        const host = device.ip || hub?.ip || null
+        const discoveredHost = lanHosts.get(device.id) ?? (hub ? lanHosts.get(hub.id) : undefined)
+        const host = discoveredHost ?? device.ip ?? hub?.ip ?? null
         const nodeId = device.node_id || (device.sub ? device.uuid : undefined)
         const gatewayId = hub?.id ?? device.id
         const spec = specs[index]
         const category = categoryFor(device, spec.dps)
         const isHub = isGateway(device)
         const canControlLocal =
-          Boolean(localKey) && Boolean(host) && (!device.sub || Boolean(nodeId))
+          Boolean(localKey) &&
+          Boolean(host) &&
+          (Boolean(discoveredHost) || isPrivateHost(host)) &&
+          (!device.sub || Boolean(nodeId))
         const meta: TuyaDeviceMetadata = {
           deviceId: device.id,
           gatewayId,

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { Bell, Cloud, CloudOff, RefreshCw, ShieldCheck, Smartphone, Unplug } from '@lucide/vue'
+import { Bell, Cloud, CloudOff, QrCode, RefreshCw, ShieldCheck, Unplug } from '@lucide/vue'
 import type { Device, TuyaCloudStatus } from '@shared/types'
 import { useToast } from '../../composables/useToast'
 
@@ -28,6 +28,10 @@ const MAX_POLL_ATTEMPTS = 150
 const deviceCount = computed(() => tuyaDevices.value.length)
 const localOnline = computed(
   () => tuyaDevices.value.filter((device) => device.status.online === true).length
+)
+const cloudOnly = computed(
+  () =>
+    tuyaDevices.value.filter((device) => device.metadata.tuya?.supportLocal === false).length
 )
 
 const cloudTone = computed(() => {
@@ -249,90 +253,121 @@ onBeforeUnmount(() => {
         <div class="tuya-status-meta mono">
           <span>{{ deviceCount }} dispositivos</span>
           <span>local {{ localOnline }}/{{ deviceCount }}</span>
+          <span v-if="cloudOnly">{{ cloudOnly }} somente nuvem</span>
           <span>sync {{ lastSyncLabel }}</span>
         </div>
       </div>
 
-      <div class="tuya-actions">
-        <button
-          v-if="!status.authenticated"
-          type="button"
-          class="btn primary"
-          :disabled="Boolean(busy)"
-          @click="startLogin"
-        >
-          <Smartphone :size="13" :stroke-width="1.9" />
-          {{ busy === 'login' ? 'Gerando QR…' : 'Conectar com QR' }}
-        </button>
-        <button
-          v-else
-          type="button"
-          class="btn primary"
-          :disabled="Boolean(busy)"
-          @click="sync"
-        >
-          <RefreshCw :size="13" :stroke-width="1.9" />
-          {{ busy === 'sync' ? 'Sincronizando…' : 'Sincronizar agora' }}
-        </button>
+      <template v-if="status.authenticated">
+        <div class="tuya-actions">
+          <button type="button" class="btn primary" :disabled="Boolean(busy)" @click="sync">
+            <RefreshCw :size="13" :stroke-width="1.9" />
+            {{ busy === 'sync' ? 'Sincronizando…' : 'Sincronizar agora' }}
+          </button>
+          <button type="button" class="btn ghost" :disabled="Boolean(busy)" @click="logout">
+            <Unplug :size="13" :stroke-width="1.9" />
+            Desconectar
+          </button>
+          <span class="tuya-actions-note">
+            <ShieldCheck :size="12" :stroke-width="1.8" />
+            Chaves e sessão ficam criptografadas no cofre local.
+          </span>
+        </div>
 
-        <button
-          v-if="status.authenticated"
-          type="button"
-          class="btn ghost"
-          :disabled="Boolean(busy)"
-          @click="logout"
-        >
-          <Unplug :size="13" :stroke-width="1.9" />
-          Desconectar
-        </button>
+        <div v-if="localError" class="inline-note is-error tuya-error" role="alert">
+          <span>{{ localError }}</span>
+        </div>
 
-        <span class="tuya-actions-note">
-          <ShieldCheck :size="12" :stroke-width="1.8" />
-          Chaves e sessão ficam criptografadas no cofre local.
-        </span>
-      </div>
+        <div class="inline-note is-success tuya-note">
+          Sessão ativa. O catálogo é atualizado somente com <strong>Sincronizar agora</strong>; não
+          há polling da nuvem em segundo plano.
+        </div>
+      </template>
 
-      <div v-if="localError" class="inline-note is-error tuya-error" role="alert">
-        <span>{{ localError }}</span>
-      </div>
+      <ol v-else class="tuya-flow">
+        <li class="tuya-step">
+          <div class="tuya-step-head">
+            <span class="tuya-step-num" aria-hidden="true">1</span>
+            <span class="tuya-step-title">Informe o User Code do app</span>
+          </div>
 
-      <div v-if="!status.authenticated" class="tuya-login">
-        <div>
-          <label class="field-label" for="tuya-user-code">User Code do app</label>
+          <label class="field-label" for="tuya-user-code">
+            User Code <span class="tuya-required">obrigatório</span>
+          </label>
           <VTextField
             id="tuya-user-code"
             v-model="userCode"
-            placeholder="Ex.: abc123"
+            placeholder="Cole o código aqui"
             density="compact"
             hide-details
             autocomplete="off"
+            spellcheck="false"
             :disabled="Boolean(busy)"
+            :aria-describedby="
+              localError ? 'tuya-user-code-help tuya-user-code-error' : 'tuya-user-code-help'
+            "
             @keyup.enter="startLogin"
           />
-          <p class="field-hint">
-            No app Tuya ou Smart Life: <strong>Me → engrenagem → Account and Security → User Code</strong>.
-            Esse código não é sua senha.
+          <p id="tuya-user-code-help" class="field-hint">
+            No app <strong>Tuya Smart</strong> ou <strong>Smart Life</strong>: <strong>Me</strong> →
+            engrenagem → <strong>Account and Security</strong> → <strong>User Code</strong>. Não é
+            sua senha e pode ser colado.
           </p>
-        </div>
 
-        <div v-if="status.qrCodeDataUrl" class="tuya-qr">
-          <img :src="status.qrCodeDataUrl" alt="QR de autorização Tuya" />
-          <div>
-            <span class="tuya-qr-title">
-              <Bell :size="12" :stroke-width="1.8" />
-              Escaneie no app
-            </span>
-            <span class="tuya-qr-copy">
-              Tuya/Smart Life → <strong>+ → Escanear</strong> → confirme o login. A DockIoT detecta
-              automaticamente.
-            </span>
+          <div
+            v-if="localError"
+            id="tuya-user-code-error"
+            class="inline-note is-error tuya-error"
+            role="alert"
+          >
+            <span>{{ localError }}</span>
           </div>
-        </div>
-      </div>
 
-      <div v-if="status.authenticated" class="inline-note is-success tuya-note">
-        Sessão ativa. O catálogo é atualizado somente com <strong>Sincronizar agora</strong>; não há
-        polling da nuvem em segundo plano.
+          <div class="tuya-step-action">
+            <button
+              type="button"
+              class="btn primary"
+              :disabled="Boolean(busy)"
+              @click="startLogin"
+            >
+              <QrCode :size="13" :stroke-width="1.9" />
+              {{ busy === 'login' ? 'Gerando QR…' : 'Gerar QR de autorização' }}
+            </button>
+            <span class="tuya-step-hint">O QR abaixo é gerado na hora e expira em poucos minutos.</span>
+          </div>
+        </li>
+
+        <li class="tuya-step" :class="{ 'is-pending': !status.qrCodeDataUrl }">
+          <div class="tuya-step-head">
+            <span class="tuya-step-num" aria-hidden="true">2</span>
+            <span class="tuya-step-title">Escaneie o QR no app</span>
+          </div>
+
+          <div v-if="status.qrCodeDataUrl" class="tuya-qr">
+            <img :src="status.qrCodeDataUrl" alt="QR de autorização da conta Tuya" />
+            <div>
+              <span class="tuya-qr-title">
+                <Bell :size="12" :stroke-width="1.8" />
+                Aguardando confirmação
+              </span>
+              <span class="tuya-qr-copy">
+                No app: <strong>+ → Escanear</strong> → confirme o login. A DockIoT detecta
+                automaticamente e já sincroniza o catálogo.
+              </span>
+            </div>
+          </div>
+          <p v-else class="tuya-step-placeholder">
+            O QR aparece aqui depois que você gerar o código no passo 1.
+          </p>
+        </li>
+      </ol>
+
+      <div class="tuya-security">
+        <ShieldCheck :size="12" :stroke-width="1.8" />
+        <span>
+          A sessão e as local keys ficam criptografadas no cofre local. Os dados da sua conta não
+          são enviados para terceiros.
+        </span>
       </div>
     </section>
   </div>
@@ -448,14 +483,99 @@ onBeforeUnmount(() => {
   color: var(--d-faint);
 }
 
-.tuya-login {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
-  gap: 18px;
-  align-items: start;
-  margin-top: 14px;
-  padding-top: 14px;
+.tuya-flow {
+  list-style: none;
+  margin: 16px 0 0;
+  padding: 14px 0 0;
   border-top: 1px solid var(--d-line);
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.tuya-step {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tuya-step.is-pending {
+  opacity: 0.72;
+}
+
+.tuya-step-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.tuya-step-num {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  flex: none;
+  border-radius: 999px;
+  border: 1px solid var(--d-accent-line);
+  background: var(--d-accent-soft);
+  color: var(--d-accent-strong);
+  font-family: var(--d-mono);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.tuya-step-title {
+  font-size: 11px;
+  font-weight: 650;
+  color: var(--d-text);
+}
+
+.tuya-required {
+  margin-left: 4px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  border: 1px solid rgba(244, 185, 79, 0.28);
+  background: rgba(244, 185, 79, 0.12);
+  color: var(--d-warn);
+  font-size: 8px;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.tuya-step-action {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 2px;
+}
+
+.tuya-step-hint {
+  font-size: 8.5px;
+  color: var(--d-faint);
+}
+
+.tuya-step-placeholder {
+  margin: 0;
+  padding: 14px;
+  border: 1px dashed var(--d-line-strong);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.012);
+  color: var(--d-faint);
+  font-size: 9.5px;
+}
+
+.tuya-security {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--d-line);
+  font-size: 8.5px;
+  line-height: 1.4;
+  color: var(--d-faint);
 }
 
 .tuya-qr {

@@ -197,6 +197,8 @@ O cartão **Comunicação Tuya** mostra:
 
 A nuvem é usada **somente** ao autenticar/sincronizar; não há polling da nuvem em segundo plano. Depois da sincronização, sessão e local keys ficam criptografadas no cofre local, e a DockIoT lê/controla os dispositivos por TCP 6668 com os protocolos 3.1 a 3.5. Dispositivos atrás de um hub usam a local key do hub + `node_id` do filho.
 
+Durante a sincronização a DockIoT também faz uma descoberta UDP na rede local (`tuyapi`, portas 6666/6667) para trocar o IP público informado pela nuvem pelo IP de LAN de cada dispositivo. Filhos Zigbee herdam o IP do hub. Dispositivos que não aparecem na rede local ficam como **somente nuvem** e não entram no polling local.
+
 Se a chave local estiver ausente ou o dispositivo não responder, ele continua listado na categoria correta, com o status local indicando a falha. Nenhum dado de nuvem é enviado de volta.
 
 ## Atalhos e comportamento de janela
@@ -272,7 +274,7 @@ scripts/                 # verificações E2E, capturas e pipeline Linux/WSL
 | `npm run dev` | electron-vite em modo desenvolvimento |
 | `npm run build` | typecheck completo + build de produção em `out/` |
 | `npm start` | abre o build de produção |
-| `npm test` | Vitest (45 testes) |
+| `npm test` | Vitest (48 testes) |
 | `npm run typecheck` | `tsc` no main/preload e `vue-tsc` no renderer |
 | `npm run icons` | gera PNG/ICO/tray a partir do SVG da marca |
 | `npm run go2rtc:fetch` | baixa o go2rtc para `resources/bin` |

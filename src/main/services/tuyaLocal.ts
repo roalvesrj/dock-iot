@@ -2,6 +2,7 @@ import TuyaDevice from 'tuyapi'
 import type { DeviceTelemetry, TuyaDpSpec } from '@shared/types'
 import type { DevicesRepository, StoredDevice } from '../db/devices'
 import { decryptSecret } from './secrets'
+import { discoverLanDevices } from './tuyaNet'
 
 interface TuyaLocalOptions {
   devices: DevicesRepository
@@ -131,8 +132,28 @@ export function telemetryFor(device: StoredDevice, raw: Record<string, unknown>)
 export class TuyaLocalService {
   private readonly groups = new Map<string, DeviceGroup>()
   private stopped = false
+  private lanHosts = new Map<string, string>()
+  private lanHostsAt = 0
+  private discovering: Promise<Map<string, string>> | null = null
 
   constructor(private readonly options: TuyaLocalOptions) {}
+
+  async discoverHosts(maxAgeMs = 60_000): Promise<Map<string, string>> {
+    if (this.lanHostsAt > 0 && Date.now() - this.lanHostsAt < maxAgeMs) {
+      return this.lanHosts
+    }
+    if (this.discovering) return this.discovering
+    this.discovering = discoverLanDevices()
+      .then((hosts) => {
+        this.lanHosts = hosts
+        this.lanHostsAt = Date.now()
+        return hosts
+      })
+      .finally(() => {
+        this.discovering = null
+      })
+    return this.discovering
+  }
 
   start(): void {
     this.stopped = false
@@ -298,16 +319,18 @@ export class TuyaLocalService {
         await device.connect()
         // connect() resolve mesmo quando a versão não combina (3.3 não tem handshake),
         // então a versão só é aceita depois de uma leitura real de DPs.
-        const first = group.rows[0]
+        // Prefere um filho Zigbee: o hub pode não expor DPs próprios.
+        const probeRow =
+          group.rows.find((row) => row.metadata.tuya?.nodeId) ?? group.rows[0]
         const probe = (await device.get({
           schema: true,
-          cid: first.metadata.tuya?.nodeId
+          cid: probeRow.metadata.tuya?.nodeId
         })) as { dps?: Record<string, unknown> } | null
         if (!probe?.dps) throw new Error('Sem resposta de DPs')
         group.device = device
         group.version = version
-        this.options.onTelemetry(first.id, telemetryFor(first, probe.dps))
-        this.options.onStatus(first.id, true, null)
+        this.options.onTelemetry(probeRow.id, telemetryFor(probeRow, probe.dps))
+        this.options.onStatus(probeRow.id, true, null)
         await this.pollGroup(group)
         return
       } catch {

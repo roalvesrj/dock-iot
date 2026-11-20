@@ -173,7 +173,8 @@ export class DockiotRuntime {
           .filter(
             (device) =>
               device.sourceType === 'tuya' && this.monitor.getStatus(device.id).online === true
-          ).length
+          ).length,
+      discoverHosts: () => this.tuyaLocal.discoverHosts()
     })
 
     this.tuyaLocal = new TuyaLocalService({

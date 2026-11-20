@@ -11,6 +11,7 @@ import {
 } from './tuyaCloud'
 import { telemetryFor } from './tuyaLocal'
 import { encryptSecret } from './secrets'
+import { isPrivateHost } from './tuyaNet'
 
 vi.mock('electron', () => ({
   safeStorage: {
@@ -187,7 +188,7 @@ function jsonResponse(result: unknown): Response {
   } as unknown as Response
 }
 
-function createSyncService() {
+function createSyncService(discovered = new Map<string, string>()) {
   const created: Array<{ input: DeviceInput; passwordEnc: string | null }> = []
   const updates: Array<{ id: string; input: DeviceInput }> = []
   const store = new Map<string, string>()
@@ -220,7 +221,8 @@ function createSyncService() {
     settings: settingsRepo,
     onStatus: () => undefined,
     onDevicesChanged: () => undefined,
-    getLocalOnline: () => 0
+    getLocalOnline: () => 0,
+    discoverHosts: async () => discovered
   })
 
   ;(service as unknown as { session: unknown }).session = {
@@ -384,5 +386,66 @@ describe('Tuya cloud sync', () => {
     expect(created[0]?.input.category).toBe('camera')
     expect(created[0]?.input.metadata?.tuya?.supportLocal).toBe(false)
     expect(created[0]?.passwordEnc).toBeNull()
+  })
+
+  it('troca o IP público pelo IP de LAN descoberto', async () => {
+    stubCloudFetch([
+      {
+        id: 'hub1',
+        name: 'Hub Zigbee',
+        category: 'zigbee',
+        ip: '179.233.124.51',
+        local_key: 'HUBKEY',
+        sub: false
+      },
+      {
+        id: 'child1',
+        name: 'Sensor da porta',
+        category: 'mcs',
+        node_id: 'node-1',
+        sub: true
+      }
+    ])
+
+    const { service, created } = createSyncService(new Map([['hub1', '172.16.0.8']]))
+    await service.sync()
+
+    const hub = created.find((item) => item.input.metadata?.tuya?.deviceId === 'hub1')
+    const child = created.find((item) => item.input.metadata?.tuya?.deviceId === 'child1')
+    expect(hub?.input.host).toBe('172.16.0.8')
+    expect(child?.input.host).toBe('172.16.0.8')
+    expect(hub?.input.metadata?.tuya?.supportLocal).toBe(true)
+    expect(child?.input.metadata?.tuya?.supportLocal).toBe(true)
+  })
+
+  it('marca IP público sem descoberta local como somente nuvem', async () => {
+    stubCloudFetch([
+      {
+        id: 'wifi1',
+        name: 'Luz remota',
+        category: 'kg',
+        ip: '179.233.124.51',
+        local_key: 'WIFIKEY',
+        sub: false
+      }
+    ])
+
+    const { service, created } = createSyncService()
+    await service.sync()
+
+    expect(created[0]?.input.host).toBe('179.233.124.51')
+    expect(created[0]?.input.metadata?.tuya?.supportLocal).toBe(false)
+  })
+})
+
+describe('Tuya LAN host detection', () => {
+  it('reconhece faixas privadas e rejeita IPs públicos', () => {
+    expect(isPrivateHost('192.168.0.10')).toBe(true)
+    expect(isPrivateHost('10.0.0.5')).toBe(true)
+    expect(isPrivateHost('172.16.0.8')).toBe(true)
+    expect(isPrivateHost('172.31.255.1')).toBe(true)
+    expect(isPrivateHost('172.32.0.1')).toBe(false)
+    expect(isPrivateHost('179.233.124.51')).toBe(false)
+    expect(isPrivateHost(null)).toBe(false)
   })
 })
