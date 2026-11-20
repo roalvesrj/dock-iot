@@ -17,6 +17,7 @@ import type {
   RokuProbeResult,
   ShortcutState,
   SmartTvDiscoveryResult,
+  StarlinkDiscoveryResult,
   StreamSession,
   TuyaCloudStatus,
   TuyaLanDevice,
@@ -92,6 +93,9 @@ const api: DockiotApi = {
   },
   smartTv: {
     discover: () => invoke<SmartTvDiscoveryResult[]>('smarttv:discover')
+  },
+  starlink: {
+    discover: () => invoke<StarlinkDiscoveryResult | null>('starlink:discover')
   },
   streams: {
     start: (deviceId: string) => invoke<StreamSession>('streams:start', { id: deviceId }),

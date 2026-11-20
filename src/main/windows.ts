@@ -39,6 +39,8 @@ const MEDIA_WIDTH = 380
 const MEDIA_HEIGHT = 460
 const TV_STATUS_WIDTH = 360
 const TV_STATUS_HEIGHT = 240
+const STARLINK_WIDTH = 360
+const STARLINK_HEIGHT = 260
 const DEVICE_GAP = 16
 
 function intersectionArea(a: Rect, b: Rect): number {
@@ -569,6 +571,9 @@ export class WindowManager {
         ? { width: LIGHT_WIDTH, height: LIGHT_HEIGHT }
         : { width: LIGHT_SINGLE_WIDTH, height: LIGHT_SINGLE_HEIGHT }
     }
+    if (device.sourceType === 'starlink') {
+      return { width: STARLINK_WIDTH, height: STARLINK_HEIGHT }
+    }
     if (device.category === 'network') {
       const hasMetrics = device.isDemo || (device.metadata.tuya?.dps ?? []).length > 0
       return hasMetrics
@@ -587,6 +592,7 @@ export class WindowManager {
 
   private minimumSize(device: StoredDevice): { width: number; height: number } {
     if (device.category === 'camera') return { width: 360, height: 280 }
+    if (device.sourceType === 'starlink') return { width: 300, height: 210 }
     if (device.category === 'media') {
       const controllable =
         device.sourceType === 'roku' || device.metadata.smartTv?.controllable === true

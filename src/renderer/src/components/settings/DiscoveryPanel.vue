@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, shallowRef } from 'vue'
-import { Cable, Cloud, Radar, ScanSearch, Square, Tv, Wifi, WifiOff } from '@lucide/vue'
+import { Cable, Cloud, Radar, Satellite, ScanSearch, Square, Tv, Wifi, WifiOff } from '@lucide/vue'
 import type {
   Device,
   DiscoveryState,
   OnvifDiscoveryResult,
   SettingsTarget,
   SmartTvDiscoveryResult,
+  StarlinkDiscoveryResult,
   TuyaLanDevice
 } from '@shared/types'
 import { useToast } from '../../composables/useToast'
@@ -31,16 +32,25 @@ const tvError = shallowRef<string | null>(null)
 const tuyaScanning = shallowRef(false)
 const tuyaResults = shallowRef<TuyaLanDevice[]>([])
 const tuyaError = shallowRef<string | null>(null)
+const starlinkScanning = shallowRef(false)
+const starlinkResult = shallowRef<StarlinkDiscoveryResult | null>(null)
+const starlinkError = shallowRef<string | null>(null)
 const existingSmartTvs = shallowRef<Set<string>>(new Set())
 const existingTuyaIds = shallowRef<Set<string>>(new Set())
+const existingStarlink = shallowRef(false)
 const addingKey = shallowRef<string | null>(null)
 let scanToken = 0
 
-const scanning = computed(() => props.state.scanning || rokuScanning.value || tuyaScanning.value)
+const scanning = computed(
+  () => props.state.scanning || rokuScanning.value || tuyaScanning.value || starlinkScanning.value
+)
 const resultCount = computed(() => props.state.results.length)
 const tvCount = computed(() => tvResults.value.length)
 const tuyaCount = computed(() => tuyaResults.value.length)
-const totalCount = computed(() => resultCount.value + tvCount.value + tuyaCount.value)
+const starlinkCount = computed(() => (starlinkResult.value ? 1 : 0))
+const totalCount = computed(
+  () => resultCount.value + tvCount.value + tuyaCount.value + starlinkCount.value
+)
 
 function tvKey(result: SmartTvDiscoveryResult): string {
   return `${result.sourceType}:${result.host}`
@@ -93,12 +103,29 @@ async function scanTuya(): Promise<void> {
   }
 }
 
+async function scanStarlink(): Promise<void> {
+  const token = scanToken
+  starlinkScanning.value = true
+  starlinkError.value = null
+  try {
+    const result = await window.dockiot.starlink.discover()
+    if (token !== scanToken) return
+    starlinkResult.value = result
+  } catch (error) {
+    if (token !== scanToken) return
+    starlinkError.value = error instanceof Error ? error.message : 'Falha ao procurar Starlink'
+  } finally {
+    if (token === scanToken) starlinkScanning.value = false
+  }
+}
+
 async function start(): Promise<void> {
   if (busy.value || scanning.value) return
   busy.value = true
   try {
     void scanTv()
     void scanTuya()
+    void scanStarlink()
     await window.dockiot.discovery.start()
   } catch (error) {
     push(error instanceof Error ? error.message : 'Não foi possível iniciar a busca', 'error')
@@ -111,6 +138,7 @@ async function stop(): Promise<void> {
   scanToken += 1
   rokuScanning.value = false
   tuyaScanning.value = false
+  starlinkScanning.value = false
   try {
     await window.dockiot.discovery.stop()
   } catch {
@@ -165,6 +193,39 @@ async function addSmartTv(result: SmartTvDiscoveryResult): Promise<void> {
   }
 }
 
+async function addStarlink(): Promise<void> {
+  const result = starlinkResult.value
+  if (!result || addingKey.value) return
+  addingKey.value = 'starlink'
+  try {
+    const device = await window.dockiot.devices.create({
+      name: 'Starlink',
+      category: 'network',
+      sourceType: 'starlink',
+      host: result.host,
+      port: 9201,
+      metadata: {
+        location: 'Starlink',
+        starlink: {
+          id: result.info.id,
+          hardwareVersion: result.info.hardwareVersion,
+          softwareVersion: result.info.softwareVersion,
+          countryCode: result.info.countryCode,
+          routerId: result.info.routerId ?? undefined
+        }
+      }
+    })
+    existingStarlink.value = true
+    push('Starlink adicionada', 'success')
+    emit('saved', device)
+    await window.dockiot.devices.open(device.id)
+  } catch (error) {
+    push(error instanceof Error ? error.message : 'Não foi possível adicionar a Starlink', 'error')
+  } finally {
+    addingKey.value = null
+  }
+}
+
 async function loadExistingDevices(): Promise<void> {
   try {
     const devices = await window.dockiot.devices.list()
@@ -178,6 +239,7 @@ async function loadExistingDevices(): Promise<void> {
         .map((device) => device.metadata.tuya?.deviceId)
         .filter((id): id is string => Boolean(id))
     )
+    existingStarlink.value = devices.some((device) => device.sourceType === 'starlink')
   } catch {
     // lista indisponível: permite adicionar mesmo assim
   }
@@ -208,14 +270,16 @@ onMounted(() => {
       <div class="scan-copy">
         <span class="scan-title">
           {{
-            scanning ? 'Procurando Smart TVs, câmeras ONVIF e Tuya…' : 'Descoberta na rede local'
+            scanning
+              ? 'Procurando Smart TVs, câmeras, Tuya e Starlink…'
+              : 'Descoberta na rede local'
           }}
         </span>
         <span class="scan-text">
           {{
             scanning
-              ? 'Smart TVs (ECP/SSDP/mDNS), câmeras ONVIF (WS-Discovery) e Tuya (UDP 6666/6667). Isso leva alguns segundos.'
-              : 'O DockIoT procura tudo o que suporta na rede local: Smart TVs, câmeras ONVIF e dispositivos Tuya.'
+              ? 'Smart TVs (ECP/SSDP/mDNS), câmeras ONVIF, Tuya e Starlink (gRPC-Web 9201). Isso leva alguns segundos.'
+              : 'O DockIoT procura tudo o que suporta na rede local: Smart TVs, câmeras ONVIF, dispositivos Tuya e Starlink.'
           }}
         </span>
       </div>
@@ -240,6 +304,9 @@ onMounted(() => {
     </div>
     <div v-if="tuyaError" class="inline-note is-error scan-error" role="alert">
       {{ tuyaError }}
+    </div>
+    <div v-if="starlinkError" class="inline-note is-error scan-error" role="alert">
+      {{ starlinkError }}
     </div>
 
     <div v-if="resultCount > 0" class="results-head">
@@ -334,6 +401,39 @@ onMounted(() => {
       </div>
     </div>
 
+    <div v-if="starlinkCount > 0 && starlinkResult" class="results-head">
+      <span class="results-title">Starlink encontrada</span>
+      <span class="results-meta mono">gRPC-Web · TCP 9201</span>
+    </div>
+
+    <div v-if="starlinkCount > 0 && starlinkResult" class="result-list">
+      <div class="result-row">
+        <span class="result-icon is-starlink" aria-hidden="true">
+          <Satellite :size="16" :stroke-width="1.8" />
+        </span>
+        <div class="result-copy">
+          <span class="result-name">Starlink</span>
+          <span class="result-detail">
+            {{ starlinkResult.info.hardwareVersion || 'Dish' }} ·
+            {{ starlinkResult.host }}
+          </span>
+          <span class="result-xaddr mono">
+            {{ starlinkResult.info.softwareVersion || 'gRPC-Web' }}
+          </span>
+        </div>
+        <span v-if="existingStarlink" class="result-added">Já adicionada</span>
+        <button
+          v-else
+          type="button"
+          class="btn sm"
+          :disabled="addingKey === 'starlink'"
+          @click="addStarlink"
+        >
+          {{ addingKey === 'starlink' ? 'Adicionando…' : 'Adicionar' }}
+        </button>
+      </div>
+    </div>
+
     <div v-if="scanning && totalCount === 0" class="scan-wait">
       <div class="scan-pulse" aria-hidden="true">
         <span />
@@ -348,14 +448,16 @@ onMounted(() => {
     </div>
 
     <div
-      v-else-if="!scanning && totalCount === 0 && !state.error && !tvError && !tuyaError"
+      v-else-if="
+        !scanning && totalCount === 0 && !state.error && !tvError && !tuyaError && !starlinkError
+      "
       class="empty-block discovery-empty"
     >
       <span class="empty-icon"><WifiOff :size="20" :stroke-width="1.7" /></span>
       <h3 class="empty-title">Nenhuma varredura em andamento</h3>
       <p class="empty-copy">
-        Inicie a descoberta para listar Smart TVs, câmeras ONVIF e dispositivos Tuya. Se sua câmera
-        não suportar descoberta automática, cadastre o endereço RTSP manualmente.
+        Inicie a descoberta para listar Smart TVs, câmeras ONVIF, dispositivos Tuya e Starlink. Se
+        sua câmera não suportar descoberta automática, cadastre o endereço RTSP manualmente.
       </p>
       <div class="empty-actions">
         <button type="button" class="btn primary" @click="start">
@@ -380,7 +482,7 @@ onMounted(() => {
           <span class="note-title">Sem nuvem</span>
           <span class="note-copy"
             >A busca usa apenas a rede local: ECP/SSDP/mDNS para Smart TVs, WS-Discovery para
-            câmeras e UDP 6666/6667 para Tuya.</span
+            câmeras, UDP 6666/6667 para Tuya e gRPC-Web 9201 para Starlink.</span
           >
         </div>
       </div>
@@ -585,6 +687,12 @@ onMounted(() => {
   color: #c3a6ff;
   background: rgba(195, 166, 255, 0.1);
   border-color: rgba(195, 166, 255, 0.2);
+}
+
+.result-icon.is-starlink {
+  color: #9fc7ff;
+  background: rgba(111, 183, 255, 0.1);
+  border-color: rgba(111, 183, 255, 0.22);
 }
 
 .result-added {

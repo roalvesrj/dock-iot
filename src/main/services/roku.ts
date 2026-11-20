@@ -125,6 +125,7 @@ interface RokuServiceOptions {
     latencyMs?: number | null
   ) => void
   onTelemetry: (deviceId: string, telemetry: DeviceTelemetry) => void
+  onLog?: (level: 'info' | 'warn' | 'error', message: string) => void
 }
 
 interface RokuGroup {
@@ -284,7 +285,12 @@ export class RokuService {
       throw new Error('Tecla do Roku não suportada')
     }
     const { host, port } = this.endpoint(deviceId)
-    await this.request(host, port, `/keypress/${encodeURIComponent(key)}`, { method: 'POST' })
+    try {
+      await this.request(host, port, `/keypress/${encodeURIComponent(key)}`, { method: 'POST' })
+    } catch (error) {
+      this.options.onLog?.('warn', `[roku] keypress ${key} em ${host}: ${describeRokuError(error)}`)
+      throw error
+    }
     this.refreshSoon(deviceId)
   }
 
@@ -293,7 +299,12 @@ export class RokuService {
       throw new Error('Identificador de app do Roku inválido')
     }
     const { host, port } = this.endpoint(deviceId)
-    await this.request(host, port, `/launch/${encodeURIComponent(appId)}`, { method: 'POST' })
+    try {
+      await this.request(host, port, `/launch/${encodeURIComponent(appId)}`, { method: 'POST' })
+    } catch (error) {
+      this.options.onLog?.('warn', `[roku] launch ${appId} em ${host}: ${describeRokuError(error)}`)
+      throw error
+    }
     this.refreshSoon(deviceId)
   }
 
@@ -389,7 +400,9 @@ export class RokuService {
         updatedAt: new Date().toISOString()
       })
     } catch (error) {
-      this.options.onStatus(device.id, false, describeRokuError(error))
+      const message = describeRokuError(error)
+      this.options.onStatus(device.id, false, message)
+      this.options.onLog?.('warn', `[roku] poll ${device.host ?? '?'}: ${message}`)
     } finally {
       group.polling = false
       this.schedule(group, POLL_INTERVAL_MS)

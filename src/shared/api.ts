@@ -19,6 +19,7 @@ import type {
   SettingsTarget,
   ShortcutState,
   SmartTvDiscoveryResult,
+  StarlinkDiscoveryResult,
   StreamSession,
   TestConnectionResult,
   TuyaCloudStatus,
@@ -119,6 +120,9 @@ export interface DockiotApi {
   }
   smartTv: {
     discover: () => Promise<SmartTvDiscoveryResult[]>
+  }
+  starlink: {
+    discover: () => Promise<StarlinkDiscoveryResult | null>
   }
   streams: {
     start: (deviceId: string) => Promise<StreamSession>

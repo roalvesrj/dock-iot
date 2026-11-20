@@ -48,7 +48,8 @@ export const SOURCE_LABELS: Record<SourceType, string> = {
   samsung: 'Samsung Tizen',
   lg: 'LG webOS',
   androidtv: 'Android TV / Cast',
-  appletv: 'Apple TV / AirPlay'
+  appletv: 'Apple TV / AirPlay',
+  starlink: 'Starlink'
 }
 
 export const DEFAULT_CATEGORY_ALERTS: CategoryAlerts = {

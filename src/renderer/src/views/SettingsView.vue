@@ -68,7 +68,7 @@ const pageCopy = computed(() => {
       return {
         title: 'Descoberta',
         subtitle:
-          'Encontre Smart TVs, câmeras ONVIF e dispositivos Tuya automaticamente na rede local.'
+          'Encontre Smart TVs, câmeras ONVIF, dispositivos Tuya e Starlink automaticamente na rede local.'
       }
     case 'tuya':
       return {
@@ -95,7 +95,7 @@ const metaLabel = computed(() => {
     case 'devices':
       return `${devices.value.length} ${devices.value.length === 1 ? 'dispositivo' : 'dispositivos'}`
     case 'discovery':
-      return 'Smart TV · ONVIF · Tuya'
+      return 'Smart TV · ONVIF · Tuya · Starlink'
     case 'tuya':
       return 'Nuvem só para sincronizar'
     case 'preferences':

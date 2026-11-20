@@ -374,13 +374,25 @@ function discoverMdns(): Promise<SmartTvDiscoveryResult[]> {
 }
 
 export class SmartTvDiscoveryService {
-  constructor(private readonly roku: RokuService) {}
+  constructor(
+    private readonly roku: RokuService,
+    private readonly onLog?: (level: 'info' | 'warn' | 'error', message: string) => void
+  ) {}
 
   async discover(): Promise<SmartTvDiscoveryResult[]> {
     const [roku, ssdp, mdns] = await Promise.all([
-      this.roku.discover().catch(() => []),
-      discoverSsdp().catch(() => []),
-      discoverMdns().catch(() => [])
+      this.roku.discover().catch((error) => {
+        this.onLog?.('warn', `[smarttv] Roku scan: ${describeDiscoveryError(error)}`)
+        return []
+      }),
+      discoverSsdp().catch((error) => {
+        this.onLog?.('warn', `[smarttv] SSDP scan: ${describeDiscoveryError(error)}`)
+        return []
+      }),
+      discoverMdns().catch((error) => {
+        this.onLog?.('warn', `[smarttv] mDNS scan: ${describeDiscoveryError(error)}`)
+        return []
+      })
     ])
 
     const results = new Map<string, SmartTvDiscoveryResult>()
@@ -417,6 +429,17 @@ export class SmartTvDiscoveryService {
       results.set(`${item.provider}:${item.host}`, item)
     }
 
-    return [...results.values()].sort((a, b) => a.name.localeCompare(b.name))
+    const list = [...results.values()].sort((a, b) => a.name.localeCompare(b.name))
+    this.onLog?.(
+      'info',
+      `[smarttv] ${list.length} encontrada(s): ${list
+        .map((item) => `${item.provider}@${item.host}:${item.port}`)
+        .join(', ')}`
+    )
+    return list
   }
+}
+
+function describeDiscoveryError(error: unknown): string {
+  return error instanceof Error ? error.message : String(error)
 }

@@ -169,6 +169,7 @@ export class DeviceMonitor {
       return
     }
     if (device.sourceType === 'tuya' || device.sourceType === 'roku') return
+    if (device.sourceType === 'starlink') return
     void this.probe(device)
   }
 
@@ -199,6 +200,8 @@ export class DeviceMonitor {
         if (device.sourceType === 'tuya') continue
         // Roku tem status/telemetria controlados pelo RokuService (ECP HTTP).
         if (device.sourceType === 'roku') continue
+        // Starlink usa gRPC-Web local e o StarlinkService.
+        if (device.sourceType === 'starlink') continue
 
         const endpoint = endpointFor(device)
         if (!endpoint) {

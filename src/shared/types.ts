@@ -66,7 +66,8 @@ export const SOURCE_TYPES = [
   'samsung',
   'lg',
   'androidtv',
-  'appletv'
+  'appletv',
+  'starlink'
 ] as const
 
 export type SourceType = (typeof SOURCE_TYPES)[number]
@@ -166,6 +167,48 @@ export interface RokuMetadata {
   isTv?: boolean
 }
 
+export interface StarlinkMetadata {
+  id?: string
+  hardwareVersion?: string
+  softwareVersion?: string
+  countryCode?: string
+  routerId?: string
+}
+
+export interface StarlinkStatus {
+  id: string
+  hardwareVersion: string
+  softwareVersion: string
+  countryCode: string
+  routerId: string | null
+  uptimeSeconds: number
+  downlinkBps: number
+  uplinkBps: number
+  latencyMs: number
+  dropRate: number
+  obstructionFraction: number
+  currentlyObstructed: boolean
+  timeObstructed: number
+  stowRequested: boolean
+  ethSpeedMbps: number
+  snrAboveNoise: boolean
+  snrPersistentlyLow: boolean
+  softwareUpdateState: number
+  disablementCode: number
+  alerts: string[]
+  powerWatts: number
+  downloadBytes15m: number
+  uploadBytes15m: number
+  avgLatency5m: number
+  avgDropRate5m: number
+  outageCount15m: number
+}
+
+export interface StarlinkDiscoveryResult {
+  host: string
+  info: StarlinkStatus
+}
+
 export type DemoVariant = 'entrada' | 'jardim' | 'sala' | 'sensor' | 'light' | 'climate' | 'network'
 
 export type CameraEventType =
@@ -215,6 +258,7 @@ export interface DeviceMetadata {
   tuya?: TuyaDeviceMetadata
   roku?: RokuMetadata
   smartTv?: SmartTvMetadata
+  starlink?: StarlinkMetadata
   [key: string]: unknown
 }
 

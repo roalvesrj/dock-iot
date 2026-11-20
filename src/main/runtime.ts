@@ -21,6 +21,7 @@ import type {
   SettingsTarget,
   ShortcutState,
   SmartTvDiscoveryResult,
+  StarlinkDiscoveryResult,
   StreamSession,
   TestConnectionResult,
   TuyaLanDevice,
@@ -43,10 +44,12 @@ import { TuyaLocalService } from './services/tuyaLocal'
 import { findLanDevice } from './services/tuyaNet'
 import { applyAutostart } from './services/autostart'
 import { decryptSecret, encryptSecret } from './services/secrets'
+import { createDiagnosticsLogger } from './services/logger'
 import { OnvifDiscovery } from './services/onvif/discovery'
 import { resolveOnvifProfiles } from './services/onvif/client'
 import { RokuService } from './services/roku'
 import { SmartTvDiscoveryService } from './services/smartTvDiscovery'
+import { StarlinkService, STARLINK_GRPC_PORT } from './services/starlink'
 import { WindowManager } from './windows'
 
 interface RuntimeOptions {
@@ -118,6 +121,7 @@ export class DockiotRuntime {
   private readonly devicesRepo: DevicesRepository
   private readonly settingsRepo: SettingsRepository
   private readonly layoutsRepo: WindowLayoutsRepository
+  private readonly logger: ReturnType<typeof createDiagnosticsLogger>
   private settings: AppSettings
   private readonly lastNotificationAt = new Map<string, number>()
   private shortcutState: ShortcutState = {
@@ -134,6 +138,7 @@ export class DockiotRuntime {
   readonly tuyaLocal: TuyaLocalService
   readonly roku: RokuService
   readonly smartTv: SmartTvDiscoveryService
+  readonly starlink: StarlinkService
   readonly windows: WindowManager
 
   constructor(private readonly options: RuntimeOptions) {
@@ -141,6 +146,7 @@ export class DockiotRuntime {
     this.devicesRepo = new DevicesRepository(db)
     this.settingsRepo = new SettingsRepository(db)
     this.layoutsRepo = new WindowLayoutsRepository(db)
+    this.logger = createDiagnosticsLogger(options.userDataPath)
     this.settings = this.loadSettings()
 
     this.seedDemosIfNeeded()
@@ -207,10 +213,21 @@ export class DockiotRuntime {
       devices: this.devicesRepo,
       onStatus: (deviceId, online, error, latencyMs) =>
         this.monitor.setLocalStatus(deviceId, online, error, latencyMs),
-      onTelemetry: (deviceId, telemetry) => this.monitor.setTelemetry(deviceId, telemetry)
+      onTelemetry: (deviceId, telemetry) => this.monitor.setTelemetry(deviceId, telemetry),
+      onLog: (level, message) => this.logger[level](message)
     })
 
-    this.smartTv = new SmartTvDiscoveryService(this.roku)
+    this.smartTv = new SmartTvDiscoveryService(this.roku, (level, message) =>
+      this.logger[level](message)
+    )
+
+    this.starlink = new StarlinkService({
+      devices: this.devicesRepo,
+      onStatus: (deviceId, online, error, latencyMs) =>
+        this.monitor.setLocalStatus(deviceId, online, error, latencyMs),
+      onTelemetry: (deviceId, telemetry) => this.monitor.setTelemetry(deviceId, telemetry),
+      onLog: (level, message) => this.logger[level](message)
+    })
 
     this.windows = new WindowManager({
       preloadPath: options.preloadPath,
@@ -234,6 +251,7 @@ export class DockiotRuntime {
     this.events.start()
     this.tuyaLocal.start()
     this.roku.start()
+    this.starlink.start()
 
     if (this.settings.restoreOpenWindows) this.restoreOpenWindows()
   }
@@ -428,6 +446,7 @@ export class DockiotRuntime {
     if (!name) throw new Error('Informe um nome para o dispositivo')
 
     const isSmartTvSource = (SMART_TV_PROVIDERS as readonly string[]).includes(input.sourceType)
+    const isStarlink = input.sourceType === 'starlink'
 
     if (
       input.category !== 'camera' &&
@@ -439,10 +458,13 @@ export class DockiotRuntime {
       throw new Error('Escolha um tipo de fonte de vídeo para a câmera')
     }
     if (isSmartTvSource && input.category !== 'media') {
-      throw new Error('Roku, Samsung, LG, Android TV e Apple TV devem usar a categoria Smart TVs')
+      throw new Error('Roku, Samsung, LG, Android TV e Apple TV devem usar a categoria Mídia')
     }
     if (input.category === 'media' && !isSmartTvSource) {
       throw new Error('Escolha o tipo de Smart TV para esta categoria')
+    }
+    if (isStarlink && input.category !== 'network') {
+      throw new Error('A Starlink deve usar a categoria Rede')
     }
 
     let streamUrl = input.streamUrl?.trim() || null
@@ -473,7 +495,8 @@ export class DockiotRuntime {
       (input.sourceType === 'rtsp' ||
         input.sourceType === 'mjpeg' ||
         input.sourceType === 'virtual' ||
-        isSmartTvSource) &&
+        isSmartTvSource ||
+        isStarlink) &&
       !host
     ) {
       throw new Error('Informe o endereço do dispositivo')
@@ -483,6 +506,12 @@ export class DockiotRuntime {
       streamUrl = null
       username = null
       port = port ?? SMART_TV_PORTS[input.sourceType as keyof typeof SMART_TV_PORTS]
+    }
+
+    if (isStarlink) {
+      streamUrl = null
+      username = null
+      port = port ?? STARLINK_GRPC_PORT
     }
 
     const password = input.clearPassword
@@ -514,6 +543,7 @@ export class DockiotRuntime {
     this.events.sync()
     this.tuyaLocal.sync()
     this.roku.sync()
+    this.starlink.sync()
     this.broadcastDevices()
     return this.toPublicDevice(stored)
   }
@@ -531,6 +561,7 @@ export class DockiotRuntime {
     this.events.sync()
     this.tuyaLocal.sync()
     this.roku.sync()
+    this.starlink.sync()
     this.broadcastDevices()
     return this.toPublicDevice(updated)
   }
@@ -545,6 +576,7 @@ export class DockiotRuntime {
     this.events.sync()
     this.tuyaLocal.sync()
     this.roku.sync()
+    this.starlink.sync()
     this.broadcastDevices()
   }
 
@@ -559,6 +591,7 @@ export class DockiotRuntime {
     this.events.sync()
     this.tuyaLocal.sync()
     this.roku.sync()
+    this.starlink.sync()
     this.broadcastDevices()
     return removed
   }
@@ -574,6 +607,7 @@ export class DockiotRuntime {
     this.events.sync()
     this.tuyaLocal.sync()
     this.roku.sync()
+    this.starlink.sync()
     this.broadcastDevices()
     return inserted
   }
@@ -613,6 +647,10 @@ export class DockiotRuntime {
       throw new Error('O controle remoto desta Smart TV ainda não está disponível')
     }
 
+    if (device.sourceType === 'starlink') {
+      throw new Error('A Starlink é somente leitura nesta versão')
+    }
+
     if (device.sourceType === 'tuya') {
       if (command.type === 'set-power') {
         await this.tuyaLocal.setPower(id, command.value)
@@ -642,6 +680,10 @@ export class DockiotRuntime {
     }
     if (device.sourceType === 'roku') {
       const result = await this.roku.probeDevice(id)
+      return { ok: result.ok, latencyMs: result.latencyMs, message: result.message }
+    }
+    if (device.sourceType === 'starlink') {
+      const result = await this.starlink.probeDevice(id)
       return { ok: result.ok, latencyMs: result.latencyMs, message: result.message }
     }
     const endpoint = endpointForInput({
@@ -680,6 +722,10 @@ export class DockiotRuntime {
 
   discoverSmartTvs(): Promise<SmartTvDiscoveryResult[]> {
     return this.smartTv.discover()
+  }
+
+  discoverStarlink(): Promise<StarlinkDiscoveryResult | null> {
+    return this.starlink.discover()
   }
 
   async discoverTuyaLan(): Promise<TuyaLanDevice[]> {
@@ -996,6 +1042,7 @@ export class DockiotRuntime {
     this.events.stop()
     this.tuyaLocal.stop()
     this.roku.stop()
+    this.starlink.stop()
     globalShortcut.unregisterAll()
     this.engine.stop()
     closeDatabase()
