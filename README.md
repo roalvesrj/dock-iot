@@ -210,7 +210,7 @@ Se a chave local estiver ausente ou o dispositivo não responder, ele continua l
 A categoria **Mídia** usa o **External Control Protocol (ECP)** do Roku, na porta TCP 8060. Não há nuvem, conta ou senha: o DockIoT fala diretamente com o aparelho na rede local.
 
 1. No Roku, abra **Settings → System → Advanced system settings → Control by mobile apps → Network access** e selecione **Default**.
-2. No DockIoT, abra **Dispositivos → Adicionar → Roku / Smart TV**.
+2. No DockIoT, abra **Dispositivos → Adicionar → Roku (ECP)**.
 3. Informe o IP (por exemplo `192.168.0.31`) e a porta `8060`, ou clique em **Procurar Roku na rede**.
 4. Salve. A janela mostra status, modelo, app ativo, controle remoto e lista de apps.
 

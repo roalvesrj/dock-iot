@@ -219,7 +219,7 @@ onMounted(handleTarget)
               <template #prepend>
                 <component :is="CATEGORY_ICONS.media" :size="15" :stroke-width="1.8" />
               </template>
-              <VListItemTitle class="menu-title">Roku / Smart TV</VListItemTitle>
+              <VListItemTitle class="menu-title">Roku (ECP)</VListItemTitle>
               <VListItemSubtitle>Controle remoto via rede local</VListItemSubtitle>
             </VListItem>
           </VList>
