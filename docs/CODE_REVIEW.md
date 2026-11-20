@@ -5,7 +5,7 @@
 **Método:** revisão manual guiada pelas skills `requesting-code-review`, `security-best-practices` (referências Vue + frontend JS/TS), `electron-development`, `accessibility` (WCAG 2.2), `vue-best-practices` e `ui-ux-pro-max`; verificação empírica com `npm audit`, cálculo de contraste, busca por sinks perigosos, build, testes e smoke tests.
 **Commit revisado:** `5c92a9f` (branch `dev`, árvore limpa)
 
-> **Status em 0.2.4:** os itens P0–P3 foram aplicados, exceto a divisão estrutural dos arquivos grandes (ARCH-01), deixada como refatoração de acompanhamento sem mudança de comportamento. Ver seção 11.
+> **Status em 0.4.0:** os itens P0–P3 desta revisão foram aplicados, exceto a divisão estrutural dos arquivos grandes (ARCH-01), que segue como refatoração de acompanhamento. A revisão corrente está em `docs/CODE_REVIEW_0.4.0.md` e as pendências não executáveis em `PENDENCIAS.md`.
 
 ---
 
@@ -324,7 +324,7 @@ Instaladores sem assinatura (`electron-builder` reporta “no code signing certi
 | REL-01 assinatura/hashes | documentado; hashes a publicar por release |
 | DOC-01/02/03 | aplicado: README corrigido, `SECURITY.md`, `CHANGELOG.md` |
 
-Verificação final: `typecheck`, `lint`, `format:check`, 58 testes, build, `verify:windows`, `verify:events` e `verify:a11y` (sem violações sérias/críticas).
+Verificação final na época: `typecheck`, `lint`, `format:check`, 58 testes (hoje 85), build, `verify:windows`, `verify:events` e `verify:a11y` (sem violações sérias/críticas).
 
 `npm audit` remanescente: cadeia de desenvolvimento do `electron-builder` (`@electron/universal`/`minimatch`, moderada), sem correção não-major disponível.
 

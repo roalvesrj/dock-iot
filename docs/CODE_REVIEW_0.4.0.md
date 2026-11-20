@@ -330,7 +330,23 @@ Todo DIAL é `androidtv` (`smartTvDiscovery.ts:17,65,175-187`); DIAL também cob
 - `npm run verify:a11y`: dock/settings sem violações sérias/críticas.
 - `npm run verify:windows`, `verify:packaged` (0.4.0 Windows) e `verify:linux:packaged`: OK.
 - Starlink real: descoberta em `192.168.100.1`, `mini1_panda_prod1`, firmware `2026.11.12.cr91205`, status online, obstrução `0,22%`, histórico de 15 min e médias de 5 min.
+- Starlink real (nova amostra): resposta de 597 bytes, `disablement_code=1`, sem outage e sem alertas; `ready_states` com campos 2–6 ativos e `cady` ausente, o que motivou usar 2–6 como prontidão.
 - `npm audit`: `electron-builder`/`@electron/universal`/`minimatch` moderados (dev); `adm-zip` corrigido.
 - Sinks: nenhuma ocorrência de `v-html`/`innerHTML`/`eval`/`new Function` no renderer.
 - `resources/go2rtc-assets.json` começa com BOM `EF BB BF` (REV-09 confirmado).
 - Contraste: `--d-faint` 5,01:1; `#9fc7ff` 10,56:1; `#ffb08c` 10,34:1; `#c3a6ff` 8,93:1.
+
+---
+
+## 16. Status das correções (pós-review)
+
+Aplicado nesta rodada:
+
+- **P0:** poda Tuya condicionada a leitura completa e não vazia, com remoção via runtime; `snapshotUrl` sanitizado, bootstrap/broadcast de janela de dispositivo limitados ao próprio device.
+- **P1:** mapa de alertas Starlink corrigido por campo do proto; status com `outage`/`ready_states`; edição de Starlink preserva `sourceType`; cadastro manual de Starlink; Diagnóstico em canal com escopo; host IPv4 privado validado; timers do SSDP protegidos; BOM do go2rtc; `streams:*`/snapshot restritos a janelas de dispositivo; redação de logs ampliada; limites de resposta Starlink.
+- **P2:** cancelamento de scan, descrições SSDP deduplicadas/paralelas, logger sem derrubar boot, Roku Limited com controles desabilitados, target size/live region, `verify:a11y` nos painéis, fixtures do decoder/alertas/sync Tuya, `SECURITY.md`/README/ARCH/CHANGELOG, `probeDevice` respeitando a porta, histórico indisponível como `n/d`, DIAL por fabricante, CI Node 24 + audit.
+- **P3 executável:** cleanup de timers de mídia, porta da Starlink por constante, `existingStarlink` por host, outages exibidos, dead code de mídia removido, User-Agent versionado, “sem resposta”, tokens/tamanhos, semântica de lista, backoff offline e limite de descrição local.
+
+Não executável nesta rodada (registrado em `PENDENCIAS.md`): controle real de Smart TVs não-Roku, validação em hardware, divisão dos arquivos grandes, demos permanentes, assinatura de código, jobs gráficos no CI, verificação manual dos SHA-256 do go2rtc e licença do `bonjour-service`.
+
+Verificação após as correções: **85 testes**, `typecheck`, `build`, `verify:a11y` (incluindo mídia e Starlink) e `verify:windows`.

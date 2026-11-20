@@ -4,7 +4,8 @@
 
 | Versão | Suporte |
 | --- | --- |
-| 0.2.x | correções de segurança |
+| 0.4.x | correções de segurança |
+| 0.3.x | correções de segurança |
 | < 0.2 | não suportado |
 
 ## Como reportar
@@ -20,16 +21,23 @@ Confirmamos o recebimento em até 5 dias úteis e combinamos um prazo de correç
 ## Modelo de segurança
 
 - O renderer roda com `contextIsolation`, `sandbox` e sem `nodeIntegration`; a API exposta é uma allowlist tipada em `src/preload/index.ts`.
-- Cada janela tem um papel (`dock`, `device`, `settings`) e os handlers IPC restringem os canais por papel; janelas de dispositivo só acessam o próprio `deviceId`.
+- Cada janela tem um papel (`dock`, `device`, `settings`) e os handlers IPC restringem os canais por papel; janelas de dispositivo só acessam o próprio `deviceId` e recebem apenas o próprio dispositivo no bootstrap e nos eventos.
+- Streams, snapshots e comandos são exclusivos de janelas de dispositivo; configurações não recebem URLs MJPEG com credenciais.
 - Navegação e `window.open` são bloqueados; links externos passam por `shell.openExternal` somente com `http(s)`.
 - CSP restritiva: scripts apenas do próprio bundle, `object-src 'none'`, `base-uri 'self'`, `form-action 'none'`.
-- Credenciais de câmera e Tuya ficam no processo principal. O renderer recebe apenas `hasPassword`.
+- Credenciais de câmera e Tuya ficam no processo principal. O renderer recebe apenas `hasPassword`; `streamUrl`/`snapshotUrl` são sanitizados antes de sair do main.
+- Smart TVs e Starlink só podem ser cadastradas com **IPv4 de rede privada**; hosts com userinfo (`@`), porta embutida ou prefixo textual são rejeitados.
 - Sessão e local keys do Tuya são criptografadas com `safeStorage`. Se o keyring do sistema não estiver disponível, o DockIoT **não grava** segredos em texto puro: a sessão vale apenas para a execução atual e a UI avisa.
-- O go2rtc é baixado de versão fixa, com host validado, limite de tamanho e SHA-256 conferido contra `resources/go2rtc-assets.json`. Os logs são redigidos (`user:pass@` e cabeçalhos `Authorization`) e gravados com permissão `0600` quando o sistema suporta.
+- A sincronização Tuya só remove dispositivos quando todas as casas foram lidas com sucesso e a lista não veio vazia; resposta parcial preserva o catálogo e as local keys.
+- O go2rtc é baixado de versão fixa, com host validado, limite de tamanho e SHA-256 conferido contra `resources/go2rtc-assets.json`. Os logs são redigidos (URLs com credenciais, `Authorization`/`Proxy-Authorization` de qualquer esquema e chaves sensíveis na query) e gravados com permissão `0600` quando o sistema suporta.
+- Starlink é somente leitura e a resposta gRPC-Web tem limite de tamanho, frames e campos protobuf.
 - SQLite usa prepared statements e o schema é versionado por migrações.
 
 ## Limitações conhecidas
 
 - **MJPEG**: a URL com usuário/senha é entregue ao `<img>` do renderer para reprodução direta. É a única exceção à regra de não expor credenciais; prefira RTSP/ONVIF quando possível.
+- **Smart TVs não-Roku**: a descoberta e o status existem, mas o controle remoto por marca ainda não foi implementado nem validado em hardware real.
+- **Starlink**: somente leitura, sem reboot, stow ou configuração; o decoder protobuf foi validado contra o firmware `2026.11.12.cr91205` e pode precisar de ajuste em versões futuras.
+- **Logs de diagnóstico**: `userData/logs/dockiot.log` pode conter nomes e IPs da rede local; revise antes de compartilhar.
 - **Instaladores não assinados**: builds deste repositório não têm certificado de assinatura. Verifique os hashes publicados antes de instalar.
 - **Tuya**: a nuvem é usada somente para autorizar e sincronizar. Não há polling em segundo plano.

@@ -235,14 +235,14 @@ A Starlink é detectada em `http://192.168.100.1/` e consultada localmente via *
 
 O card em **Rede** mostra:
 
-- status (online, obstruído, em espera ou desativado);
+- status (online, buscando satélites, inicializando, superaquecido, obstruído, em espera ou desativado com motivo);
 - download/upload em Mbps, latência atual e média de 5 min;
 - taxa de queda atual e média de 5 min, obstrução em % e uptime;
-- potência, consumo de dados dos últimos 15 min (download/upload), contagem de outages;
+- potência (ou `n/d` quando o firmware não informa), consumo de dados dos últimos 15 min (download/upload) e contagem de quedas;
 - hardware, software, velocidade de Ethernet e alertas do dish;
 - botão **Diagnóstico** que abre a interface local da Starlink.
 
-Os campos seguem o modelo usado pela integração oficial do Home Assistant (`starlink_grpc`): `get_status` para o estado atual e `get_history` (900 amostras de 1 s) para médias e consumo. A integração é **somente leitura** nesta versão: não faz reboot, stow/unstow nem altera configurações. Se a Starlink estiver em outra sub-rede, ajuste o IP no cadastro/discovery.
+Os campos seguem o modelo usado pela integração oficial do Home Assistant (`starlink_grpc`): `get_status` para o estado atual e `get_history` (900 amostras de 1 s) para médias e consumo. A integração é **somente leitura** nesta versão: não faz reboot, stow/unstow nem altera configurações. Se a Starlink estiver em outra sub-rede, cadastre o IPv4 em **Dispositivos → Adicionar → Rede → Starlink**.
 
 Logs de descoberta, polling, pareamento e comandos ficam em `userData/logs/dockiot.log` (credenciais redigidas); abra a pasta em **Configurações → Sobre → Logs**.
 
@@ -319,7 +319,7 @@ scripts/                 # verificações E2E, capturas e pipeline Linux/WSL
 | `npm run dev` | electron-vite em modo desenvolvimento |
 | `npm run build` | typecheck completo + build de produção em `out/` |
 | `npm start` | abre o build de produção |
-| `npm test` | Vitest (70 testes) |
+| `npm test` | Vitest (85 testes) |
 | `npm run typecheck` | `tsc` no main/preload e `vue-tsc` no renderer |
 | `npm run lint` | ESLint (TypeScript + Vue) |
 | `npm run format` | Prettier em `src`, `scripts` e configs |
@@ -390,7 +390,7 @@ node -v
 
 - **Sem gravação, PTZ ou áudio bidirecional** nesta versão.
 - **Smart TVs**: o Roku tem controle remoto e lista de apps completos (exige **Network access = Default**). Samsung, LG, Android TV e Apple TV são identificadas e cadastradas com status, mas o controle remoto por marca ainda não está disponível nesta versão. Echo entra no roadmap.
-- **Starlink**: integração local somente leitura (status, throughput, latência, obstrução, uptime e alertas). Reboot/stow/configuração não são expostos. O IP de fábrica é `192.168.100.1`; redes roteadas podem exigir ajuste manual.
+- **Starlink**: integração local somente leitura (status, throughput, latência, obstrução, uptime e alertas). Reboot/stow/configuração não são expostos. O IP de fábrica é `192.168.100.1`; redes roteadas exigem cadastro manual do IPv4 em **Rede → Starlink**.
 - **Eventos nativos** dependem de Dahua/Intelbras HTTP ou ONVIF PullPoint; câmeras que só oferecem API proprietária (por exemplo, UniFi Protect sem credenciais) usam detecção local por vídeo, que só roda enquanto a janela da câmera estiver aberta.
 - **Links compartilhados do UniFi Protect** não expõem eventos por este app; a detecção local é o fallback. O stream continua funcionando normalmente.
 - **Modo pinado** ajusta a janela à proporção da câmera para manter o quadro inteiro, sem barras e sem corte. O tamanho base continua sendo definido em Preferências → Tamanho das janelas de câmera.

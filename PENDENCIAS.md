@@ -1,0 +1,44 @@
+# Pendências — DockIoT
+
+Itens identificados nas revisões que **não** foram executados nesta rodada. Cada um traz o motivo e o critério para ser retomado.
+
+Atualizado em 20/11/2026 após as correções do review 0.4.0.
+
+## Produto e protocolos
+
+| ID | Pendência | Por que ficou | Como retomar |
+| --- | --- | --- | --- |
+| PEN-01 | Controle remoto real de Samsung (Tizen), LG (webOS), Android TV e Apple TV | Exige pareamento/protocolo por marca e validação em hardware real; o ambiente não tem esses aparelhos. Nesta versão a descoberta, o cadastro e o status funcionam e a UI informa “somente status”. | Implementar primeiro Samsung e LG via WebSocket + pareamento, guardar token/pairing no cofre e validar em aparelho físico. Depois Android TV (Cast/ADB) e Apple TV (Companion/AirPlay). |
+| PEN-02 | Validar descoberta e controle em hardware real das marcas não-Roku | Não há Samsung/LG/Android TV/Apple TV disponíveis; só a Starlink e o Roku foram testados de verdade (Roku estava offline em parte dos testes). | Montar bancada com pelo menos um aparelho de cada marca e registrar firmware/modelo no `CHANGELOG`. |
+| PEN-03 | Regenerar `verify:roku`/documentar o requisito `Network access = Default` | Depende do Roku estar ligado e acessível na mesma rede. | Rodar com o Roku online e anexar a saída ao release. |
+| PEN-04 | Ajustar o decoder Starlink a firmwares futuros | O decoder foi validado contra `2026.11.12.cr91205`; os números de campo podem mudar. | Comparar com o proto publicado e capturar um frame real a cada atualização relevante de firmware. |
+| PEN-05 | Suporte a IPv6 / nomes `.local` em cadastros manuais | A validação agora aceita somente IPv4 privado literal para Smart TV/Starlink, o que fecha o bypass de host. IPv6 e mDNS arbitrário precisam de resolução com checagem de todos os endereços. | Adicionar resolução assíncrona que rejeite qualquer IP público e testes de SSRF. |
+| PEN-06 | Fluxo de confirmação para remover todos os dispositivos Tuya quando a conta fica realmente vazia | A poda automática foi desativada em listas vazias/parciais para evitar perda de dados e local keys. | Criar ação explícita (“Remover dispositivos que não estão mais na conta”) com confirmação e backup do catálogo. |
+| PEN-07 | Tratar DIAL que não é TV (soundbars, consoles, impressoras) | O DIAL é usado como pista de Android TV/Google Cast; agora o fabricante corrige Samsung/LG, mas dispositivos genéricos ainda podem aparecer como “Google Cast/DIAL”. | Filtrar por `deviceType`/modelo e esconder o que não for TV, ou rotular claramente como “dispositivo de mídia”. |
+| PEN-08 | Teste de conexão para câmeras com host público/DDNS | `devices:test-input` agora recusa host fora da rede local (defesa contra SSRF). Câmeras em DDNS ainda podem ser cadastradas, mas o botão “Testar conexão” não funciona. | Decidir a política: liberar apenas hosts já cadastrados ou um modo explícito “testar endereço externo”. |
+| PEN-09 | Ampliar leitura da Starlink (histórico maior, SNR, estado de software) | Fora do escopo read-only desta versão; campos já decodificados não são exibidos. | Avaliar junto com a integração do Home Assistant e expor só o que tiver semântica confirmada. |
+
+## Arquitetura e manutenção
+
+| ID | Pendência | Por que ficou | Como retomar |
+| --- | --- | --- | --- |
+| PEN-10 | Dividir arquivos grandes (`runtime.ts`, `windows.ts`, `DeviceView.vue`, `DeviceFormDialog.vue`, `DiscoveryPanel.vue`, `MediaPanel.vue`) | Refatoração estrutural grande, sem mudança de comportamento; misturar com correções de segurança aumentaria o risco do diff. | Extrair `DeviceFactory`, `PollingService`, `DiscoveryController` e subcomponentes de formulário em commits separados, com testes antes/depois. |
+| PEN-11 | Unificar o ciclo `start/stop/sync/schedule/poll` de Roku e Starlink | Duplicação conhecida; o comportamento já foi alinhado (backoff, sync, cleanup). | Criar um `PollingDeviceService` genérico e migrar um serviço por commit. |
+| PEN-12 | Fixtures/demos de mídia e Starlink para screenshots | O `verify:a11y` agora cria fixtures temporárias, mas o app não tem demos permanentes dessas categorias. | Adicionar variantes de demonstração sem poluir o primeiro uso (flag de ambiente ou tela de demonstração). |
+| PEN-13 | Cobertura de componentes Vue (`MediaPanel`, `StarlinkPanel`, `DiscoveryPanel`) | O projeto não usa `@vue/test-utils`; a cobertura atual é de parsers/serviços e axe nas janelas reais. | Introduzir `@vue/test-utils` + Vitest e testar estados offline/limited/sem histórico. |
+| PEN-14 | Teste automatizado dos timers do SSDP e do cancelamento de scan | Exigiria rede/multicast controlados no CI. | Criar teste com socket mockado ou um `verify:discovery` local. |
+
+## Release e infraestrutura
+
+| ID | Pendência | Por que ficou | Como retomar |
+| --- | --- | --- | --- |
+| PEN-15 | Assinatura/notarização dos instaladores | Depende de certificado e infraestrutura do mantenedor; o repositório não tem chave. | Configurar certificado no `electron-builder` e documentar o processo. |
+| PEN-16 | Rodar `verify:a11y`, `verify:windows` e `verify:packaged` no CI | Exigem Windows com GUI e build empacotado; o job atual roda só checks headless. | Adicionar job Windows com `xvfb`/runner gráfico e artefato de build. |
+| PEN-17 | Verificar/atualizar os SHA-256 do go2rtc `v1.9.15` contra upstream | O checksum foi conferido no fluxo de download, mas não foi rebaixado/verificado manualmente nesta rodada. | Baixar os três assets oficiais, comparar hashes e atualizar `resources/go2rtc-assets.json` se necessário. |
+| PEN-18 | Revisar licença de `bonjour-service` antes de distribuição pública | Dependência nova de descoberta mDNS; a política de licenças do projeto não foi formalizada. | Conferir licença MIT/ISC e registrar em `docs/` se necessário. |
+| PEN-19 | Resolver advisories moderados da cadeia dev do `electron-builder` | Sem correção não-major; não afetam o runtime empacotado. `npm audit --omit=dev` está limpo. | Reavaliar a cada bump do `electron-builder`; não forçar major sem validação de empacotamento. |
+
+## Observações
+
+- Os itens P0/P1 do review 0.4.0 foram corrigidos e cobertos por testes; consulte `docs/CODE_REVIEW_0.4.0.md` para o histórico.
+- Nenhum item acima bloqueia o uso local atual; PEN-01/PEN-02 são os únicos que impedem comunicar “suporte completo” a Smart TVs de outras marcas.

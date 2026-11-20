@@ -43,6 +43,34 @@ Todas as mudanças relevantes deste projeto são registradas aqui.
 - Novos testes de redação de logs, preservação/reconciliação do sync Tuya e configuração de cofre.
 - `SECURITY.md` e este changelog.
 
+## [Não lançado] — correções do review 0.4.0
+
+### Segurança
+
+- A sincronização Tuya só remove dispositivos após leitura completa e não vazia de todas as casas; respostas parciais preservam o catálogo e as local keys, e a remoção passa pelo runtime para fechar janelas e limpar streams/layouts.
+- `snapshotUrl` é sanitizado como `streamUrl`; credenciais não chegam mais ao renderer e janelas de dispositivo recebem apenas o próprio dispositivo.
+- Streams, snapshots, comandos e estado de stream passam a ser exclusivos de janelas de dispositivo.
+- `isPrivateHost` valida IPv4 literal em faixas privadas e rejeita prefixos, userinfo e porta embutida; cadastro e teste de Smart TV/Starlink exigem IPv4 local.
+- Starlink ganhou limite de corpo (4 MB), frames, campos e varints.
+- Redação de logs cobre `Bearer`, `Proxy-Authorization` e chaves sensíveis na query; o go2rtc redige por linha, sem vazar credencial cortada entre chunks.
+- O diretório de logs não impede mais a inicialização; o script `go2rtc:fetch` aceita o BOM do JSON.
+
+### Correções
+
+- Mapa de alertas da Starlink corrigido conforme o proto (`roaming`, `thermal_shutdown`, etc.) e status agora considera `outage.cause`, `disablement_code` e `ready_states`.
+- Editar uma Starlink não a converte mais para `virtual`; o formulário permite cadastrar Starlink manualmente em **Rede**.
+- Botão **Diagnóstico** da Starlink usa canal com escopo de dispositivo e trata erros.
+- Card Starlink mostra “Sem resposta”, horário da última leitura, `n/d` para histórico/potência indisponíveis e contagem de quedas.
+- Roku em Limited desabilita o controle e os apps; offline usa “sem resposta”.
+- Timers de mídia têm cleanup; descrições SSDP são deduplicadas e paralelas; timers do SSDP não derrubam mais o app; scans podem ser abortados por **Parar**.
+- Smart TVs sem controle exibem “somente status”; DIAL usa o fabricante para corrigir Samsung/LG.
+
+### Qualidade
+
+- 85 testes: fixtures do decoder/gRPC-Web da Starlink, mapa de alertas, sync Tuya vazio/parcial, guarda de poda, redação de logs e validação de host.
+- `verify:a11y` audita também as janelas de mídia e Starlink.
+- CI usa Node 24 e roda `npm audit --omit=dev`.
+
 ## [0.2.3] — 2026-11-20
 
 - Cada card grava tamanho e posição, separadamente para os modos normal e pinado.
