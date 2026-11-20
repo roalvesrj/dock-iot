@@ -123,6 +123,7 @@ export interface DockiotApi {
   }
   starlink: {
     discover: () => Promise<StarlinkDiscoveryResult | null>
+    openDiagnostics: (deviceId: string) => Promise<void>
   }
   streams: {
     start: (deviceId: string) => Promise<StreamSession>

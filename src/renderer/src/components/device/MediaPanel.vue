@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, shallowRef, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, shallowRef, watch } from 'vue'
 import {
   ChevronDown,
   ChevronLeft,
@@ -77,7 +77,7 @@ const telemetryApp = computed(() => {
 const isOffline = computed(() => props.device.status.online === false)
 const currentApp = computed(() =>
   isOffline.value
-    ? 'Desligado'
+    ? 'Sem resposta'
     : (telemetryApp.value ?? info.value?.activeApp?.name ?? 'Tela inicial')
 )
 const ecpMode = computed(() => {
@@ -86,7 +86,21 @@ const ecpMode = computed(() => {
   return info.value?.ecpMode ?? null
 })
 const limited = computed(() => !isOffline.value && ecpMode.value === 'limited')
+const controlsDisabled = computed(() => Boolean(busy.value) || limited.value)
 const isTv = computed(() => info.value?.isTv === true)
+
+let infoRefreshTimer: ReturnType<typeof setTimeout> | null = null
+function scheduleInfoRefresh(delay: number): void {
+  if (infoRefreshTimer) clearTimeout(infoRefreshTimer)
+  infoRefreshTimer = setTimeout(() => {
+    infoRefreshTimer = null
+    void loadInfo()
+  }, delay)
+}
+
+onBeforeUnmount(() => {
+  if (infoRefreshTimer) clearTimeout(infoRefreshTimer)
+})
 
 function messageFor(reason: unknown, fallback: string): string {
   const raw = reason instanceof Error ? reason.message : fallback
@@ -150,12 +164,12 @@ async function refresh(force = false): Promise<void> {
 }
 
 async function sendKey(key: RokuKey): Promise<void> {
-  if (!isRoku.value || busy.value || isOffline.value) return
+  if (!isRoku.value || busy.value || isOffline.value || limited.value) return
   busy.value = key
   error.value = null
   try {
     await window.dockiot.devices.command(props.device.id, { type: 'roku-key', key })
-    setTimeout(() => void loadInfo(), 500)
+    scheduleInfoRefresh(500)
   } catch (reason) {
     error.value = messageFor(reason, 'Não foi possível enviar a tecla')
   } finally {
@@ -164,7 +178,7 @@ async function sendKey(key: RokuKey): Promise<void> {
 }
 
 async function launch(): Promise<void> {
-  if (!isRoku.value || !selectedApp.value || busy.value || isOffline.value) return
+  if (!isRoku.value || !selectedApp.value || busy.value || isOffline.value || limited.value) return
   busy.value = 'launch'
   error.value = null
   try {
@@ -172,7 +186,7 @@ async function launch(): Promise<void> {
       type: 'roku-launch',
       appId: selectedApp.value
     })
-    setTimeout(() => void loadInfo(), 700)
+    scheduleInfoRefresh(700)
   } catch (reason) {
     error.value = messageFor(reason, 'Não foi possível abrir o app')
   } finally {
@@ -247,8 +261,8 @@ watch(
       <span class="offline-icon" aria-hidden="true">
         <PowerOff :size="20" :stroke-width="1.8" />
       </span>
-      <strong>{{ providerLabel }} desligada</strong>
-      <span>Ligue a Smart TV para liberar o controle remoto e a lista de apps.</span>
+      <strong>{{ providerLabel }} sem resposta</strong>
+      <span>Verifique se a Smart TV está ligada e na mesma rede para liberar o controle.</span>
     </div>
 
     <div v-else-if="!isRoku" class="status-only">
@@ -275,7 +289,7 @@ watch(
       <div v-if="error" class="media-note is-error" role="alert">{{ error }}</div>
 
       <div class="remote" role="group" aria-label="Controle remoto do Roku">
-        <button type="button" class="key" :disabled="Boolean(busy)" @click="sendKey('Home')">
+        <button type="button" class="key" :disabled="controlsDisabled" @click="sendKey('Home')">
           <Home :size="14" :stroke-width="2" />
           <span>Home</span>
         </button>
@@ -283,7 +297,7 @@ watch(
           type="button"
           class="key"
           aria-label="Acima"
-          :disabled="Boolean(busy)"
+          :disabled="controlsDisabled"
           @click="sendKey('Up')"
         >
           <ChevronUp :size="16" :stroke-width="2.2" />
@@ -292,7 +306,7 @@ watch(
           type="button"
           class="key"
           aria-label="Voltar"
-          :disabled="Boolean(busy)"
+          :disabled="controlsDisabled"
           @click="sendKey('Back')"
         >
           <Undo2 :size="14" :stroke-width="2" />
@@ -303,7 +317,7 @@ watch(
           type="button"
           class="key"
           aria-label="Esquerda"
-          :disabled="Boolean(busy)"
+          :disabled="controlsDisabled"
           @click="sendKey('Left')"
         >
           <ChevronLeft :size="16" :stroke-width="2.2" />
@@ -311,7 +325,7 @@ watch(
         <button
           type="button"
           class="key key-ok"
-          :disabled="Boolean(busy)"
+          :disabled="controlsDisabled"
           @click="sendKey('Select')"
         >
           OK
@@ -320,7 +334,7 @@ watch(
           type="button"
           class="key"
           aria-label="Direita"
-          :disabled="Boolean(busy)"
+          :disabled="controlsDisabled"
           @click="sendKey('Right')"
         >
           <ChevronRight :size="16" :stroke-width="2.2" />
@@ -330,7 +344,7 @@ watch(
           type="button"
           class="key"
           aria-label="Retroceder"
-          :disabled="Boolean(busy)"
+          :disabled="controlsDisabled"
           @click="sendKey('Rev')"
         >
           <Rewind :size="14" :stroke-width="2" />
@@ -339,7 +353,7 @@ watch(
           type="button"
           class="key"
           aria-label="Abaixo"
-          :disabled="Boolean(busy)"
+          :disabled="controlsDisabled"
           @click="sendKey('Down')"
         >
           <ChevronDown :size="16" :stroke-width="2.2" />
@@ -348,7 +362,7 @@ watch(
           type="button"
           class="key"
           aria-label="Avançar"
-          :disabled="Boolean(busy)"
+          :disabled="controlsDisabled"
           @click="sendKey('Fwd')"
         >
           <FastForward :size="14" :stroke-width="2" />
@@ -358,7 +372,7 @@ watch(
           type="button"
           class="key"
           aria-label="Reproduzir"
-          :disabled="Boolean(busy)"
+          :disabled="controlsDisabled"
           @click="sendKey('Play')"
         >
           <Play :size="14" :stroke-width="2" />
@@ -367,7 +381,7 @@ watch(
           type="button"
           class="key"
           title="Informações"
-          :disabled="Boolean(busy)"
+          :disabled="controlsDisabled"
           @click="sendKey('Info')"
         >
           <Info :size="14" :stroke-width="2" />
@@ -377,7 +391,7 @@ watch(
           type="button"
           class="key"
           aria-label="Pausar"
-          :disabled="Boolean(busy)"
+          :disabled="controlsDisabled"
           @click="sendKey('Pause')"
         >
           <Pause :size="14" :stroke-width="2" />
@@ -385,13 +399,23 @@ watch(
       </div>
 
       <div v-if="isTv" class="volume" role="group" aria-label="Volume da TV">
-        <button type="button" class="key" :disabled="Boolean(busy)" @click="sendKey('VolumeDown')">
+        <button
+          type="button"
+          class="key"
+          :disabled="controlsDisabled"
+          @click="sendKey('VolumeDown')"
+        >
           Vol −
         </button>
-        <button type="button" class="key" :disabled="Boolean(busy)" @click="sendKey('VolumeMute')">
+        <button
+          type="button"
+          class="key"
+          :disabled="controlsDisabled"
+          @click="sendKey('VolumeMute')"
+        >
           Mudo
         </button>
-        <button type="button" class="key" :disabled="Boolean(busy)" @click="sendKey('VolumeUp')">
+        <button type="button" class="key" :disabled="controlsDisabled" @click="sendKey('VolumeUp')">
           Vol +
         </button>
       </div>
@@ -399,7 +423,12 @@ watch(
       <div v-if="apps.length" class="apps">
         <label class="field-label" for="roku-app">Abrir app</label>
         <div class="apps-row">
-          <select id="roku-app" v-model="selectedApp" class="app-select" :disabled="Boolean(busy)">
+          <select
+            id="roku-app"
+            v-model="selectedApp"
+            class="app-select"
+            :disabled="controlsDisabled"
+          >
             <option v-for="app in apps" :key="app.id" :value="app.id">
               {{ app.name }}
             </option>
@@ -407,7 +436,7 @@ watch(
           <button
             type="button"
             class="btn primary"
-            :disabled="!selectedApp || Boolean(busy)"
+            :disabled="!selectedApp || controlsDisabled"
             @click="launch"
           >
             Abrir
@@ -456,9 +485,9 @@ watch(
   display: grid;
   place-items: center;
   border-radius: 9px;
-  color: #ffb08c;
-  background: rgba(255, 138, 92, 0.1);
-  border: 1px solid rgba(255, 138, 92, 0.22);
+  color: var(--d-temp);
+  background: color-mix(in srgb, var(--d-temp) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--d-temp) 22%, transparent);
   flex: none;
 }
 
@@ -481,7 +510,7 @@ watch(
 
 .media-meta,
 .media-status {
-  font-size: 9px;
+  font-size: 10px;
   color: var(--d-faint);
   white-space: nowrap;
 }
@@ -496,7 +525,7 @@ watch(
   flex: none;
   padding: 1px 6px;
   border-radius: 999px;
-  font-size: 8px;
+  font-size: 9px;
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -525,9 +554,9 @@ watch(
   display: grid;
   place-items: center;
   border-radius: 12px;
-  color: #ffb08c;
-  background: rgba(255, 138, 92, 0.1);
-  border: 1px solid rgba(255, 138, 92, 0.22);
+  color: var(--d-temp);
+  background: color-mix(in srgb, var(--d-temp) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--d-temp) 22%, transparent);
 }
 
 .status-only-title {
@@ -538,13 +567,13 @@ watch(
 
 .status-only-copy {
   max-width: 34ch;
-  font-size: 9.5px;
+  font-size: 10.5px;
   line-height: 1.5;
   color: var(--d-muted);
 }
 
 .status-only-address {
-  font-size: 8.5px;
+  font-size: 10px;
   color: var(--d-faint);
 }
 
@@ -560,7 +589,7 @@ watch(
 }
 
 .active-label {
-  font-size: 8.5px;
+  font-size: 9.5px;
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -583,7 +612,7 @@ watch(
   flex: none;
   padding: 1px 6px;
   border-radius: 999px;
-  font-size: 8px;
+  font-size: 9px;
   font-weight: 700;
   text-transform: uppercase;
   color: var(--d-warn);
@@ -594,7 +623,7 @@ watch(
 .media-note {
   padding: 6px 8px;
   border-radius: 8px;
-  font-size: 9px;
+  font-size: 10px;
   line-height: 1.4;
 }
 
@@ -740,7 +769,7 @@ watch(
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  font-size: 8.5px;
+  font-size: 10px;
   color: var(--d-faint);
 }
 
@@ -748,10 +777,13 @@ watch(
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  min-height: 24px;
+  min-width: 24px;
+  padding: 4px 6px;
   border: 0;
   background: transparent;
   color: var(--d-muted);
-  font-size: 9px;
+  font-size: 10px;
   cursor: pointer;
 }
 

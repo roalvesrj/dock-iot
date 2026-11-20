@@ -195,6 +195,8 @@ export interface StarlinkStatus {
   snrPersistentlyLow: boolean
   softwareUpdateState: number
   disablementCode: number
+  outageCause: number
+  ready: boolean | null
   alerts: string[]
   powerWatts: number
   downloadBytes15m: number
@@ -202,6 +204,7 @@ export interface StarlinkStatus {
   avgLatency5m: number
   avgDropRate5m: number
   outageCount15m: number
+  historyAvailable: boolean
 }
 
 export interface StarlinkDiscoveryResult {

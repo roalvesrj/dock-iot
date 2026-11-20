@@ -18,6 +18,8 @@ const platform = process.platform
 const arch = process.arch
 const assets = JSON.parse(
   readFileSync(join(process.cwd(), 'resources', 'go2rtc-assets.json'), 'utf8')
+    // O arquivo versionado tem BOM; JSON.parse não aceita o caractere.
+    .replace(/^\uFEFF/, '')
 )
 const MAX_DOWNLOAD_BYTES = 25 * 1024 * 1024
 const ALLOWED_HOSTS = new Set([

@@ -1,6 +1,17 @@
 <script setup lang="ts">
 import { computed, reactive, shallowRef, watch } from 'vue'
-import { BellRing, Cable, Cloud, Pencil, PlugZap, Radar, Radio, Tv, X } from '@lucide/vue'
+import {
+  BellRing,
+  Cable,
+  Cloud,
+  Pencil,
+  PlugZap,
+  Radar,
+  Radio,
+  Satellite,
+  Tv,
+  X
+} from '@lucide/vue'
 import ToggleSwitch from '../ToggleSwitch.vue'
 import type {
   Device,
@@ -9,7 +20,7 @@ import type {
   SmartTvProvider,
   SourceType
 } from '@shared/types'
-import { CATEGORY_LABELS, SMART_TV_PORTS } from '@shared/constants'
+import { CATEGORY_LABELS, SMART_TV_PORTS, STARLINK_GRPC_PORT } from '@shared/constants'
 import { SMART_TV_PROVIDERS } from '@shared/types'
 import { CATEGORY_ICONS, categorySingular } from '../../utils/device'
 import { useToast } from '../../composables/useToast'
@@ -54,7 +65,9 @@ const isDemo = computed(() => Boolean(props.device?.isDemo))
 const isTuya = computed(() => props.device?.sourceType === 'tuya')
 const isCamera = computed(() => form.category === 'camera')
 const isMedia = computed(() => form.category === 'media')
+const isNetwork = computed(() => form.category === 'network')
 const isRoku = computed(() => form.sourceType === 'roku')
+const isStarlink = computed(() => form.sourceType === 'starlink')
 const hasStoredPassword = computed(() => Boolean(props.device?.hasPassword))
 const isUnifiLink = computed(() => form.streamUrl.toLowerCase().includes('enablesrtp'))
 
@@ -71,9 +84,15 @@ const smartTvItems = [
   { title: 'Apple TV', value: 'appletv' }
 ]
 
-const portPlaceholder = computed(() =>
-  isMedia.value ? String(SMART_TV_PORTS[form.sourceType as SmartTvProvider] ?? 8060) : '80'
-)
+const networkTypeItems = [
+  { title: 'Genérico (status por TCP)', value: 'virtual' },
+  { title: 'Starlink', value: 'starlink' }
+]
+
+const portPlaceholder = computed(() => {
+  if (isStarlink.value) return String(STARLINK_GRPC_PORT)
+  return isMedia.value ? String(SMART_TV_PORTS[form.sourceType as SmartTvProvider] ?? 8060) : '80'
+})
 
 const tvProviderLabel = computed(() => {
   switch (form.sourceType) {
@@ -93,6 +112,7 @@ const tvProviderLabel = computed(() => {
 const dialogTitle = computed(() => {
   if (isDemo.value) return 'Editar demonstração'
   if (form.category === 'media') return isEditing.value ? 'Editar Smart TV' : 'Adicionar Smart TV'
+  if (isStarlink.value) return isEditing.value ? 'Editar Starlink' : 'Adicionar Starlink'
   if (isEditing.value) return `Editar ${categorySingular(form.category).toLowerCase()}`
   return form.category === 'camera' ? 'Adicionar câmera' : 'Adicionar dispositivo'
 })
@@ -163,7 +183,7 @@ function handleCategoryChange(value: unknown): void {
     form.sourceType = 'roku'
     form.streamUrl = ''
     form.snapshotUrl = ''
-    if (!form.port.trim() || form.port === '80') form.port = String(SMART_TV_PORTS.roku)
+    form.port = String(SMART_TV_PORTS.roku)
     return
   }
   if (previousCategory === 'media') {
@@ -173,6 +193,10 @@ function handleCategoryChange(value: unknown): void {
     if (Object.values(SMART_TV_PORTS).map(String).includes(form.port.trim())) form.port = ''
     form.streamUrl = ''
     form.snapshotUrl = ''
+  }
+  if (previousCategory === 'network' && form.sourceType === 'starlink') {
+    if (form.port === String(STARLINK_GRPC_PORT)) form.port = ''
+    form.sourceType = 'virtual'
   }
   if (form.sourceType === 'roku') form.sourceType = 'virtual'
   if (category !== 'camera') {
@@ -189,6 +213,17 @@ function handleTvProviderChange(value: unknown): void {
   if (!provider) return
   form.sourceType = provider
   form.port = String(SMART_TV_PORTS[provider])
+}
+
+function handleNetworkTypeChange(value: unknown): void {
+  const source = value as SourceType
+  if (source !== 'starlink' && source !== 'virtual') return
+  form.sourceType = source
+  form.port = source === 'starlink' ? String(STARLINK_GRPC_PORT) : ''
+  if (source === 'starlink') {
+    form.streamUrl = ''
+    form.snapshotUrl = ''
+  }
 }
 
 function handleSourceChange(source: SourceType): void {
@@ -376,11 +411,9 @@ async function save(): Promise<void> {
           category: form.category,
           sourceType: isTuya.value
             ? 'tuya'
-            : form.category === 'camera'
+            : form.category === 'camera' || form.category === 'media' || isStarlink.value
               ? form.sourceType
-              : form.category === 'media'
-                ? form.sourceType
-                : 'virtual',
+              : 'virtual',
           streamUrl:
             !isTuya.value && form.category === 'camera' ? form.streamUrl.trim() || null : null,
           snapshotUrl:
@@ -392,9 +425,11 @@ async function save(): Promise<void> {
             ? (device?.port ?? null)
             : form.port.trim()
               ? Number(form.port)
-              : form.category === 'media'
-                ? (SMART_TV_PORTS[form.sourceType as SmartTvProvider] ?? null)
-                : null,
+              : isStarlink.value
+                ? STARLINK_GRPC_PORT
+                : form.category === 'media'
+                  ? (SMART_TV_PORTS[form.sourceType as SmartTvProvider] ?? null)
+                  : null,
           username: isTuya.value ? (device?.username ?? null) : form.username.trim() || null,
           password: isTuya.value ? undefined : form.password || undefined,
           clearPassword: isTuya.value ? false : form.clearPassword,
@@ -471,7 +506,7 @@ async function save(): Promise<void> {
         </div>
 
         <template v-if="!isDemo">
-          <div class="field-grid" :class="{ 'field-grid-one': !isMedia }">
+          <div class="field-grid" :class="{ 'field-grid-one': !isMedia && !isNetwork }">
             <div>
               <label class="field-label" for="device-category">Categoria</label>
               <VSelect
@@ -490,6 +525,16 @@ async function save(): Promise<void> {
                 :items="smartTvItems"
                 :disabled="saving"
                 @update:model-value="handleTvProviderChange"
+              />
+            </div>
+            <div v-else-if="isNetwork">
+              <label class="field-label" for="device-network-type">Tipo</label>
+              <VSelect
+                id="device-network-type"
+                :model-value="form.sourceType"
+                :items="networkTypeItems"
+                :disabled="saving"
+                @update:model-value="handleNetworkTypeChange"
               />
             </div>
           </div>
@@ -650,6 +695,14 @@ async function save(): Promise<void> {
               </span>
             </div>
             <template v-else>
+              <div v-if="isStarlink" class="inline-note media-note">
+                <Satellite :size="13" :stroke-width="1.9" />
+                <span>
+                  Starlink somente leitura via gRPC-Web. O endereço padrão do dish é
+                  <code>192.168.100.1</code> na porta <code>9201</code>; o computador precisa estar
+                  na rede do equipamento.
+                </span>
+              </div>
               <div v-if="isRoku" class="inline-note media-note">
                 <Tv :size="13" :stroke-width="1.9" />
                 <span>
@@ -672,14 +725,20 @@ async function save(): Promise<void> {
               <VTextField
                 id="device-host"
                 v-model="hostValue"
-                :placeholder="isMedia ? '192.168.0.40' : '192.168.1.20 ou nome.local'"
+                :placeholder="
+                  isStarlink ? '192.168.100.1' : isMedia ? '192.168.0.40' : '192.168.1.20'
+                "
                 class="mono-field"
                 :disabled="saving"
                 autocomplete="off"
                 spellcheck="false"
               />
               <p class="field-hint">
-                <template v-if="isMedia">
+                <template v-if="isStarlink">
+                  Informe o IPv4 do dish na rede local. O DockIoT lê status e histórico; comandos de
+                  reboot, stow e configuração não são expostos.
+                </template>
+                <template v-else-if="isMedia">
                   O DockIoT fala diretamente com a Smart TV na rede local, sem nuvem e sem senha.
                 </template>
                 <template v-else>

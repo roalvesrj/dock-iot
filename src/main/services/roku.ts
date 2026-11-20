@@ -126,6 +126,7 @@ interface RokuServiceOptions {
   ) => void
   onTelemetry: (deviceId: string, telemetry: DeviceTelemetry) => void
   onLog?: (level: 'info' | 'warn' | 'error', message: string) => void
+  appVersion?: string
 }
 
 interface RokuGroup {
@@ -133,6 +134,7 @@ interface RokuGroup {
   timer: NodeJS.Timeout | null
   polling: boolean
   stopped: boolean
+  failures: number
 }
 
 function ipToInt(ip: string): number {
@@ -250,7 +252,7 @@ export class RokuService {
         existing.device = device
         continue
       }
-      const group: RokuGroup = { device, timer: null, polling: false, stopped: false }
+      const group: RokuGroup = { device, timer: null, polling: false, stopped: false, failures: 0 }
       this.groups.set(device.id, group)
       this.schedule(group, 0)
     }
@@ -260,11 +262,6 @@ export class RokuService {
       this.stopGroup(group)
       this.groups.delete(id)
     }
-  }
-
-  refresh(deviceId: string): void {
-    const group = this.groups.get(deviceId)
-    if (group) void this.pollGroup(group)
   }
 
   async info(deviceId: string): Promise<RokuDeviceInfo> {
@@ -330,10 +327,12 @@ export class RokuService {
     }
   }
 
-  async discover(): Promise<RokuDiscoveryResult[]> {
+  async discover(signal?: AbortSignal): Promise<RokuDiscoveryResult[]> {
     const candidates = localPrivateHosts()
     const results = await mapLimit(candidates, 32, async (host) => {
+      if (signal?.aborted) return null
       if (!(await probeTcp(host, ROKU_ECP_PORT))) return null
+      if (signal?.aborted) return null
       const probe = await this.probeHost(host, ROKU_ECP_PORT)
       if (!probe.ok || !probe.info) return null
       return { host, port: ROKU_ECP_PORT, info: probe.info }
@@ -387,6 +386,7 @@ export class RokuService {
       const latencyMs = Date.now() - started
       const active = await this.fetchActiveApp(host, port).catch(() => null)
 
+      group.failures = 0
       this.options.onStatus(device.id, true, null, latencyMs)
       this.options.onTelemetry(device.id, {
         values: {
@@ -400,12 +400,17 @@ export class RokuService {
         updatedAt: new Date().toISOString()
       })
     } catch (error) {
+      group.failures += 1
       const message = describeRokuError(error)
       this.options.onStatus(device.id, false, message)
       this.options.onLog?.('warn', `[roku] poll ${device.host ?? '?'}: ${message}`)
     } finally {
       group.polling = false
-      this.schedule(group, POLL_INTERVAL_MS)
+      const backoff =
+        group.failures > 0
+          ? Math.min(30_000, POLL_INTERVAL_MS * 2 ** group.failures)
+          : POLL_INTERVAL_MS
+      this.schedule(group, backoff)
     }
   }
 
@@ -431,7 +436,7 @@ export class RokuService {
   ): Promise<string> {
     assertLocalHost(host)
     const headers: Record<string, string> = {
-      'User-Agent': 'DockIoT/0.2.4',
+      'User-Agent': `DockIoT/${this.options.appVersion ?? '0.0.0'}`,
       ...((init?.headers as Record<string, string> | undefined) ?? {})
     }
     const response = await fetch(`http://${host}:${port}${path}`, {

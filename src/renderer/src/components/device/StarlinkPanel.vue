@@ -3,14 +3,26 @@ import { computed } from 'vue'
 import { ExternalLink, Satellite } from '@lucide/vue'
 import type { Device } from '@shared/types'
 import { deviceAddress, formatLatency, statusText } from '../../utils/device'
+import { useToast } from '../../composables/useToast'
 import StatusDot from '../StatusDot.vue'
 
 const props = defineProps<{ device: Device }>()
 
+const { push } = useToast()
 const values = computed(() => props.device.telemetry?.values ?? {})
+const isOffline = computed(() => props.device.status.online === false)
 const statusLabel = computed(() => {
+  // Telemetria antiga não pode continuar dizendo "Online" com o poll falhando.
+  if (isOffline.value) return 'Sem resposta'
   const status = values.value.starlinkStatus
   return typeof status === 'string' && status ? status : statusText(props.device.status)
+})
+const updatedAt = computed(() => {
+  const value = props.device.telemetry?.updatedAt ?? props.device.status.lastSeenAt
+  if (typeof value !== 'string' || !value) return null
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return null
+  return date.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
 })
 const dotState = computed(() =>
   props.device.status.online === true
@@ -23,7 +35,7 @@ const download = computed(() => formatNumber(values.value.downloadMbps, 2))
 const upload = computed(() => formatNumber(values.value.uploadMbps, 2))
 const latency = computed(() => {
   const value = values.value.latencyMs
-  return typeof value === 'number'
+  return typeof value === 'number' && value >= 0
     ? `${Math.round(value)} ms`
     : formatLatency(props.device.status.latencyMs)
 })
@@ -31,10 +43,15 @@ const obstruction = computed(() => formatNumber(values.value.obstructionPercent,
 const dropRate = computed(() => formatNumber(values.value.dropRatePercent, 1))
 const power = computed(() => {
   const value = values.value.powerWatts
-  return typeof value === 'number' && value > 0 ? `${Math.round(value)} W` : '—'
+  return typeof value === 'number' && value > 0 ? `${Math.round(value)} W` : 'n/d'
 })
-const download15 = computed(() => formatNumber(values.value.downloadMb15m, 1))
-const upload15 = computed(() => formatNumber(values.value.uploadMb15m, 1))
+const historyAvailable = computed(() => values.value.historyAvailable !== false)
+const download15 = computed(() =>
+  historyAvailable.value ? formatNumber(values.value.downloadMb15m, 1) : '—'
+)
+const upload15 = computed(() =>
+  historyAvailable.value ? formatNumber(values.value.uploadMb15m, 1) : '—'
+)
 const avgLatency = computed(() => {
   const value = values.value.avgLatency5m
   return typeof value === 'number' && value > 0 ? `${Math.round(value)} ms` : '—'
@@ -63,6 +80,10 @@ const ethSpeed = computed(() => {
   return typeof value === 'number' && value > 0 ? `${value} Mbps` : null
 })
 const hasWarnings = computed(() => !['', 'Nenhum', 'Nenhum alerta'].includes(alerts.value))
+const outages = computed(() => {
+  const value = values.value.outages15m
+  return typeof value === 'number' && value > 0 ? value : null
+})
 const obstructionTone = computed(() => {
   const value = values.value.obstructionPercent
   if (typeof value !== 'number') return 'ok'
@@ -76,9 +97,12 @@ function formatNumber(value: unknown, decimals: number): string {
   return value.toFixed(decimals).replace('.', ',')
 }
 
-function openDiagnostics(): void {
-  if (!props.device.host) return
-  void window.dockiot.app.openExternal(`http://${props.device.host}/`)
+async function openDiagnostics(): Promise<void> {
+  try {
+    await window.dockiot.starlink.openDiagnostics(props.device.id)
+  } catch (error) {
+    push(error instanceof Error ? error.message : 'Não foi possível abrir o diagnóstico', 'error')
+  }
 }
 </script>
 
@@ -101,7 +125,7 @@ function openDiagnostics(): void {
       </span>
     </header>
 
-    <div class="sl-metrics">
+    <div class="sl-metrics" :class="{ 'is-offline': isOffline }">
       <div class="sl-metric">
         <span class="sl-label">Download</span>
         <span class="sl-value">{{ download }} <small>Mbps</small></span>
@@ -133,6 +157,7 @@ function openDiagnostics(): void {
 
     <div class="sl-foot">
       <span class="mono">15 min ↓ {{ download15 }} MB · ↑ {{ upload15 }} MB</span>
+      <span v-if="outages" class="mono">{{ outages }} queda(s)</span>
       <span v-if="ethSpeed" class="mono">eth {{ ethSpeed }}</span>
       <span
         class="sl-drop"
@@ -145,6 +170,7 @@ function openDiagnostics(): void {
 
     <footer class="sl-footer">
       <span class="mono sl-address">{{ deviceAddress(device) }}</span>
+      <span v-if="updatedAt" class="mono sl-updated">atualizado {{ updatedAt }}</span>
       <button type="button" class="text-action" @click="openDiagnostics">
         <ExternalLink :size="11" :stroke-width="2" />
         Diagnóstico
@@ -176,9 +202,9 @@ function openDiagnostics(): void {
   display: grid;
   place-items: center;
   border-radius: 9px;
-  color: #9fc7ff;
-  background: rgba(111, 183, 255, 0.1);
-  border: 1px solid rgba(111, 183, 255, 0.22);
+  color: var(--d-humidity);
+  background: color-mix(in srgb, var(--d-humidity) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--d-humidity) 22%, transparent);
 }
 
 .sl-copy {
@@ -200,7 +226,7 @@ function openDiagnostics(): void {
 
 .sl-meta,
 .sl-status {
-  font-size: 9px;
+  font-size: 10px;
   color: var(--d-faint);
   white-space: nowrap;
 }
@@ -217,6 +243,10 @@ function openDiagnostics(): void {
   gap: 6px;
 }
 
+.sl-metrics.is-offline {
+  opacity: 0.55;
+}
+
 .sl-metric {
   display: flex;
   flex-direction: column;
@@ -228,7 +258,7 @@ function openDiagnostics(): void {
 }
 
 .sl-label {
-  font-size: 8px;
+  font-size: 10px;
   text-transform: uppercase;
   letter-spacing: 0.06em;
   color: var(--d-faint);
@@ -242,7 +272,7 @@ function openDiagnostics(): void {
 }
 
 .sl-value small {
-  font-size: 9px;
+  font-size: 10px;
   font-weight: 500;
   color: var(--d-muted);
 }
@@ -252,7 +282,7 @@ function openDiagnostics(): void {
 }
 
 .sl-sub {
-  font-size: 7.5px;
+  font-size: 10px;
   color: var(--d-faint);
   white-space: nowrap;
 }
@@ -270,7 +300,7 @@ function openDiagnostics(): void {
   align-items: center;
   gap: 7px;
   flex-wrap: wrap;
-  font-size: 8.5px;
+  font-size: 10px;
   color: var(--d-faint);
 }
 
@@ -293,7 +323,7 @@ function openDiagnostics(): void {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  font-size: 8.5px;
+  font-size: 10px;
   color: var(--d-faint);
 }
 
@@ -303,14 +333,21 @@ function openDiagnostics(): void {
   white-space: nowrap;
 }
 
+.sl-updated {
+  white-space: nowrap;
+}
+
 .text-action {
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  min-height: 24px;
+  min-width: 24px;
+  padding: 4px 6px;
   border: 0;
   background: transparent;
   color: var(--d-muted);
-  font-size: 9px;
+  font-size: 10px;
   cursor: pointer;
 }
 

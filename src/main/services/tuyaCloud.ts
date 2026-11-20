@@ -100,6 +100,7 @@ interface TuyaCloudOptions {
   settings: SettingsRepository
   onStatus: (status: TuyaCloudStatus) => void
   onDevicesChanged: () => void
+  removeDevice?: (id: string) => void
   getLocalOnline: () => number
   discoverHosts: () => Promise<Map<string, string>>
   findDevice: (id: string, key: string) => Promise<LanDevice | null>
@@ -259,6 +260,16 @@ async function mapLimit<T, R>(
   return results
 }
 
+export function canPruneTuyaDevices(input: {
+  homes: number
+  failedHomes: number
+  devices: number
+}): boolean {
+  // Sem casas, com qualquer casa falha ou sem nenhum dispositivo a leitura não
+  // é autoritativa: podar aqui apagaria dispositivos e local keys por engano.
+  return input.homes > 0 && input.failedHomes === 0 && input.devices > 0
+}
+
 export class TuyaCloudService {
   private state: TuyaCloudState = 'disabled'
   private lastError: string | null = null
@@ -391,16 +402,27 @@ export class TuyaCloudService {
         'GET',
         '/v1.0/m/life/users/homes'
       )
+      if (!Array.isArray(homes)) {
+        throw new Error('A Tuya não retornou a lista de casas')
+      }
       const devicesByHome: TuyaCloudDevice[] = []
-      for (const home of homes ?? []) {
+      let failedHomes = 0
+      for (const home of homes) {
         const homeId = home.ownerId ?? home.id
-        if (!homeId) continue
+        if (!homeId) {
+          failedHomes += 1
+          continue
+        }
         const devices = await this.request<TuyaCloudDevice[]>(
           'GET',
           '/v1.0/m/life/ha/home/devices',
           { homeId: String(homeId) }
         )
-        devicesByHome.push(...(devices ?? []))
+        if (!Array.isArray(devices)) {
+          failedHomes += 1
+          continue
+        }
+        devicesByHome.push(...devices)
       }
 
       const isGateway = (device: TuyaCloudDevice): boolean =>
@@ -548,10 +570,23 @@ export class TuyaCloudService {
         }
       }
 
-      // Remove dispositivos Tuya que não existem mais na conta sincronizada.
-      for (const device of existing) {
-        if (matchedIds.has(device.id)) continue
-        if (this.options.devices.remove(device.id)) removed += 1
+      // Só remove quando TODAS as casas foram lidas e vieram dispositivos.
+      // Uma resposta vazia/parcial não pode apagar o catálogo e as local keys.
+      const authoritative = canPruneTuyaDevices({
+        homes: homes.length,
+        failedHomes,
+        devices: devicesByHome.length
+      })
+      if (authoritative) {
+        for (const device of existing) {
+          if (matchedIds.has(device.id)) continue
+          if (this.options.removeDevice) {
+            this.options.removeDevice(device.id)
+            removed += 1
+          } else if (this.options.devices.remove(device.id)) {
+            removed += 1
+          }
+        }
       }
 
       this.options.settings.set(LAST_SYNC_KEY, new Date().toISOString())

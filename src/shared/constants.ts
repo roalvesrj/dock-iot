@@ -108,6 +108,9 @@ export const MAX_DEVICE_WINDOWS = 8
 
 export const ROKU_ECP_PORT = 8060
 
+export const STARLINK_HOST = '192.168.100.1'
+export const STARLINK_GRPC_PORT = 9201
+
 export const SMART_TV_PORTS: Record<SmartTvProvider, number> = {
   roku: 8060,
   samsung: 8001,

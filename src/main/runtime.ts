@@ -30,7 +30,7 @@ import type {
 } from '@shared/types'
 import { CATEGORY_ORDER, DEFAULT_SETTINGS, ROKU_ECP_PORT, SMART_TV_PORTS } from '@shared/constants'
 import { SMART_TV_PROVIDERS } from '@shared/types'
-import { parseStreamUrl } from '@shared/url'
+import { parseStreamUrl, redactStreamUrl } from '@shared/url'
 import { closeDatabase, openDatabase } from './db/database'
 import { DevicesRepository, type StoredDevice } from './db/devices'
 import { SettingsRepository } from './db/settings'
@@ -41,7 +41,7 @@ import { DeviceMonitor, testEndpoint } from './services/deviceMonitor'
 import { Go2rtcService } from './services/go2rtc'
 import { TuyaCloudService } from './services/tuyaCloud'
 import { TuyaLocalService } from './services/tuyaLocal'
-import { findLanDevice } from './services/tuyaNet'
+import { findLanDevice, isPrivateHost } from './services/tuyaNet'
 import { applyAutostart } from './services/autostart'
 import { decryptSecret, encryptSecret } from './services/secrets'
 import { createDiagnosticsLogger } from './services/logger'
@@ -124,6 +124,7 @@ export class DockiotRuntime {
   private readonly logger: ReturnType<typeof createDiagnosticsLogger>
   private settings: AppSettings
   private readonly lastNotificationAt = new Map<string, number>()
+  private readonly scanControllers = new Set<AbortController>()
   private shortcutState: ShortcutState = {
     accelerator: DEFAULT_SETTINGS.globalShortcut,
     registered: false,
@@ -190,6 +191,7 @@ export class DockiotRuntime {
         this.broadcastDevices()
         this.tuyaLocal?.sync()
       },
+      removeDevice: (id) => this.removeDevice(id),
       getLocalOnline: () =>
         this.devicesRepo
           .list()
@@ -214,7 +216,8 @@ export class DockiotRuntime {
       onStatus: (deviceId, online, error, latencyMs) =>
         this.monitor.setLocalStatus(deviceId, online, error, latencyMs),
       onTelemetry: (deviceId, telemetry) => this.monitor.setTelemetry(deviceId, telemetry),
-      onLog: (level, message) => this.logger[level](message)
+      onLog: (level, message) => this.logger[level](message),
+      appVersion: this.options.version
     })
 
     this.smartTv = new SmartTvDiscoveryService(this.roku, (level, message) =>
@@ -301,8 +304,8 @@ export class DockiotRuntime {
       name: stored.name,
       category: stored.category,
       sourceType: stored.sourceType,
-      streamUrl: stored.streamUrl,
-      snapshotUrl: stored.snapshotUrl,
+      streamUrl: redactStreamUrl(stored.streamUrl) ?? stored.streamUrl,
+      snapshotUrl: redactStreamUrl(stored.snapshotUrl) ?? stored.snapshotUrl,
       host: stored.host,
       port: stored.port,
       username: stored.username,
@@ -407,12 +410,15 @@ export class DockiotRuntime {
 
     const role: WindowRole = roleInfo.role
     const device = roleInfo.deviceId ? this.getDevice(roleInfo.deviceId) : null
+    // Janela de dispositivo recebe só o próprio device; evita expor hosts e
+    // snapshots dos demais dispositivos para um renderer de câmera.
+    const devices = role === 'device' ? (device ? [device] : []) : this.listDevices()
 
     return {
       role,
       deviceId: roleInfo.deviceId,
       device,
-      devices: this.listDevices(),
+      devices,
       settings: this.getSettings(),
       engine: this.engine.getStatus(),
       shortcut: this.getShortcutState(),
@@ -431,7 +437,18 @@ export class DockiotRuntime {
   }
 
   private broadcastDevices(): void {
-    this.windows.broadcast('devices:changed', { devices: this.listDevices() })
+    // Cada janela de dispositivo recebe apenas o próprio dispositivo.
+    for (const webContentsId of this.windows.listAllWebContentsIds()) {
+      const roleInfo = this.windows.getRole(webContentsId)
+      if (!roleInfo) continue
+      const devices =
+        roleInfo.role === 'device'
+          ? roleInfo.deviceId
+            ? [this.getDevice(roleInfo.deviceId)].filter((item): item is Device => Boolean(item))
+            : []
+          : this.listDevices()
+      this.windows.sendTo(webContentsId, 'devices:changed', { devices })
+    }
   }
 
   private broadcastShortcut(): void {
@@ -468,6 +485,7 @@ export class DockiotRuntime {
     }
 
     let streamUrl = input.streamUrl?.trim() || null
+    let snapshotUrl = input.snapshotUrl?.trim() || null
     let username = input.username?.trim() || null
     let extractedPassword: string | null = null
     let host = input.host?.trim() || null
@@ -487,6 +505,16 @@ export class DockiotRuntime {
       port = port ?? parsed.port
     }
 
+    if (snapshotUrl) {
+      const parsed = parseStreamUrl(snapshotUrl)
+      if (!parsed || (parsed.protocol !== 'http' && parsed.protocol !== 'https')) {
+        throw new Error('Endereço de snapshot inválido. Use http:// ou https://')
+      }
+      snapshotUrl = parsed.sanitizedUrl
+      username = username ?? parsed.username
+      extractedPassword = extractedPassword ?? parsed.password
+    }
+
     if (input.category === 'camera' && input.sourceType !== 'demo' && !streamUrl) {
       throw new Error('Informe o endereço RTSP ou MJPEG da câmera')
     }
@@ -502,14 +530,20 @@ export class DockiotRuntime {
       throw new Error('Informe o endereço do dispositivo')
     }
 
+    if ((isSmartTvSource || isStarlink) && host && !isPrivateHost(host)) {
+      throw new Error('Este dispositivo precisa de um endereço IPv4 da rede local')
+    }
+
     if (isSmartTvSource) {
       streamUrl = null
+      snapshotUrl = null
       username = null
       port = port ?? SMART_TV_PORTS[input.sourceType as keyof typeof SMART_TV_PORTS]
     }
 
     if (isStarlink) {
       streamUrl = null
+      snapshotUrl = null
       username = null
       port = port ?? STARLINK_GRPC_PORT
     }
@@ -525,6 +559,7 @@ export class DockiotRuntime {
         ...input,
         name,
         streamUrl,
+        snapshotUrl,
         username,
         host,
         port,
@@ -701,6 +736,13 @@ export class DockiotRuntime {
     const endpoint = endpointForInput(input)
     if (!endpoint)
       return { ok: false, latencyMs: null, message: 'Informe o endereço do dispositivo' }
+    if (!isPrivateHost(endpoint.host)) {
+      return {
+        ok: false,
+        latencyMs: null,
+        message: 'O teste de conexão é permitido apenas para endereços IPv4 da rede local'
+      }
+    }
     return testEndpoint(endpoint.host, endpoint.port)
   }
 
@@ -721,11 +763,22 @@ export class DockiotRuntime {
   }
 
   discoverSmartTvs(): Promise<SmartTvDiscoveryResult[]> {
-    return this.smartTv.discover()
+    return this.runScan((signal) => this.smartTv.discover(signal))
+  }
+
+  async openStarlinkDiagnostics(deviceId: string): Promise<void> {
+    const device = this.devicesRepo.get(deviceId)
+    if (!device) throw new Error('Dispositivo não encontrado')
+    if (device.sourceType !== 'starlink') throw new Error('Este dispositivo não é uma Starlink')
+    const host = device.host?.trim()
+    if (!host || !isPrivateHost(host)) {
+      throw new Error('Endereço da Starlink inválido')
+    }
+    await this.openExternal(`http://${host}/`)
   }
 
   discoverStarlink(): Promise<StarlinkDiscoveryResult | null> {
-    return this.starlink.discover()
+    return this.runScan((signal) => this.starlink.discover(undefined, signal))
   }
 
   async discoverTuyaLan(): Promise<TuyaLanDevice[]> {
@@ -945,7 +998,17 @@ export class DockiotRuntime {
   }
 
   stopDiscovery(): DiscoveryState {
+    for (const controller of this.scanControllers) controller.abort()
+    this.scanControllers.clear()
     return this.discovery.stop()
+  }
+
+  private runScan<T>(scan: (signal: AbortSignal) => Promise<T>): Promise<T> {
+    const controller = new AbortController()
+    this.scanControllers.add(controller)
+    return scan(controller.signal).finally(() => {
+      this.scanControllers.delete(controller)
+    })
   }
 
   async resolveProfiles(

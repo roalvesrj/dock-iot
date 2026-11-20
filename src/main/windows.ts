@@ -1,5 +1,5 @@
 import { join } from 'node:path'
-import { BrowserWindow, screen, shell } from 'electron'
+import { BrowserWindow, screen, shell, webContents } from 'electron'
 import type { AppSettings, DeviceCategory, Rect, SettingsTarget, WindowRole } from '@shared/types'
 import { CAMERA_WINDOW_SIZES, MAX_DEVICE_WINDOWS } from '@shared/constants'
 import type { StoredDevice } from './db/devices'
@@ -100,6 +100,11 @@ export class WindowManager {
     for (const window of BrowserWindow.getAllWindows()) {
       if (!window.isDestroyed()) window.webContents.send(channel, payload)
     }
+  }
+
+  sendTo(webContentsId: number, channel: string, payload: unknown): void {
+    const target = webContents.fromId(webContentsId)
+    if (target && !target.isDestroyed()) target.send(channel, payload)
   }
 
   broadcastOpenWindows(): void {

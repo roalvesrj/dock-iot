@@ -1,22 +1,65 @@
 import type { DeviceTelemetry, StarlinkDiscoveryResult, StarlinkStatus } from '@shared/types'
+import { STARLINK_GRPC_PORT, STARLINK_HOST } from '@shared/constants'
 import type { DevicesRepository, StoredDevice } from '../db/devices'
 import { isPrivateHost } from './tuyaNet'
 
-const STARLINK_HOST = '192.168.100.1'
-const STARLINK_GRPC_PORT = 9201
 const POLL_INTERVAL_MS = 5000
+const POLL_MAX_INTERVAL_MS = 30000
 const REQUEST_TIMEOUT_MS = 5000
+const MAX_RESPONSE_BYTES = 4 * 1024 * 1024
+const MAX_FRAME_BYTES = 2 * 1024 * 1024
+const MAX_GRPC_FRAMES = 32
+const MAX_PROTO_FIELDS = 4096
+const MAX_VARINT_BYTES = 10
 
+// Nomes conforme `SpaceX.API.Device.DishAlerts` no firmware. A ordem anterior
+// estava deslocada e trocava roaming por Ethernet lenta, por exemplo.
 const ALERT_NAMES: Record<number, string> = {
-  1: 'Aquecendo',
-  2: 'Throttle térmico',
-  3: 'Desligamento térmico',
-  4: 'Fonte térmica',
-  5: 'Motores presos',
-  6: 'Mastro inclinado',
-  7: 'Ethernet lenta',
-  8: 'Atualização pendente',
-  10: 'Obstruído'
+  1: 'Motores presos',
+  2: 'Desligamento térmico',
+  3: 'Throttle térmico',
+  4: 'Local inesperado',
+  5: 'Mastro inclinado',
+  6: 'Ethernet lenta',
+  7: 'Roaming',
+  8: 'Instalação pendente',
+  9: 'Aquecendo',
+  10: 'Fonte térmica',
+  18: 'Ethernet 100 Mbps'
+}
+
+// `DishOutage.Cause`
+const OUTAGE_NAMES: Record<number, string> = {
+  1: 'Sem sinal',
+  2: 'Inicializando',
+  3: 'Em espera',
+  4: 'Superaquecido',
+  5: 'Sem agenda',
+  6: 'Buscando satélites',
+  7: 'Obstruído',
+  8: 'Sem downlink',
+  9: 'Sem ping',
+  10: 'Dormindo',
+  11: 'Movimento não permitido',
+  19: 'Buscando céu',
+  50: 'RF inibido'
+}
+
+// `SpaceX.API.Satellites.Network.UtDisablementCode`
+const DISABLEMENT_NAMES: Record<number, string> = {
+  2: 'sem conta ativa',
+  3: 'fora da área de serviço',
+  4: 'em oceano',
+  6: 'país bloqueado',
+  7: 'política de dados excedidos',
+  8: 'célula desativada',
+  10: 'roaming restrito',
+  11: 'local desconhecido',
+  12: 'conta desativada',
+  13: 'versão não suportada',
+  14: 'movimento acima do permitido',
+  15: 'limite de sobrevoo',
+  16: 'área bloqueada'
 }
 
 export interface StarlinkProbeResult {
@@ -43,6 +86,7 @@ interface StarlinkGroup {
   timer: NodeJS.Timeout | null
   polling: boolean
   stopped: boolean
+  failures: number
 }
 
 interface ProtoField {
@@ -66,6 +110,7 @@ function readVarint(bytes: Uint8Array, start: number): { value: bigint; pos: num
   let shift = 0n
   let pos = start
   while (pos < bytes.length) {
+    if (pos - start >= MAX_VARINT_BYTES) throw new Error('Varint protobuf muito longo')
     const byte = bytes[pos]
     pos += 1
     value |= BigInt(byte & 0x7f) << shift
@@ -91,6 +136,7 @@ function readFields(bytes: Uint8Array): ProtoField[] {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
   let pos = 0
   while (pos < bytes.length) {
+    if (fields.length >= MAX_PROTO_FIELDS) throw new Error('Resposta protobuf com campos demais')
     const tag = readVarint(bytes, pos)
     pos = tag.pos
     const field = Number(tag.value >> 3n)
@@ -102,14 +148,19 @@ function readFields(bytes: Uint8Array): ProtoField[] {
       pos = value.pos
       fields.push({ field, wire, value: value.value })
     } else if (wire === 1) {
+      if (pos + 8 > bytes.length) throw new Error('Campo protobuf truncado')
       pos += 8
     } else if (wire === 2) {
       const length = readVarint(bytes, pos)
       pos = length.pos
       const size = Number(length.value)
+      if (!Number.isSafeInteger(size) || size < 0 || pos + size > bytes.length) {
+        throw new Error('Campo protobuf truncado')
+      }
       fields.push({ field, wire, bytes: bytes.slice(pos, pos + size) })
       pos += size
     } else if (wire === 5) {
+      if (pos + 4 > bytes.length) throw new Error('Campo protobuf truncado')
       fields.push({ field, wire, float: view.getFloat32(pos, true) })
       pos += 4
     } else {
@@ -162,6 +213,13 @@ function decodeStatus(bytes: Uint8Array): StarlinkStatus {
   const state = readFields(fieldBytes(dish, 2) ?? new Uint8Array())
   const obstruction = readFields(fieldBytes(dish, 1004) ?? new Uint8Array())
   const alerts = readFields(fieldBytes(dish, 1005) ?? new Uint8Array())
+  const outage = readFields(fieldBytes(dish, 1014) ?? new Uint8Array())
+  const readyFields = readFields(fieldBytes(dish, 1019) ?? new Uint8Array())
+  // `cady` (campo 1) fica ausente mesmo em dish saudável; os campos 2–6 são os
+  // que indicam prontidão real.
+  const readyFlags = [2, 3, 4, 5, 6].map((field) => fieldBool(readyFields, field))
+  // Firmware que não envia ready_states não deve virar "Inicializando".
+  const ready = readyFlags.some(Boolean) ? readyFlags.every(Boolean) : null
 
   return {
     id: fieldString(info, 1) ?? '',
@@ -183,6 +241,8 @@ function decodeStatus(bytes: Uint8Array): StarlinkStatus {
     snrPersistentlyLow: fieldBool(dish, 1022),
     softwareUpdateState: fieldNumber(dish, 1021),
     disablementCode: fieldNumber(dish, 1024),
+    outageCause: fieldNumber(outage, 1),
+    ready,
     alerts: Object.entries(ALERT_NAMES)
       .filter(([field]) => fieldBool(alerts, Number(field)))
       .map(([, name]) => name),
@@ -191,7 +251,8 @@ function decodeStatus(bytes: Uint8Array): StarlinkStatus {
     uploadBytes15m: 0,
     avgLatency5m: 0,
     avgDropRate5m: 0,
-    outageCount15m: 0
+    outageCount15m: 0,
+    historyAvailable: false
   }
 }
 
@@ -244,8 +305,15 @@ function decodeFirst<T>(frames: Uint8Array[], decoder: (bytes: Uint8Array) => T)
 
 function statusText(status: StarlinkStatus): string {
   if (status.stowRequested) return 'Em espera'
-  if (status.disablementCode > 1) return 'Desativado'
+  if (status.disablementCode > 1) {
+    return `Desativado: ${DISABLEMENT_NAMES[status.disablementCode] ?? 'motivo desconhecido'}`
+  }
+  const outage = OUTAGE_NAMES[status.outageCause]
+  if (outage) return outage
   if (status.currentlyObstructed || status.obstructionFraction > 0.1) return 'Obstruído'
+  // ready_states pode ter flags internas falsas em dish saudável; só usa como
+  // sinal de inicialização nos primeiros minutos após o boot.
+  if (status.ready === false && status.uptimeSeconds < 120) return 'Inicializando'
   return 'Online'
 }
 
@@ -275,12 +343,54 @@ function readGrpcData(body: Uint8Array): Uint8Array[] {
     const length =
       ((body[pos + 1] << 24) | (body[pos + 2] << 16) | (body[pos + 3] << 8) | body[pos + 4]) >>> 0
     pos += 5
+    if (length > MAX_FRAME_BYTES) throw new Error('Frame gRPC-Web acima do limite')
     if (pos + length > body.length) break
     const payload = body.slice(pos, pos + length)
     pos += length
-    if ((flags & 0x80) === 0) frames.push(payload)
+    if ((flags & 0x80) === 0) {
+      frames.push(payload)
+      if (frames.length >= MAX_GRPC_FRAMES) break
+    }
   }
   return frames
+}
+
+async function readBodyLimited(response: Response, maxBytes: number): Promise<Uint8Array> {
+  const declared = Number(response.headers.get('content-length'))
+  if (Number.isFinite(declared) && declared > maxBytes) {
+    throw new Error('Resposta da Starlink acima do limite')
+  }
+  if (!response.body) {
+    const body = new Uint8Array(await response.arrayBuffer())
+    if (body.length > maxBytes) throw new Error('Resposta da Starlink acima do limite')
+    return body
+  }
+
+  const reader = response.body.getReader()
+  const chunks: Uint8Array[] = []
+  let total = 0
+  try {
+    for (;;) {
+      const { done, value } = await reader.read()
+      if (done) break
+      total += value.byteLength
+      if (total > maxBytes) {
+        await reader.cancel().catch(() => undefined)
+        throw new Error('Resposta da Starlink acima do limite')
+      }
+      chunks.push(value)
+    }
+  } finally {
+    reader.releaseLock()
+  }
+
+  const body = new Uint8Array(total)
+  let offset = 0
+  for (const chunk of chunks) {
+    body.set(chunk, offset)
+    offset += chunk.byteLength
+  }
+  return body
 }
 
 function assertLocalStarlinkHost(host: string): void {
@@ -317,7 +427,13 @@ export class StarlinkService {
         existing.device = device
         continue
       }
-      const group: StarlinkGroup = { device, timer: null, polling: false, stopped: false }
+      const group: StarlinkGroup = {
+        device,
+        timer: null,
+        polling: false,
+        stopped: false,
+        failures: 0
+      }
       this.groups.set(device.id, group)
       this.schedule(group, 0)
     }
@@ -329,18 +445,17 @@ export class StarlinkService {
     }
   }
 
-  refresh(deviceId: string): void {
-    const group = this.groups.get(deviceId)
-    if (group) void this.pollGroup(group)
-  }
-
-  async probeHost(host = STARLINK_HOST): Promise<StarlinkProbeResult> {
+  async probeHost(
+    host = STARLINK_HOST,
+    port = STARLINK_GRPC_PORT,
+    signal?: AbortSignal
+  ): Promise<StarlinkProbeResult> {
     const started = Date.now()
     try {
-      const info = await this.fetchStatus(host)
+      const info = await this.fetchStatus(host, port, signal)
       const latencyMs = Date.now() - started
       const message = `Starlink ${info.hardwareVersion || ''} · ${statusText(info)}`
-      log(this.options, 'info', `probe ${host}: ${message}`)
+      log(this.options, 'info', `probe ${host}:${port}: ${message}`)
       return {
         ok: true,
         message,
@@ -348,18 +463,21 @@ export class StarlinkService {
         latencyMs
       }
     } catch (error) {
-      log(this.options, 'warn', `probe ${host}: ${describeStarlinkError(error)}`)
+      log(this.options, 'warn', `probe ${host}:${port}: ${describeStarlinkError(error)}`)
       return { ok: false, message: describeStarlinkError(error), info: null, latencyMs: null }
     }
   }
 
   async probeDevice(deviceId: string): Promise<StarlinkProbeResult> {
-    const { host } = this.endpoint(deviceId)
-    return this.probeHost(host)
+    const { host, port } = this.endpoint(deviceId)
+    return this.probeHost(host, port)
   }
 
-  async discover(host = STARLINK_HOST): Promise<StarlinkDiscoveryResult | null> {
-    const result = await this.probeHost(host)
+  async discover(
+    host = STARLINK_HOST,
+    signal?: AbortSignal
+  ): Promise<StarlinkDiscoveryResult | null> {
+    const result = await this.probeHost(host, STARLINK_GRPC_PORT, signal)
     return result.ok && result.info ? { host, info: result.info } : null
   }
 
@@ -397,12 +515,13 @@ export class StarlinkService {
       const started = Date.now()
       const status = await this.fetchStatus(host, port)
       const latencyMs = Date.now() - started
+      group.failures = 0
       this.options.onStatus(device.id, true, null, latencyMs)
       this.options.onTelemetry(device.id, {
         values: {
           downloadMbps: Math.round((status.downlinkBps / 1_000_000) * 100) / 100,
           uploadMbps: Math.round((status.uplinkBps / 1_000_000) * 100) / 100,
-          latencyMs: Math.round(status.latencyMs * 10) / 10,
+          latencyMs: status.latencyMs >= 0 ? Math.round(status.latencyMs * 10) / 10 : -1,
           obstructionPercent: Math.round(status.obstructionFraction * 10000) / 100,
           dropRatePercent: Math.round(status.dropRate * 1000) / 10,
           uptimeHours: Math.round((status.uptimeSeconds / 3600) * 10) / 10,
@@ -413,6 +532,7 @@ export class StarlinkService {
           starlinkSoftware: status.softwareVersion,
           starlinkRouter: status.routerId ?? '',
           powerWatts: Math.round(status.powerWatts),
+          historyAvailable: status.historyAvailable,
           downloadMb15m: Math.round((status.downloadBytes15m / 1_000_000) * 10) / 10,
           uploadMb15m: Math.round((status.uploadBytes15m / 1_000_000) * 10) / 10,
           avgLatency5m: Math.round(status.avgLatency5m * 10) / 10,
@@ -422,11 +542,16 @@ export class StarlinkService {
         updatedAt: new Date().toISOString()
       })
     } catch (error) {
+      group.failures += 1
       this.options.onStatus(device.id, false, describeStarlinkError(error))
       log(this.options, 'warn', `poll ${host ?? '?'}: ${describeStarlinkError(error)}`)
     } finally {
       group.polling = false
-      this.schedule(group, POLL_INTERVAL_MS)
+      const backoff =
+        group.failures > 0
+          ? Math.min(POLL_MAX_INTERVAL_MS, POLL_INTERVAL_MS * 2 ** group.failures)
+          : POLL_INTERVAL_MS
+      this.schedule(group, backoff)
     }
   }
 
@@ -436,19 +561,31 @@ export class StarlinkService {
     group.timer = null
   }
 
-  private async fetchStatus(host: string, port = STARLINK_GRPC_PORT): Promise<StarlinkStatus> {
+  private async fetchStatus(
+    host: string,
+    port = STARLINK_GRPC_PORT,
+    signal?: AbortSignal
+  ): Promise<StarlinkStatus> {
     const [status, history] = await Promise.all([
-      this.fetchFrames(host, port, 1004).then((frames) => decodeFirst(frames, decodeStatus)),
-      this.fetchFrames(host, port, 1007)
+      this.fetchFrames(host, port, 1004, signal).then((frames) =>
+        decodeFirst(frames, decodeStatus)
+      ),
+      this.fetchFrames(host, port, 1007, signal)
         .then((frames) => decodeFirst(frames, decodeHistory))
         .catch(() => null)
     ])
-    return { ...status, ...(history ?? {}) }
+    return { ...status, ...(history ?? {}), historyAvailable: Boolean(history) }
   }
 
-  private async fetchFrames(host: string, port: number, field: number): Promise<Uint8Array[]> {
+  private async fetchFrames(
+    host: string,
+    port: number,
+    field: number,
+    signal?: AbortSignal
+  ): Promise<Uint8Array[]> {
     assertLocalStarlinkHost(host)
     const request = Uint8Array.from([...writeVarint((field << 3) | 2), 0])
+    const timeout = AbortSignal.timeout(REQUEST_TIMEOUT_MS)
     const response = await fetch(`http://${host}:${port}/SpaceX.API.Device.Device/Handle`, {
       method: 'POST',
       headers: {
@@ -458,7 +595,7 @@ export class StarlinkService {
       },
       body: grpcFrame(request),
       redirect: 'error',
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
+      signal: signal ? AbortSignal.any([timeout, signal]) : timeout
     })
 
     if (!response.ok) {
@@ -470,9 +607,18 @@ export class StarlinkService {
       throw new Error(`Starlink gRPC ${message}`)
     }
 
-    const body = new Uint8Array(await response.arrayBuffer())
+    const body = await readBodyLimited(response, MAX_RESPONSE_BYTES)
     return readGrpcData(body)
   }
 }
 
-export { STARLINK_GRPC_PORT, STARLINK_HOST, statusText }
+export {
+  STARLINK_GRPC_PORT,
+  STARLINK_HOST,
+  statusText,
+  decodeStatus,
+  decodeHistory,
+  readGrpcData,
+  writeVarint,
+  grpcFrame
+}

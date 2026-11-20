@@ -2,7 +2,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { DeviceInput, TuyaDpSpec } from '@shared/types'
 import type { DevicesRepository, StoredDevice } from '../db/devices'
 import type { SettingsRepository } from '../db/settings'
-import { TuyaCloudService, categoryFor, decryptPayload, powerDpFor, signString } from './tuyaCloud'
+import {
+  TuyaCloudService,
+  canPruneTuyaDevices,
+  categoryFor,
+  decryptPayload,
+  powerDpFor,
+  signString
+} from './tuyaCloud'
 import { telemetryFor, translateTuyaError } from './tuyaLocal'
 import { encryptSecret } from './secrets'
 import { isPrivateHost } from './tuyaNet'
@@ -516,6 +523,91 @@ describe('Tuya cloud sync', () => {
     expect(removed).toEqual(['row-old'])
     expect(result.removed).toBe(1)
   })
+
+  it('não poda nada quando a conta retorna lista vazia', async () => {
+    stubCloudFetch([])
+
+    const stale: StoredDevice = {
+      ...storedDevice([]),
+      id: 'row-keep',
+      name: 'Dispositivo preservado',
+      metadata: {
+        tuya: {
+          deviceId: 'keep1',
+          gatewayId: 'keep1',
+          syncedName: 'Dispositivo preservado',
+          syncedCategory: 'sensor'
+        }
+      }
+    }
+
+    const { service, removed } = createSyncService(new Map(), [stale])
+    const result = await service.sync()
+
+    expect(removed).toHaveLength(0)
+    expect(result.removed).toBe(0)
+  })
+
+  it('não poda nada quando uma das casas falha na leitura', async () => {
+    let deviceListCalls = 0
+    vi.stubGlobal('fetch', async (input: unknown) => {
+      const url = String(input)
+      if (url.includes('/users/homes')) {
+        return jsonResponse([
+          { ownerId: 'home1', name: 'Casa' },
+          { ownerId: 'home2', name: 'Escritório' }
+        ])
+      }
+      if (url.includes('/ha/home/devices')) {
+        deviceListCalls += 1
+        if (deviceListCalls === 1) {
+          return jsonResponse([
+            {
+              id: 'hub1',
+              name: 'Hub Zigbee',
+              category: 'zigbee',
+              ip: '192.168.1.50',
+              local_key: 'HUBKEY',
+              sub: false
+            }
+          ])
+        }
+        // Resposta sem result: a casa foi lida parcialmente.
+        return jsonResponse({})
+      }
+      return jsonResponse({})
+    })
+
+    const stale: StoredDevice = {
+      ...storedDevice([]),
+      id: 'row-old',
+      name: 'Dispositivo removido',
+      metadata: {
+        tuya: {
+          deviceId: 'old1',
+          gatewayId: 'old1',
+          syncedName: 'Dispositivo removido',
+          syncedCategory: 'sensor'
+        }
+      }
+    }
+
+    const { service, removed, created } = createSyncService(new Map(), [stale])
+    const result = await service.sync()
+
+    expect(created).toHaveLength(1)
+    expect(removed).toHaveLength(0)
+    expect(result.removed).toBe(0)
+  })
+})
+
+describe('Tuya prune guard', () => {
+  it('só permite podar com leitura completa, não vazia e sem falhas', () => {
+    expect(canPruneTuyaDevices({ homes: 1, failedHomes: 0, devices: 2 })).toBe(true)
+    expect(canPruneTuyaDevices({ homes: 0, failedHomes: 0, devices: 0 })).toBe(false)
+    expect(canPruneTuyaDevices({ homes: 2, failedHomes: 1, devices: 2 })).toBe(false)
+    expect(canPruneTuyaDevices({ homes: 1, failedHomes: 0, devices: 0 })).toBe(false)
+  })
 })
 
 describe('Tuya LAN host detection', () => {
@@ -527,6 +619,14 @@ describe('Tuya LAN host detection', () => {
     expect(isPrivateHost('172.32.0.1')).toBe(false)
     expect(isPrivateHost('179.233.124.51')).toBe(false)
     expect(isPrivateHost(null)).toBe(false)
+  })
+
+  it('não aceita prefixos, userinfo ou porta embutida', () => {
+    expect(isPrivateHost('10.evil.com')).toBe(false)
+    expect(isPrivateHost('192.168.1.1@evil.com')).toBe(false)
+    expect(isPrivateHost('192.168.1.1:9201')).toBe(false)
+    expect(isPrivateHost('192.168.1')).toBe(false)
+    expect(isPrivateHost('127.0.0.1')).toBe(true)
   })
 })
 

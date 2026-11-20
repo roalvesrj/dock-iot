@@ -95,7 +95,9 @@ const api: DockiotApi = {
     discover: () => invoke<SmartTvDiscoveryResult[]>('smarttv:discover')
   },
   starlink: {
-    discover: () => invoke<StarlinkDiscoveryResult | null>('starlink:discover')
+    discover: () => invoke<StarlinkDiscoveryResult | null>('starlink:discover'),
+    openDiagnostics: (deviceId: string) =>
+      invoke<void>('starlink:open-diagnostics', { id: deviceId })
   },
   streams: {
     start: (deviceId: string) => invoke<StreamSession>('streams:start', { id: deviceId }),

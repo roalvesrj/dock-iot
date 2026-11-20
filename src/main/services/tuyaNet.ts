@@ -1,3 +1,4 @@
+import { isIPv4 } from 'node:net'
 import TuyaDevice from 'tuyapi'
 
 const DISCOVERY_KEY = '0123456789abcdef'
@@ -26,16 +27,21 @@ export async function discoverLanDevices(timeoutSec = 6): Promise<Map<string, st
   }
 }
 
+/**
+ * Só aceita IPv4 literal em faixas privadas/loopback. Prefixos de texto eram
+ * exploráveis: `10.evil.com` e `192.168.1.1@evil.com` passavam na checagem e o
+ * host interpolado em `http://${host}/` apontava para a internet.
+ */
 export function isPrivateHost(host: string | null | undefined): boolean {
   if (!host) return false
-  if (host.startsWith('10.') || host.startsWith('192.168.') || host.startsWith('127.')) {
-    return true
-  }
-  const match = /^172\.(\d{1,3})\./.exec(host)
-  if (match) {
-    const second = Number(match[1])
-    return second >= 16 && second <= 31
-  }
+  const value = host.trim()
+  if (!isIPv4(value)) return false
+
+  const [first, second] = value.split('.').map(Number)
+  if (first === 10) return true
+  if (first === 172 && second >= 16 && second <= 31) return true
+  if (first === 192 && second === 168) return true
+  if (first === 127) return true
   return false
 }
 

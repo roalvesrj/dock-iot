@@ -11,6 +11,7 @@ import type {
   TuyaLanDevice
 } from '@shared/types'
 import { useToast } from '../../composables/useToast'
+import { STARLINK_GRPC_PORT } from '@shared/constants'
 import OnvifSetupDialog from './OnvifSetupDialog.vue'
 
 const props = defineProps<{
@@ -37,7 +38,7 @@ const starlinkResult = shallowRef<StarlinkDiscoveryResult | null>(null)
 const starlinkError = shallowRef<string | null>(null)
 const existingSmartTvs = shallowRef<Set<string>>(new Set())
 const existingTuyaIds = shallowRef<Set<string>>(new Set())
-const existingStarlink = shallowRef(false)
+const existingStarlink = shallowRef<Set<string>>(new Set())
 const addingKey = shallowRef<string | null>(null)
 let scanToken = 0
 
@@ -203,7 +204,7 @@ async function addStarlink(): Promise<void> {
       category: 'network',
       sourceType: 'starlink',
       host: result.host,
-      port: 9201,
+      port: STARLINK_GRPC_PORT,
       metadata: {
         location: 'Starlink',
         starlink: {
@@ -215,7 +216,7 @@ async function addStarlink(): Promise<void> {
         }
       }
     })
-    existingStarlink.value = true
+    existingStarlink.value = new Set([...existingStarlink.value, result.host])
     push('Starlink adicionada', 'success')
     emit('saved', device)
     await window.dockiot.devices.open(device.id)
@@ -239,7 +240,11 @@ async function loadExistingDevices(): Promise<void> {
         .map((device) => device.metadata.tuya?.deviceId)
         .filter((id): id is string => Boolean(id))
     )
-    existingStarlink.value = devices.some((device) => device.sourceType === 'starlink')
+    existingStarlink.value = new Set(
+      devices
+        .filter((device) => device.sourceType === 'starlink' && device.host)
+        .map((device) => device.host as string)
+    )
   } catch {
     // lista indisponível: permite adicionar mesmo assim
   }
@@ -267,7 +272,7 @@ onMounted(() => {
         </span>
       </div>
 
-      <div class="scan-copy">
+      <div class="scan-copy" role="status" aria-live="polite">
         <span class="scan-title">
           {{
             scanning
@@ -317,8 +322,8 @@ onMounted(() => {
       <span class="results-meta mono">probe ONVIF</span>
     </div>
 
-    <div v-if="resultCount > 0" class="result-list">
-      <div v-for="result in state.results" :key="result.id" class="result-row">
+    <div v-if="resultCount > 0" class="result-list" role="list">
+      <div v-for="result in state.results" :key="result.id" class="result-row" role="listitem">
         <span class="result-icon" aria-hidden="true"><Wifi :size="16" :stroke-width="1.8" /></span>
         <div class="result-copy">
           <span class="result-name">{{ result.name }}</span>
@@ -340,8 +345,8 @@ onMounted(() => {
       <span class="results-meta mono">ECP · SSDP · mDNS</span>
     </div>
 
-    <div v-if="tvCount > 0" class="result-list">
-      <div v-for="result in tvResults" :key="tvKey(result)" class="result-row">
+    <div v-if="tvCount > 0" class="result-list" role="list">
+      <div v-for="result in tvResults" :key="tvKey(result)" class="result-row" role="listitem">
         <span class="result-icon is-media" aria-hidden="true">
           <Tv :size="16" :stroke-width="1.8" />
         </span>
@@ -378,8 +383,8 @@ onMounted(() => {
       <span class="results-meta mono">UDP 6666/6667</span>
     </div>
 
-    <div v-if="tuyaCount > 0" class="result-list">
-      <div v-for="result in tuyaResults" :key="result.id" class="result-row">
+    <div v-if="tuyaCount > 0" class="result-list" role="list">
+      <div v-for="result in tuyaResults" :key="result.id" class="result-row" role="listitem">
         <span class="result-icon is-tuya" aria-hidden="true">
           <Cloud :size="16" :stroke-width="1.8" />
         </span>
@@ -403,11 +408,11 @@ onMounted(() => {
 
     <div v-if="starlinkCount > 0 && starlinkResult" class="results-head">
       <span class="results-title">Starlink encontrada</span>
-      <span class="results-meta mono">gRPC-Web · TCP 9201</span>
+      <span class="results-meta mono">gRPC-Web · TCP {{ STARLINK_GRPC_PORT }}</span>
     </div>
 
-    <div v-if="starlinkCount > 0 && starlinkResult" class="result-list">
-      <div class="result-row">
+    <div v-if="starlinkCount > 0 && starlinkResult" class="result-list" role="list">
+      <div class="result-row" role="listitem">
         <span class="result-icon is-starlink" aria-hidden="true">
           <Satellite :size="16" :stroke-width="1.8" />
         </span>
@@ -421,7 +426,9 @@ onMounted(() => {
             {{ starlinkResult.info.softwareVersion || 'gRPC-Web' }}
           </span>
         </div>
-        <span v-if="existingStarlink" class="result-added">Já adicionada</span>
+        <span v-if="existingStarlink.has(starlinkResult.host)" class="result-added"
+          >Já adicionada</span
+        >
         <button
           v-else
           type="button"

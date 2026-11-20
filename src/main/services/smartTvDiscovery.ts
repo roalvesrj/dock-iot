@@ -10,6 +10,27 @@ const SSDP_ADDRESS = '239.255.255.250'
 const SSDP_PORT = 1900
 const SSDP_TIMEOUT_MS = 4600
 const MDNS_TIMEOUT_MS = 4200
+const MAX_DESCRIPTION_BYTES = 256 * 1024
+const DESCRIPTION_CONCURRENCY = 3
+
+async function mapLimit<T, R>(
+  items: T[],
+  limit: number,
+  fn: (item: T) => Promise<R>
+): Promise<R[]> {
+  const results = new Array<R>(items.length)
+  let index = 0
+  const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
+    for (;;) {
+      const current = index
+      index += 1
+      if (current >= items.length) return
+      results[current] = await fn(items[current])
+    }
+  })
+  await Promise.all(workers)
+  return results
+}
 
 const SSDP_TARGETS: Array<{ st: string; provider: SmartTvProvider }> = [
   { st: 'urn:samsung.com:device:RemoteControlReceiver:1', provider: 'samsung' },
@@ -124,26 +145,60 @@ function serviceResult(
   }
 }
 
-async function fetchLocal(url: string): Promise<string | null> {
+async function fetchLocal(url: string, signal?: AbortSignal): Promise<string | null> {
   try {
     const parsed = new URL(url)
     if (!isPrivateHost(parsed.hostname)) return null
     const response = await fetch(url, {
       redirect: 'error',
-      signal: AbortSignal.timeout(2500),
+      signal: signal
+        ? AbortSignal.any([signal, AbortSignal.timeout(2500)])
+        : AbortSignal.timeout(2500),
       headers: { 'User-Agent': 'DockIoT-smarttv-discovery/1.0' }
     })
     if (!response.ok) return null
-    return response.text()
+    const declared = Number(response.headers.get('content-length'))
+    if (Number.isFinite(declared) && declared > MAX_DESCRIPTION_BYTES) return null
+    if (!response.body) {
+      const text = await response.text()
+      return text.length > MAX_DESCRIPTION_BYTES ? null : text
+    }
+
+    const reader = response.body.getReader()
+    const chunks: Uint8Array[] = []
+    let total = 0
+    try {
+      for (;;) {
+        const { done, value } = await reader.read()
+        if (done) break
+        total += value.byteLength
+        if (total > MAX_DESCRIPTION_BYTES) {
+          await reader.cancel().catch(() => undefined)
+          return null
+        }
+        chunks.push(value)
+      }
+    } finally {
+      reader.releaseLock()
+    }
+
+    const body = new Uint8Array(total)
+    let offset = 0
+    for (const chunk of chunks) {
+      body.set(chunk, offset)
+      offset += chunk.byteLength
+    }
+    return new TextDecoder().decode(body)
   } catch {
     return null
   }
 }
 
 async function describeSamsung(
-  host: string
+  host: string,
+  signal?: AbortSignal
 ): Promise<{ name: string; model: string | null } | null> {
-  const text = await fetchLocal(`http://${host}:${SMART_TV_PORTS.samsung}/api/v2/`)
+  const text = await fetchLocal(`http://${host}:${SMART_TV_PORTS.samsung}/api/v2/`, signal)
   if (!text) return null
   try {
     const document = JSON.parse(text) as {
@@ -161,9 +216,10 @@ async function describeSamsung(
 }
 
 async function describeWebOs(
-  location: string
+  location: string,
+  signal?: AbortSignal
 ): Promise<{ name: string; model: string | null } | null> {
-  const text = await fetchLocal(location)
+  const text = await fetchLocal(location, signal)
   if (!text) return null
   const description = parseTvDescription(text)
   return {
@@ -172,12 +228,15 @@ async function describeWebOs(
   }
 }
 
-async function describeDial(location: string): Promise<{
+async function describeDial(
+  location: string,
+  signal?: AbortSignal
+): Promise<{
   name: string
   model: string | null
   manufacturer: string | null
 } | null> {
-  const text = await fetchLocal(location)
+  const text = await fetchLocal(location, signal)
   if (!text) return null
   const description = parseTvDescription(text)
   return {
@@ -187,13 +246,19 @@ async function describeDial(location: string): Promise<{
   }
 }
 
-function ssdpSearch(): Promise<SsdpHeaders[]> {
+function ssdpSearch(signal?: AbortSignal): Promise<SsdpHeaders[]> {
   return new Promise((resolve) => {
     const socket = dgram.createSocket({ type: 'udp4', reuseAddr: true })
     const responses: SsdpHeaders[] = []
     const seen = new Set<string>()
+    const timers: NodeJS.Timeout[] = []
+    let finished = false
 
     const finish = (): void => {
+      if (finished) return
+      finished = true
+      for (const timer of timers) clearTimeout(timer)
+      signal?.removeEventListener('abort', finish)
       try {
         socket.close()
       } catch {
@@ -202,7 +267,10 @@ function ssdpSearch(): Promise<SsdpHeaders[]> {
       resolve(responses)
     }
 
+    signal?.addEventListener('abort', finish, { once: true })
+
     socket.on('message', (message, remote) => {
+      if (finished) return
       const headers = parseSsdpHeaders(message.toString('utf8'))
       const key = `${remote.address}|${headers.ST ?? ''}|${headers.USN ?? ''}`
       if (seen.has(key)) return
@@ -212,6 +280,7 @@ function ssdpSearch(): Promise<SsdpHeaders[]> {
     socket.on('error', finish)
 
     socket.bind(() => {
+      if (finished) return
       try {
         socket.setMulticastTTL(4)
         socket.setMulticastLoopback(true)
@@ -219,6 +288,7 @@ function ssdpSearch(): Promise<SsdpHeaders[]> {
         // opcional
       }
       const send = (): void => {
+        if (finished) return
         for (const target of SSDP_TARGETS) {
           const payload = Buffer.from(
             'M-SEARCH * HTTP/1.1\r\n' +
@@ -228,28 +298,53 @@ function ssdpSearch(): Promise<SsdpHeaders[]> {
               `ST: ${target.st}\r\n\r\n`,
             'utf8'
           )
-          socket.send(payload, 0, payload.length, SSDP_PORT, SSDP_ADDRESS, () => {
-            // best-effort
-          })
+          try {
+            socket.send(payload, 0, payload.length, SSDP_PORT, SSDP_ADDRESS, () => {
+              // best-effort
+            })
+          } catch {
+            // socket já fechado por timeout/erro
+            finish()
+            return
+          }
         }
       }
       send()
-      setTimeout(send, 1200)
-      setTimeout(send, 2600)
+      timers.push(setTimeout(send, 1200), setTimeout(send, 2600))
     })
 
-    setTimeout(finish, SSDP_TIMEOUT_MS)
+    const timeout = setTimeout(finish, SSDP_TIMEOUT_MS)
+    timeout.unref?.()
+    timers.push(timeout)
   })
 }
 
-async function discoverSsdp(): Promise<SmartTvDiscoveryResult[]> {
-  const responses = await ssdpSearch()
-  const results = new Map<string, SmartTvDiscoveryResult>()
+interface SsdpCandidate {
+  provider: SmartTvProvider
+  host: string
+  port: number
+  location: string | null
+}
+
+function providerFromManufacturer(
+  provider: SmartTvProvider,
+  manufacturer: string | null
+): SmartTvProvider {
+  const value = manufacturer?.toLowerCase() ?? ''
+  if (value.includes('samsung')) return 'samsung'
+  if (value.includes('lg electronics') || /\blg\b/.test(value)) return 'lg'
+  return provider
+}
+
+async function discoverSsdp(signal?: AbortSignal): Promise<SmartTvDiscoveryResult[]> {
+  const responses = await ssdpSearch(signal)
+  const candidates = new Map<string, SsdpCandidate>()
 
   for (const headers of responses) {
+    if (signal?.aborted) break
     const provider = providerForSsdp(headers)
     if (!provider) continue
-    const location = headers.LOCATION
+    const location = headers.LOCATION ?? null
     let host = headers.REMOTE_ADDRESS ?? ''
     let port = SMART_TV_PORTS[provider]
     if (location) {
@@ -264,56 +359,70 @@ async function discoverSsdp(): Promise<SmartTvDiscoveryResult[]> {
       }
     }
     if (!host || !isPrivateHost(host)) continue
-
-    let name =
-      provider === 'samsung' ? 'Samsung Smart TV' : provider === 'lg' ? 'LG webOS TV' : 'Smart TV'
-    let model: string | null = null
-
-    if (provider === 'samsung') {
-      const described = await describeSamsung(host)
-      if (described) {
-        name = described.name
-        model = described.model
-      }
-    } else if (provider === 'lg' && location) {
-      const described = await describeWebOs(location)
-      if (described) {
-        name = described.name
-        model = described.model
-      }
-    } else if (provider === 'androidtv' && location) {
-      const described = await describeDial(location)
-      if (described) {
-        name = described.name
-        model = described.model
-      }
-    }
-
+    // Deduplica antes de buscar descrições; SSDP repete a mesma TV.
     const key = `${provider}:${host}`
-    if (!results.has(key)) {
-      results.set(
-        key,
-        serviceResult(
-          provider,
-          host,
-          port,
-          name,
-          model,
-          provider === 'samsung'
-            ? 'SSDP · Tizen'
-            : provider === 'lg'
-              ? 'SSDP · webOS'
-              : 'SSDP · DIAL',
-          provider === 'samsung' ? 'Samsung' : provider === 'lg' ? 'LG' : 'Android TV'
-        )
-      )
-    }
+    if (!candidates.has(key)) candidates.set(key, { provider, host, port, location })
   }
 
-  return [...results.values()]
+  const described = await mapLimit(
+    [...candidates.values()],
+    DESCRIPTION_CONCURRENCY,
+    async (candidate): Promise<SmartTvDiscoveryResult | null> => {
+      if (signal?.aborted) return null
+      let { provider, port } = candidate
+      let name =
+        provider === 'samsung' ? 'Samsung Smart TV' : provider === 'lg' ? 'LG webOS TV' : 'Smart TV'
+      let model: string | null = null
+      let brand = provider === 'samsung' ? 'Samsung' : provider === 'lg' ? 'LG' : 'Google Cast/DIAL'
+
+      if (provider === 'samsung') {
+        const describedTv = await describeSamsung(candidate.host, signal)
+        if (describedTv) {
+          name = describedTv.name
+          model = describedTv.model
+        }
+      } else if (candidate.location) {
+        const describedTv =
+          provider === 'lg'
+            ? await describeWebOs(candidate.location, signal)
+            : await describeDial(candidate.location, signal)
+        if (describedTv) {
+          name = describedTv.name
+          model = describedTv.model
+          if ('manufacturer' in describedTv) {
+            const manufacturer =
+              typeof describedTv.manufacturer === 'string' ? describedTv.manufacturer : null
+            const corrected = providerFromManufacturer(provider, manufacturer)
+            if (corrected !== provider) {
+              provider = corrected
+              port = SMART_TV_PORTS[corrected]
+              brand =
+                corrected === 'samsung' ? 'Samsung' : corrected === 'lg' ? 'LG' : 'Google Cast/DIAL'
+            }
+          }
+        }
+      }
+
+      return serviceResult(
+        provider,
+        candidate.host,
+        port,
+        name,
+        model,
+        provider === 'samsung'
+          ? 'SSDP · Tizen'
+          : provider === 'lg'
+            ? 'SSDP · webOS'
+            : 'SSDP · DIAL',
+        brand
+      )
+    }
+  )
+
+  return described.filter((item): item is SmartTvDiscoveryResult => item !== null)
 }
 
-function discoverMdns(): Promise<SmartTvDiscoveryResult[]> {
+function discoverMdns(signal?: AbortSignal): Promise<SmartTvDiscoveryResult[]> {
   return new Promise((resolve) => {
     const bonjour = new Bonjour()
     const results = new Map<string, SmartTvDiscoveryResult>()
@@ -322,8 +431,21 @@ function discoverMdns(): Promise<SmartTvDiscoveryResult[]> {
       bonjour.find({ type: 'airplay' }),
       bonjour.find({ type: 'appletv-v2' })
     ]
+    let finished = false
+    let timeout: NodeJS.Timeout | null = null
+
+    const finish = (): void => {
+      if (finished) return
+      finished = true
+      signal?.removeEventListener('abort', finish)
+      if (timeout) clearTimeout(timeout)
+      for (const browser of browsers) browser.stop()
+      bonjour.destroy()
+      resolve([...results.values()])
+    }
 
     const onUp = (service: MdnsService): void => {
+      if (finished) return
       const address = (service.addresses ?? []).find((item) => isPrivateHost(item))
       if (!address) return
       const txt = service.txt ?? {}
@@ -364,12 +486,10 @@ function discoverMdns(): Promise<SmartTvDiscoveryResult[]> {
     }
 
     for (const browser of browsers) browser.on('up', onUp)
+    signal?.addEventListener('abort', finish, { once: true })
 
-    setTimeout(() => {
-      for (const browser of browsers) browser.stop()
-      bonjour.destroy()
-      resolve([...results.values()])
-    }, MDNS_TIMEOUT_MS)
+    timeout = setTimeout(finish, MDNS_TIMEOUT_MS)
+    timeout.unref?.()
   })
 }
 
@@ -379,17 +499,17 @@ export class SmartTvDiscoveryService {
     private readonly onLog?: (level: 'info' | 'warn' | 'error', message: string) => void
   ) {}
 
-  async discover(): Promise<SmartTvDiscoveryResult[]> {
+  async discover(signal?: AbortSignal): Promise<SmartTvDiscoveryResult[]> {
     const [roku, ssdp, mdns] = await Promise.all([
-      this.roku.discover().catch((error) => {
+      this.roku.discover(signal).catch((error) => {
         this.onLog?.('warn', `[smarttv] Roku scan: ${describeDiscoveryError(error)}`)
         return []
       }),
-      discoverSsdp().catch((error) => {
+      discoverSsdp(signal).catch((error) => {
         this.onLog?.('warn', `[smarttv] SSDP scan: ${describeDiscoveryError(error)}`)
         return []
       }),
-      discoverMdns().catch((error) => {
+      discoverMdns(signal).catch((error) => {
         this.onLog?.('warn', `[smarttv] mDNS scan: ${describeDiscoveryError(error)}`)
         return []
       })
@@ -432,9 +552,11 @@ export class SmartTvDiscoveryService {
     const list = [...results.values()].sort((a, b) => a.name.localeCompare(b.name))
     this.onLog?.(
       'info',
-      `[smarttv] ${list.length} encontrada(s): ${list
-        .map((item) => `${item.provider}@${item.host}:${item.port}`)
-        .join(', ')}`
+      `[smarttv] ${list.length} encontrada(s): ${
+        list
+          .map((item) => `${item.provider}@${item.host}:${item.port} (${item.protocol})`)
+          .join(', ') || 'nenhuma'
+      }`
     )
     return list
   }

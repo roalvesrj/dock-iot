@@ -108,12 +108,12 @@ export function registerIpc(runtime: DockiotRuntime): void {
     const { category } = categorySchema.parse(input)
     runtime.closeCategory(category)
   })
-  handle('devices:stream-state', DEVICE_OR_SETTINGS, (_event, context, input) => {
+  handle('devices:stream-state', DEVICE_ROLES, (_event, context, input) => {
     const parsed = streamStateSchema.parse(input)
     assertDeviceScope(context, parsed.id)
     runtime.setStreamState(parsed.id, parsed.state)
   })
-  handle('devices:command', DEVICE_OR_SETTINGS, (_event, context, input) => {
+  handle('devices:command', DEVICE_ROLES, (_event, context, input) => {
     const parsed = deviceCommandSchema.parse(input)
     assertDeviceScope(context, parsed.id)
     return runtime.commandDevice(parsed.id, parsed.command)
@@ -125,7 +125,7 @@ export function registerIpc(runtime: DockiotRuntime): void {
   handle('devices:test-input', MANAGE_ROLES, (_event, _context, input) =>
     runtime.testInput(testInputSchema.parse(input))
   )
-  handle('devices:snapshot', DEVICE_OR_SETTINGS, (_event, context, input) => {
+  handle('devices:snapshot', DEVICE_ROLES, (_event, context, input) => {
     const { id } = deviceIdSchema.parse(input)
     assertDeviceScope(context, id)
     return runtime.snapshot(id)
@@ -174,18 +174,23 @@ export function registerIpc(runtime: DockiotRuntime): void {
   handle('roku:discover', MANAGE_ROLES, () => runtime.discoverRoku())
   handle('smarttv:discover', MANAGE_ROLES, () => runtime.discoverSmartTvs())
   handle('starlink:discover', MANAGE_ROLES, () => runtime.discoverStarlink())
+  handle('starlink:open-diagnostics', DEVICE_ROLES, (_event, context, input) => {
+    const { id } = deviceIdSchema.parse(input)
+    assertDeviceScope(context, id)
+    return runtime.openStarlinkDiagnostics(id)
+  })
 
-  handle('streams:start', DEVICE_OR_SETTINGS, (_event, context, input) => {
+  handle('streams:start', DEVICE_ROLES, (_event, context, input) => {
     const parsed = deviceIdSchema.parse(input)
     assertDeviceScope(context, parsed.id)
     return runtime.startStream(parsed.id)
   })
-  handle('streams:stop', DEVICE_OR_SETTINGS, (_event, context, input) => {
+  handle('streams:stop', DEVICE_ROLES, (_event, context, input) => {
     const parsed = deviceIdSchema.parse(input)
     assertDeviceScope(context, parsed.id)
     return runtime.stopStream(parsed.id)
   })
-  handle('streams:offer', DEVICE_OR_SETTINGS, (_event, context, input) => {
+  handle('streams:offer', DEVICE_ROLES, (_event, context, input) => {
     const parsed = streamIdentitySchema.parse(input)
     assertDeviceScope(context, parsed.deviceId)
     return runtime.offer(parsed.deviceId, parsed.sdp)

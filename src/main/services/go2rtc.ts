@@ -18,6 +18,7 @@ import { GO2RTC_ASSET_SHA256, GO2RTC_DOWNLOAD_BASE } from '@shared/constants'
 import { normalizeCameraSource } from '@shared/url'
 import type { StoredDevice } from '../db/devices'
 import type { SettingsRepository } from '../db/settings'
+import { redactLogText } from './logger'
 
 const MAX_GO2RTC_DOWNLOAD_BYTES = 25 * 1024 * 1024
 const ALLOWED_DOWNLOAD_HOSTS = new Set([
@@ -27,9 +28,7 @@ const ALLOWED_DOWNLOAD_HOSTS = new Set([
 ])
 
 export function redactSecrets(text: string): string {
-  return text
-    .replace(/(\b[a-z][a-z0-9+.-]*:\/\/)([^@\s/]+)@/gi, '$1***@')
-    .replace(/(Authorization:\s*(?:Basic|Digest)\s+)[^\r\n]+/gi, '$1***')
+  return redactLogText(text)
 }
 
 interface EngineEvents {
@@ -243,11 +242,36 @@ export class Go2rtcService {
       })
       this.process = child
 
-      const capture = (chunk: Buffer): void => {
-        const text = redactSecrets(chunk.toString('utf8'))
+      let pendingLog = ''
+      const appendLog = (text: string): void => {
         logStream.write(text)
         this.logLines.push(text)
         while (this.logLines.length > 200) this.logLines.shift()
+      }
+      const flushLog = (force: boolean): void => {
+        if (!pendingLog) return
+        for (;;) {
+          const cut = pendingLog.indexOf('\n')
+          if (cut < 0) break
+          appendLog(redactSecrets(pendingLog.slice(0, cut + 1)))
+          pendingLog = pendingLog.slice(cut + 1)
+        }
+        if (!pendingLog) return
+        // Linha sem quebra pode crescer sem limite; descarrega em blocos.
+        if (pendingLog.length > 64_000) {
+          appendLog(redactSecrets(pendingLog.slice(0, 64_000)))
+          pendingLog = pendingLog.slice(64_000)
+          return
+        }
+        if (force) {
+          appendLog(redactSecrets(pendingLog))
+          pendingLog = ''
+        }
+      }
+      const capture = (chunk: Buffer): void => {
+        // Redige por linha: credencial dividida entre chunks não escapa.
+        pendingLog += chunk.toString('utf8')
+        flushLog(false)
       }
       child.stdout?.on('data', capture)
       child.stderr?.on('data', capture)
@@ -257,6 +281,7 @@ export class Go2rtcService {
         this.configuredStreams.clear()
         this.apiPort = null
         this.rtspPort = null
+        flushLog(true)
         logStream.end()
         if (this.stopping) return
 

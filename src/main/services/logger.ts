@@ -12,17 +12,28 @@ export interface DiagnosticsLogger {
 
 const MAX_LOG_BYTES = 2 * 1024 * 1024
 
+const SENSITIVE_QUERY_KEYS =
+  'token|access_token|refresh_token|password|passwd|pwd|secret|client[-_]?key|local[-_]?key|pairing|signature|sig|auth|code'
+
 export function redactLogText(text: string): string {
   return text
     .replace(/(\b[a-z][a-z0-9+.-]*:\/\/)([^@\s/]+)@/gi, '$1***@')
-    .replace(/(Authorization:\s*(?:Basic|Digest)\s+)[^\r\n]+/gi, '$1***')
+    .replace(
+      /((?:proxy-)?authorization:\s*(?:bearer|basic|digest|negotiate)?\s*)[^\r\n]*/gi,
+      '$1***'
+    )
+    .replace(new RegExp(`([?&](?:${SENSITIVE_QUERY_KEYS})=)[^&\\s"']+`, 'gi'), '$1***')
     .slice(0, 4000)
 }
 
 export function createDiagnosticsLogger(userDataPath: string): DiagnosticsLogger {
   const directory = join(userDataPath, 'logs')
   const file = join(directory, 'dockiot.log')
-  mkdirSync(directory, { recursive: true })
+  try {
+    mkdirSync(directory, { recursive: true })
+  } catch {
+    // sem diretório de logs o app continua funcionando
+  }
 
   const write = (level: LogLevel, message: string): void => {
     try {
