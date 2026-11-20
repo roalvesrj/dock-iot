@@ -19,7 +19,8 @@ Um dock flutuante para os dispositivos da sua rede. Câmeras IP primeiro; sensor
 - **Eventos de câmera** com borda fina animada percorrendo a imagem, pílula de evento na barra inferior, som opcional no dock e notificação do sistema.
 - **Três fontes de eventos em cascata**: stream HTTP Dahua/Intelbras (`eventManager.cgi`), ONVIF PullPoint e detecção local de movimento por vídeo quando não há API ou credenciais — o evento fica ativo por ~6 s.
 - **Alertas por categoria**: notificação do sistema e som (Desligado/Suave/Alerta) independentes para Câmeras, Sensores, Iluminação, Clima e Rede, com volume global.
-- **Tuya local**: autorização por QR do app Smart Life/Tuya, sincronização sob demanda de catálogo, local keys, schemas e node IDs; depois o controle é local (3.1–3.5), inclusive subdispositivos Zigbee atrás do hub. A nuvem só é usada ao autorizar/sincronizar e o status fica visível na aba Tuya.
+- **Tuya local**: autorização por QR do app Smart Life/Tuya, sincronização sob demanda de catálogo, local keys, schemas e node IDs; depois o controle é local (3.1–3.5), inclusive subdispositivos Zigbee atrás do hub. Luzes e tomadas têm acionamento por canal; a nuvem só é usada ao autorizar/sincronizar e o status fica visível na aba Tuya.
+- **Cartões compactos**: sensores de porta/janela usam uma janela pequena com estado (Aberto/Fechado) e bateria em porcentagem com barra fina colorida por nível.
 - **Câmeras IP** com três modos de exibição:
   - `demo` — imagens de demonstração com HUD e timestamp;
   - `RTSP/ONVIF` — convertido localmente para WebRTC pelo go2rtc;
@@ -199,6 +200,8 @@ A nuvem é usada **somente** ao autenticar/sincronizar; não há polling da nuve
 
 Durante a sincronização a DockIoT também faz uma descoberta UDP na rede local (`tuyapi`, portas 6666/6667) para trocar o IP público informado pela nuvem pelo IP de LAN de cada dispositivo. Filhos Zigbee herdam o IP do hub. Dispositivos que não aparecem na rede local ficam como **somente nuvem** e não entram no polling local.
 
+Luzes e tomadas expõem um interruptor por canal (`switch`, `switch_2`, `switch_3`…) usando o DP correspondente. O painel do dispositivo mostra o estado de contato como **Aberto/Fechado**, a bateria em porcentagem com uma barra fina colorida (verde ≥ 50%, âmbar ≥ 20%, vermelho abaixo) e, para sensores, uma janela compacta de 300×308. A aba Tuya traz um **Diagnóstico local** com o estado e o erro de cada dispositivo.
+
 Se a chave local estiver ausente ou o dispositivo não responder, ele continua listado na categoria correta, com o status local indicando a falha. Nenhum dado de nuvem é enviado de volta.
 
 ## Atalhos e comportamento de janela
@@ -274,7 +277,7 @@ scripts/                 # verificações E2E, capturas e pipeline Linux/WSL
 | `npm run dev` | electron-vite em modo desenvolvimento |
 | `npm run build` | typecheck completo + build de produção em `out/` |
 | `npm start` | abre o build de produção |
-| `npm test` | Vitest (48 testes) |
+| `npm test` | Vitest (49 testes) |
 | `npm run typecheck` | `tsc` no main/preload e `vue-tsc` no renderer |
 | `npm run icons` | gera PNG/ICO/tray a partir do SVG da marca |
 | `npm run go2rtc:fetch` | baixa o go2rtc para `resources/bin` |

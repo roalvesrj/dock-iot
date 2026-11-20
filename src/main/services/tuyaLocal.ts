@@ -72,8 +72,14 @@ export function telemetryFor(device: StoredDevice, raw: Record<string, unknown>)
     const scaled = (value: number): number =>
       scale > 0 ? Number((value / 10 ** scale).toFixed(scale)) : value
 
-    if (['switch', 'switch_1', 'switch_led', 'switch_1_1'].includes(code)) {
-      values.power = rawValue === true || rawValue === 1 || rawValue === '1' || rawValue === 'true'
+    if (/^switch(_\d+)*$/.test(code) || code === 'switch_led') {
+      const on =
+        rawValue === true || rawValue === 1 || rawValue === '1' || rawValue === 'true'
+      if (['switch', 'switch_1', 'switch_led', 'switch_1_1'].includes(code)) {
+        values.power = on
+      } else {
+        values[code] = on
+      }
       continue
     }
     if (code === 'doorcontact_state') {
@@ -230,20 +236,37 @@ export class TuyaLocalService {
   }
 
   async setPower(deviceId: string, value: boolean): Promise<void> {
+    const device = this.options.devices.get(deviceId)
+    if (!device) throw new Error('Dispositivo não encontrado')
+    const tuya = device.metadata.tuya
+    const powerDp = tuya?.powerDp ?? 1
+    const code = tuya?.dps?.find((dp) => dp.id === powerDp)?.code
+    await this.setDp(deviceId, powerDp, value, code)
+  }
+
+  async setDp(
+    deviceId: string,
+    dp: number,
+    value: boolean | number | string,
+    code?: string
+  ): Promise<void> {
     const group = this.findGroup(deviceId)
     if (!group?.device) throw new Error('Dispositivo Tuya não está conectado')
     const device = this.options.devices.get(deviceId)
     if (!device) throw new Error('Dispositivo não encontrado')
-    const powerDp = device.metadata.tuya?.powerDp ?? 1
     const cid = device.metadata.tuya?.nodeId
     try {
       await group.device.set({
         multiple: true,
-        data: { [String(powerDp)]: value },
+        data: { [String(dp)]: value },
         cid
       })
+      const telemetryCode =
+        code && !['switch', 'switch_1', 'switch_led', 'switch_1_1'].includes(code)
+          ? code
+          : 'power'
       this.options.onTelemetry(deviceId, {
-        values: { power: value },
+        values: { [telemetryCode]: value },
         updatedAt: new Date().toISOString()
       })
     } catch (error) {

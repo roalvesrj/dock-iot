@@ -156,7 +156,9 @@ export interface DeviceUpdate extends DeviceInput {
   id: string
 }
 
-export type DeviceCommand = { type: 'set-power'; value: boolean }
+export type DeviceCommand =
+  | { type: 'set-power'; value: boolean }
+  | { type: 'set-dp'; dp: number; code?: string; value: boolean | number | string }
 
 export interface SettingsTarget {
   tab?: 'devices' | 'discovery' | 'preferences' | 'about' | 'tuya'

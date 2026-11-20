@@ -5,8 +5,9 @@ const props = withDefaults(
   defineProps<{
     values: number[]
     height?: number
+    color?: string
   }>(),
-  { height: 52 }
+  { height: 52, color: 'var(--d-accent)' }
 )
 
 const gradientId = useId()
@@ -43,15 +44,15 @@ const lastPoint = computed(() => points.value[points.value.length - 1])
   >
     <defs>
       <linearGradient :id="gradientId" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0" stop-color="var(--d-accent)" stop-opacity="0.24" />
-        <stop offset="1" stop-color="var(--d-accent)" stop-opacity="0" />
+        <stop offset="0" :stop-color="color" stop-opacity="0.24" />
+        <stop offset="1" :stop-color="color" stop-opacity="0" />
       </linearGradient>
     </defs>
     <path :d="areaPath" :fill="`url(#${gradientId})`" />
     <path
       :d="linePath"
       fill="none"
-      stroke="var(--d-accent)"
+      :stroke="color"
       stroke-width="1.4"
       vector-effect="non-scaling-stroke"
       stroke-linecap="round"
@@ -61,7 +62,7 @@ const lastPoint = computed(() => points.value[points.value.length - 1])
       :cx="lastPoint.x"
       :cy="lastPoint.y"
       r="1.8"
-      fill="var(--d-accent-strong)"
+      :fill="color"
       vector-effect="non-scaling-stroke"
     />
   </svg>

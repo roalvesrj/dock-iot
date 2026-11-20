@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { Bell, Cloud, CloudOff, QrCode, RefreshCw, ShieldCheck, Unplug } from '@lucide/vue'
 import type { Device, TuyaCloudStatus } from '@shared/types'
 import { useToast } from '../../composables/useToast'
+import StatusDot from '../StatusDot.vue'
 
 const { push } = useToast()
 const status = ref<TuyaCloudStatus>({
@@ -32,6 +33,13 @@ const localOnline = computed(
 const cloudOnly = computed(
   () =>
     tuyaDevices.value.filter((device) => device.metadata.tuya?.supportLocal === false).length
+)
+const diagDevices = computed(() =>
+  [...tuyaDevices.value].sort((a, b) => {
+    const rank = (device: Device): number =>
+      device.status.online === true ? 0 : device.metadata.tuya?.supportLocal === false ? 2 : 1
+    return rank(a) - rank(b) || a.name.localeCompare(b.name)
+  })
 )
 
 const cloudTone = computed(() => {
@@ -282,6 +290,37 @@ onBeforeUnmount(() => {
           Sessão ativa. O catálogo é atualizado somente com <strong>Sincronizar agora</strong>; não
           há polling da nuvem em segundo plano.
         </div>
+
+        <details v-if="deviceCount" class="tuya-diag">
+          <summary>
+            <span>Diagnóstico local</span>
+            <span class="mono">{{ localOnline }}/{{ deviceCount }} online</span>
+          </summary>
+          <ul class="tuya-diag-list">
+            <li v-for="device in diagDevices" :key="device.id">
+              <StatusDot
+                :state="
+                  device.status.online === true
+                    ? 'online'
+                    : device.status.online === false
+                      ? 'offline'
+                      : 'pending'
+                "
+                :size="6"
+              />
+              <span class="diag-name">{{ device.name }}</span>
+              <span class="diag-host mono">{{ device.host ?? '—' }}</span>
+              <span class="diag-state">
+                {{
+                  device.metadata.tuya?.supportLocal === false
+                    ? 'Somente nuvem'
+                    : device.status.error ??
+                      (device.status.online === true ? 'OK' : 'Aguardando')
+                }}
+              </span>
+            </li>
+          </ul>
+        </details>
       </template>
 
       <ol v-else class="tuya-flow">
@@ -636,5 +675,75 @@ onBeforeUnmount(() => {
   font-size: 10px;
   font-weight: 600;
   color: var(--d-muted);
+}
+
+.tuya-diag {
+  margin-top: 12px;
+  border: 1px solid var(--d-line);
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.012);
+  padding: 8px 10px;
+}
+
+.tuya-diag summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 10px;
+  color: var(--d-text-soft);
+  cursor: pointer;
+  list-style: none;
+}
+
+.tuya-diag summary::-webkit-details-marker {
+  display: none;
+}
+
+.tuya-diag summary .mono {
+  font-size: 8.5px;
+  color: var(--d-faint);
+}
+
+.tuya-diag-list {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 8px 0 0;
+  border-top: 1px solid var(--d-line);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  max-height: 190px;
+  overflow: auto;
+}
+
+.tuya-diag-list li {
+  display: grid;
+  grid-template-columns: 8px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+  font-size: 9px;
+}
+
+.diag-name {
+  color: var(--d-text-soft);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.diag-host {
+  color: var(--d-faint);
+  font-size: 8px;
+  white-space: nowrap;
+}
+
+.diag-state {
+  grid-column: 2 / -1;
+  color: var(--d-faint);
+  font-size: 8.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 </style>

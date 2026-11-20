@@ -532,8 +532,13 @@ export class DockiotRuntime {
     if (!device) throw new Error('Dispositivo não encontrado')
 
     if (device.sourceType === 'tuya') {
-      if (command.type !== 'set-power') throw new Error('Comando não suportado')
-      await this.tuyaLocal.setPower(id, command.value)
+      if (command.type === 'set-power') {
+        await this.tuyaLocal.setPower(id, command.value)
+      } else if (command.type === 'set-dp') {
+        await this.tuyaLocal.setDp(id, command.dp, command.value, command.code)
+      } else {
+        throw new Error('Comando não suportado')
+      }
       return this.toPublicDevice(this.devicesRepo.get(id) as StoredDevice)
     }
 

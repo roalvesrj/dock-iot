@@ -155,6 +155,14 @@ describe('Tuya telemetry mapping', () => {
     expect(telemetry.values.co2).toBe(720)
   })
 
+  it('mapeia canais switch_2/switch_3 numéricos para booleanos', () => {
+    const device = storedDevice([dp(1, 'switch'), dp(2, 'switch_2'), dp(3, 'switch_3')])
+    const telemetry = telemetryFor(device, { 1: 1, 2: 0, 3: '1' })
+    expect(telemetry.values.power).toBe(true)
+    expect(telemetry.values.switch_2).toBe(false)
+    expect(telemetry.values.switch_3).toBe(true)
+  })
+
   it('usa a escala do schema para temperatura e umidade', () => {
     const device = storedDevice([
       { id: 3, code: 'temp_current', type: 'Integer', values: '{"scale":1}' },

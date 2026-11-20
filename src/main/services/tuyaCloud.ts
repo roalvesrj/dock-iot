@@ -12,7 +12,7 @@ import type {
 import type { DevicesRepository, StoredDevice } from '../db/devices'
 import type { SettingsRepository } from '../db/settings'
 import { decryptSecret, encryptSecret } from './secrets'
-import { isPrivateHost } from './tuyaNet'
+import { isPrivateHost, findLanHost } from './tuyaNet'
 
 const CLIENT_ID = 'HA_3y9q4ak7g4ephrvke'
 const SCHEMA = 'haauthorize'
@@ -376,6 +376,18 @@ export class TuyaCloudService {
       const lanHosts = devicesByHome.length
         ? await this.options.discoverHosts().catch(() => new Map<string, string>())
         : new Map<string, string>()
+
+      const missingHosts = devicesByHome.filter(
+        (device) =>
+          !lanHosts.has(device.id) &&
+          !device.sub &&
+          Boolean(device.local_key) &&
+          !isPrivateHost(device.ip)
+      )
+      for (const device of missingHosts.slice(0, 4)) {
+        const ip = await findLanHost(device.id, device.local_key ?? '')
+        if (ip) lanHosts.set(device.id, ip)
+      }
 
       let created = 0
       let updated = 0

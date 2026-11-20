@@ -69,6 +69,7 @@ const unsubscribers: Array<() => void> = []
 let sessionToken = 0
 
 const isCamera = computed(() => device.value?.category === 'camera')
+const isCompact = computed(() => device.value?.category === 'sensor')
 const source = computed(() => session.value?.source ?? null)
 const showLoading = computed(
   () =>
@@ -448,7 +449,11 @@ onBeforeUnmount(() => {
   <div
     v-if="device"
     class="device-window"
-    :class="{ 'is-fullscreen': fullscreen, 'is-pinned-overlay': pinned && isCamera }"
+    :class="{
+      'is-fullscreen': fullscreen,
+      'is-pinned-overlay': pinned && isCamera,
+      'is-compact': isCompact
+    }"
   >
     <div class="device-shell">
       <DeviceChrome
@@ -657,6 +662,16 @@ onBeforeUnmount(() => {
   border-radius: 16px;
   background: #080d13;
   animation: device-in 320ms var(--d-ease) both;
+}
+
+.is-compact :deep(.chrome) {
+  padding: 0 6px 0 11px;
+  gap: 6px;
+}
+
+.is-compact :deep(.location),
+.is-compact :deep(.demo-chip) {
+  display: none;
 }
 
 @keyframes device-in {

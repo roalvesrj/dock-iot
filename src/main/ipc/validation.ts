@@ -30,10 +30,18 @@ export const deviceIdSchema = z.object({
 
 export const deviceCommandSchema = z.object({
   id: idSchema,
-  command: z.object({
-    type: z.literal('set-power'),
-    value: z.boolean()
-  })
+  command: z.discriminatedUnion('type', [
+    z.object({
+      type: z.literal('set-power'),
+      value: z.boolean()
+    }),
+    z.object({
+      type: z.literal('set-dp'),
+      dp: z.number().int().min(1).max(999),
+      code: z.string().max(64).optional(),
+      value: z.union([z.boolean(), z.number(), z.string().max(64)])
+    })
+  ])
 })
 
 export const settingsPatchSchema = z.object({

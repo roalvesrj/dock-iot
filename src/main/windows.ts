@@ -23,6 +23,8 @@ const DOCK_MIN_WIDTH = 280
 const DOCK_MAX_WIDTH = 1400
 const PANEL_WIDTH = 440
 const PANEL_HEIGHT = 400
+const SENSOR_WIDTH = 300
+const SENSOR_HEIGHT = 308
 const DEVICE_GAP = 16
 
 function intersectionArea(a: Rect, b: Rect): number {
@@ -273,9 +275,9 @@ export class WindowManager {
 
   private deviceDefaultBounds(index: number, device: StoredDevice): Rect {
     const workArea = screen.getPrimaryDisplay().workArea
-    const camera = this.cameraSize()
-    const width = device.category === 'camera' ? camera.width : PANEL_WIDTH
-    const height = device.category === 'camera' ? camera.height : PANEL_HEIGHT
+    const size = this.standardSize(device)
+    const width = size.width
+    const height = size.height
     const cols = Math.max(
       1,
       Math.min(3, Math.floor((workArea.width - 32 + DEVICE_GAP) / (width + DEVICE_GAP)))
@@ -322,9 +324,24 @@ export class WindowManager {
     const layout = this.deps.layouts.get(device.id)
     if (!layout || layout.width === null || layout.height === null) return null
 
-    const storedWidth = Math.max(360, layout.width)
-    const storedHeight = Math.max(280, layout.height)
+    const storedWidth = Math.max(device.category === 'sensor' ? 280 : 360, layout.width)
+    const storedHeight = Math.max(device.category === 'sensor' ? 180 : 280, layout.height)
     const camera = device.category === 'camera' ? this.cameraSize() : null
+
+    // Janelas de sensor criadas antes do layout compacto mantêm a posição e
+    // passam a usar o tamanho pequeno.
+    if (
+      device.category === 'sensor' &&
+      storedWidth >= PANEL_WIDTH - 2 &&
+      storedHeight >= PANEL_HEIGHT - 2
+    ) {
+      return this.clampToDisplays({
+        x: layout.x ?? 0,
+        y: layout.y ?? 0,
+        width: SENSOR_WIDTH,
+        height: SENSOR_HEIGHT
+      })
+    }
 
     const bounds = this.clampToDisplays({
       x: layout.x ?? 0,
@@ -369,8 +386,8 @@ export class WindowManager {
 
     const window = new BrowserWindow({
       ...bounds,
-      minWidth: 360,
-      minHeight: 280,
+      minWidth: device.category === 'sensor' ? 280 : 360,
+      minHeight: device.category === 'sensor' ? 180 : 280,
       frame: false,
       transparent: process.platform !== 'linux',
       backgroundColor: process.platform === 'linux' ? '#0b0f15' : '#00000000',
@@ -496,9 +513,11 @@ export class WindowManager {
   }
 
   private standardSize(device: StoredDevice): { width: number; height: number } {
-    return device.category === 'camera'
-      ? this.cameraSize()
-      : { width: PANEL_WIDTH, height: PANEL_HEIGHT }
+    if (device.category === 'camera') return this.cameraSize()
+    if (device.category === 'sensor') {
+      return { width: SENSOR_WIDTH, height: SENSOR_HEIGHT }
+    }
+    return { width: PANEL_WIDTH, height: PANEL_HEIGHT }
   }
 
   private cameraSize(): { width: number; height: number } {
