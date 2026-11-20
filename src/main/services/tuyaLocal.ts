@@ -352,19 +352,38 @@ export class TuyaLocalService {
   private async pollGroup(group: DeviceGroup): Promise<void> {
     if (!group.device || group.stopped || this.stopped) return
 
-    try {
-      for (const row of group.rows) {
-        const cid = row.metadata.tuya?.nodeId
-        const result = (await group.device.get({ schema: true, cid })) as
-          | { dps?: Record<string, unknown> }
-          | null
-        if (!result?.dps) continue
+    // Filhos Zigbee usam cid; o hub em si pode não expor DPs próprios.
+    const children = group.rows.filter((row) => Boolean(row.metadata.tuya?.nodeId))
+    const targets = children.length > 0 ? children : group.rows
+
+    let successes = 0
+    let lastError: string | null = null
+
+    for (const row of targets) {
+      if (!group.device || group.stopped || this.stopped) return
+      try {
+        const result = (await group.device.get({
+          schema: true,
+          cid: row.metadata.tuya?.nodeId
+        })) as { dps?: Record<string, unknown> } | null
+        if (!result?.dps) {
+          this.options.onStatus(row.id, false, 'Sem resposta de DPs')
+          continue
+        }
         this.options.onTelemetry(row.id, telemetryFor(row, result.dps))
         this.options.onStatus(row.id, true, null)
+        successes += 1
+      } catch (error) {
+        lastError = error instanceof Error ? error.message : 'Falha na leitura local'
+        this.options.onStatus(row.id, false, lastError)
       }
-    } catch (error) {
-      const message = error instanceof Error ? error.message : 'Falha na leitura local'
-      for (const row of group.rows) this.options.onStatus(row.id, false, message)
+    }
+
+    if (successes === 0) {
+      // Nenhum dispositivo respondeu: a conexão provavelmente caiu.
+      for (const row of group.rows) {
+        this.options.onStatus(row.id, false, lastError ?? 'Sem resposta local')
+      }
       const device = group.device
       group.device = null
       try {
@@ -375,6 +394,10 @@ export class TuyaLocalService {
       group.timer = null
       this.scheduleRetry(group, 10_000)
       return
+    }
+
+    for (const row of group.rows) {
+      if (!targets.includes(row)) this.options.onStatus(row.id, true, null)
     }
 
     group.timer = setTimeout(() => {
