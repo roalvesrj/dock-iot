@@ -205,8 +205,8 @@ onMounted(handleTarget)
               <template #prepend>
                 <Radar :size="15" :stroke-width="1.8" />
               </template>
-              <VListItemTitle class="menu-title">Buscar câmeras ONVIF</VListItemTitle>
-              <VListItemSubtitle>Varredura na rede local</VListItemSubtitle>
+              <VListItemTitle class="menu-title">Descobrir na rede</VListItemTitle>
+              <VListItemSubtitle>Câmeras ONVIF e Roku</VListItemSubtitle>
             </VListItem>
             <VListItem @click="openForm('network')">
               <template #prepend>

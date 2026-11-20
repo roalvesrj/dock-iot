@@ -1,7 +1,13 @@
 <script setup lang="ts">
-import { computed, ref, shallowRef } from 'vue'
-import { Cable, Radar, ScanSearch, Square, Wifi, WifiOff } from '@lucide/vue'
-import type { Device, DiscoveryState, OnvifDiscoveryResult, SettingsTarget } from '@shared/types'
+import { computed, onMounted, ref, shallowRef } from 'vue'
+import { Cable, Radar, ScanSearch, Square, Tv, Wifi, WifiOff } from '@lucide/vue'
+import type {
+  Device,
+  DiscoveryState,
+  OnvifDiscoveryResult,
+  RokuDiscoveryResult,
+  SettingsTarget
+} from '@shared/types'
 import { useToast } from '../../composables/useToast'
 import OnvifSetupDialog from './OnvifSetupDialog.vue'
 
@@ -18,14 +24,38 @@ const { push } = useToast()
 const selected = shallowRef<OnvifDiscoveryResult | null>(null)
 const setupOpen = ref(false)
 const busy = shallowRef(false)
+const rokuScanning = shallowRef(false)
+const rokuResults = shallowRef<RokuDiscoveryResult[]>([])
+const rokuError = shallowRef<string | null>(null)
+const existingRokuHosts = shallowRef<Set<string>>(new Set())
+const addingHost = shallowRef<string | null>(null)
+let scanToken = 0
 
-const scanning = computed(() => props.state.scanning)
+const scanning = computed(() => props.state.scanning || rokuScanning.value)
 const resultCount = computed(() => props.state.results.length)
+const rokuCount = computed(() => rokuResults.value.length)
+
+async function scanRoku(): Promise<void> {
+  const token = ++scanToken
+  rokuScanning.value = true
+  rokuError.value = null
+  try {
+    const results = await window.dockiot.roku.discover()
+    if (token !== scanToken) return
+    rokuResults.value = results
+  } catch (error) {
+    if (token !== scanToken) return
+    rokuError.value = error instanceof Error ? error.message : 'Falha ao procurar Roku'
+  } finally {
+    if (token === scanToken) rokuScanning.value = false
+  }
+}
 
 async function start(): Promise<void> {
   if (busy.value || scanning.value) return
   busy.value = true
   try {
+    void scanRoku()
     await window.dockiot.discovery.start()
   } catch (error) {
     push(error instanceof Error ? error.message : 'Não foi possível iniciar a busca', 'error')
@@ -35,6 +65,8 @@ async function start(): Promise<void> {
 }
 
 async function stop(): Promise<void> {
+  scanToken += 1
+  rokuScanning.value = false
   try {
     await window.dockiot.discovery.stop()
   } catch {
@@ -50,6 +82,47 @@ function configure(result: OnvifDiscoveryResult): void {
 function handleSaved(device: Device): void {
   emit('saved', device)
 }
+
+async function addRoku(result: RokuDiscoveryResult): Promise<void> {
+  if (addingHost.value) return
+  addingHost.value = result.host
+  try {
+    const device = await window.dockiot.devices.create({
+      name: result.info.name || 'Roku',
+      category: 'media',
+      sourceType: 'roku',
+      host: result.host,
+      port: result.port,
+      metadata: { location: result.info.name }
+    })
+    existingRokuHosts.value = new Set([...existingRokuHosts.value, result.host])
+    push(`${device.name} adicionado`, 'success')
+    emit('saved', device)
+    await window.dockiot.devices.open(device.id)
+  } catch (error) {
+    push(error instanceof Error ? error.message : 'Não foi possível adicionar o Roku', 'error')
+  } finally {
+    addingHost.value = null
+  }
+}
+
+async function loadExistingRoku(): Promise<void> {
+  try {
+    const devices = await window.dockiot.devices.list()
+    existingRokuHosts.value = new Set(
+      devices
+        .filter((device) => device.sourceType === 'roku')
+        .map((device) => device.host)
+        .filter((host): host is string => Boolean(host))
+    )
+  } catch {
+    // lista indisponível: permite adicionar mesmo assim
+  }
+}
+
+onMounted(() => {
+  void loadExistingRoku()
+})
 </script>
 
 <template>
@@ -66,13 +139,13 @@ function handleSaved(device: Device): void {
 
       <div class="scan-copy">
         <span class="scan-title">
-          {{ scanning ? 'Procurando câmeras ONVIF…' : 'Descoberta na rede local' }}
+          {{ scanning ? 'Procurando câmeras ONVIF e Roku…' : 'Descoberta na rede local' }}
         </span>
         <span class="scan-text">
           {{
             scanning
-              ? 'Enviando sondas WS-Discovery por multicast. Isso leva alguns segundos.'
-              : 'O DockIoT procura câmeras que respondem a WS-Discovery, sem enviar nada para a internet.'
+              ? 'Enviando WS-Discovery (UDP 3702) e consultando Roku ECP (TCP 8060). Isso leva alguns segundos.'
+              : 'O DockIoT procura câmeras ONVIF e dispositivos Roku na rede local, sem enviar nada para a internet.'
           }}
         </span>
       </div>
@@ -91,6 +164,9 @@ function handleSaved(device: Device): void {
 
     <div v-if="state.error" class="inline-note is-error scan-error" role="alert">
       {{ state.error }}
+    </div>
+    <div v-if="rokuError" class="inline-note is-error scan-error" role="alert">
+      {{ rokuError }}
     </div>
 
     <div v-if="resultCount > 0" class="results-head">
@@ -117,7 +193,44 @@ function handleSaved(device: Device): void {
       </div>
     </div>
 
-    <div v-else-if="scanning" class="scan-wait">
+    <div v-if="rokuCount > 0" class="results-head">
+      <span class="results-title"
+        >{{ rokuCount }} {{ rokuCount === 1 ? 'Roku encontrado' : 'Rokus encontrados' }}</span
+      >
+      <span class="results-meta mono">ECP · TCP 8060</span>
+    </div>
+
+    <div v-if="rokuCount > 0" class="result-list">
+      <div v-for="result in rokuResults" :key="result.host" class="result-row">
+        <span class="result-icon is-media" aria-hidden="true">
+          <Tv :size="16" :stroke-width="1.8" />
+        </span>
+        <div class="result-copy">
+          <span class="result-name">{{ result.info.name }}</span>
+          <span class="result-detail">
+            {{ result.info.model }} · {{ result.host }}:{{ result.port }}
+            <template v-if="result.info.ecpMode === 'limited'"> · modo Limited</template>
+          </span>
+          <span class="result-xaddr mono">
+            {{
+              result.info.softwareVersion ? `Roku OS ${result.info.softwareVersion}` : 'Roku ECP'
+            }}
+          </span>
+        </div>
+        <span v-if="existingRokuHosts.has(result.host)" class="result-added">Já adicionado</span>
+        <button
+          v-else
+          type="button"
+          class="btn sm"
+          :disabled="addingHost === result.host"
+          @click="addRoku(result)"
+        >
+          {{ addingHost === result.host ? 'Adicionando…' : 'Adicionar' }}
+        </button>
+      </div>
+    </div>
+
+    <div v-if="scanning && resultCount === 0 && rokuCount === 0" class="scan-wait">
       <div class="scan-pulse" aria-hidden="true">
         <span />
         <span />
@@ -125,16 +238,19 @@ function handleSaved(device: Device): void {
       </div>
       <p class="scan-wait-title">Aguardando respostas</p>
       <p class="scan-wait-copy">
-        Se a câmera não aparecer, confirme que ela está na mesma rede e que o multicast não está
-        bloqueado.
+        Se o dispositivo não aparecer, confirme que ele está na mesma rede e que multicast/ECP não
+        estão bloqueados.
       </p>
     </div>
 
-    <div v-else-if="!state.error" class="empty-block discovery-empty">
+    <div
+      v-else-if="!scanning && resultCount === 0 && rokuCount === 0 && !state.error && !rokuError"
+      class="empty-block discovery-empty"
+    >
       <span class="empty-icon"><WifiOff :size="20" :stroke-width="1.7" /></span>
       <h3 class="empty-title">Nenhuma varredura em andamento</h3>
       <p class="empty-copy">
-        Inicie a descoberta para listar câmeras ONVIF. Se sua câmera não suportar descoberta
+        Inicie a descoberta para listar câmeras ONVIF e Rokus. Se sua câmera não suportar descoberta
         automática, cadastre o endereço RTSP manualmente.
       </p>
       <div class="empty-actions">
@@ -159,7 +275,7 @@ function handleSaved(device: Device): void {
         <div>
           <span class="note-title">Sem nuvem</span>
           <span class="note-copy"
-            >A busca usa apenas a rede local, por UDP multicast na porta 3702.</span
+            >A busca usa apenas a rede local: WS-Discovery (UDP 3702) e Roku ECP (TCP 8060).</span
           >
         </div>
       </div>
@@ -168,7 +284,7 @@ function handleSaved(device: Device): void {
         <div>
           <span class="note-title">Credenciais no cofre</span>
           <span class="note-copy"
-            >Usuário e senha são cifrados com o cofre do sistema operacional quando
+            >Usuário e senha de câmeras são cifrados com o cofre do sistema operacional quando
             disponível.</span
           >
         </div>
@@ -176,9 +292,10 @@ function handleSaved(device: Device): void {
       <div class="note-item">
         <span class="note-dot" />
         <div>
-          <span class="note-title">Perfis de vídeo</span>
+          <span class="note-title">Roku local</span>
           <span class="note-copy"
-            >O DockIoT lê os perfis ONVIF e prefere H.264 na maior resolução.</span
+            >O Roku é controlado por ECP, sem conta. No modo Limited, o controle fica bloqueado pelo
+            próprio aparelho.</span
           >
         </div>
       </div>
@@ -341,6 +458,19 @@ function handleSaved(device: Device): void {
   color: var(--d-accent);
   background: var(--d-accent-soft);
   border: 1px solid rgba(53, 214, 194, 0.16);
+}
+
+.result-icon.is-media {
+  color: #ffb08c;
+  background: rgba(255, 138, 92, 0.1);
+  border-color: rgba(255, 138, 92, 0.2);
+}
+
+.result-added {
+  flex: none;
+  font-size: 9px;
+  color: var(--d-faint);
+  white-space: nowrap;
 }
 
 .result-copy {

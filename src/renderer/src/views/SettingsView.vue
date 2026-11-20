@@ -67,7 +67,7 @@ const pageCopy = computed(() => {
     case 'discovery':
       return {
         title: 'Descoberta',
-        subtitle: 'Encontre câmeras ONVIF automaticamente na rede local.'
+        subtitle: 'Encontre câmeras ONVIF e dispositivos Roku automaticamente na rede local.'
       }
     case 'tuya':
       return {
@@ -94,7 +94,7 @@ const metaLabel = computed(() => {
     case 'devices':
       return `${devices.value.length} ${devices.value.length === 1 ? 'dispositivo' : 'dispositivos'}`
     case 'discovery':
-      return 'WS-Discovery · UDP 3702'
+      return 'ONVIF · Roku ECP'
     case 'tuya':
       return 'Nuvem só para sincronizar'
     case 'preferences':
@@ -136,9 +136,9 @@ function handleNavigate(payload: SettingsTarget): void {
   }
 }
 
-function afterDiscoverySaved(): void {
+function afterDiscoverySaved(device: Device): void {
   tab.value = 'devices'
-  target.value = { seq: target.value.seq + 1, category: 'camera' }
+  target.value = { seq: target.value.seq + 1, category: device.category }
 }
 
 function patchDeviceStatus(deviceId: string, status: DeviceStatus): void {

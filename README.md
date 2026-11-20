@@ -26,7 +26,7 @@ Um dock flutuante para os dispositivos da sua rede. Câmeras IP primeiro; sensor
   - `demo` — imagens de demonstração com HUD e timestamp;
   - `RTSP/ONVIF` — convertido localmente para WebRTC pelo go2rtc;
   - `MJPEG` — reprodução direta em `<img>`.
-- **Descoberta ONVIF** por WS-Discovery (UDP multicast 3702), leitura de perfis, escolha de resolução/encoding e URI RTSP.
+- **Descoberta ONVIF e Roku** por WS-Discovery (UDP multicast 3702) e ECP (TCP 8060), com leitura de perfis ONVIF e cadastro rápido de Rokus.
 - **Motor de vídeo** `go2rtc` gerenciado pelo app: detecta binário, baixa sob demanda, inicia em portas privadas (`127.0.0.1`), reinicia e registra logs.
 - **SQLite nativo** via `node:sqlite` (sem módulo nativo para recompilar) para dispositivos, layouts e preferências.
 - **Credenciais** cifradas com `safeStorage` do sistema operacional quando disponível; nunca são expostas ao renderer.
@@ -216,7 +216,7 @@ A categoria **Mídia** usa o **External Control Protocol (ECP)** do Roku, na por
 
 O modo **Limited** do Roku permite ler `device-info` e `active-app`, mas bloqueia lista de apps, `keypress` e `launch`. O DockIoT detecta isso, mostra um aviso na janela e explica como mudar para **Default**. O modo **Disabled** desliga o ECP e o Roku aparece offline.
 
-O controle é 100% local, com timeouts curtos e sem enviar credenciais. A descoberta tenta SSDP unicast e TCP 8060 na sub-rede privada; o IP manual continua sendo o caminho mais confiável quando o roteador bloqueia multicast. Echo e smart TVs entram na mesma categoria em versões futuras.
+O controle é 100% local, com timeouts curtos e sem enviar credenciais. A aba **Descoberta → Escanear rede** procura câmeras ONVIF e Rokus ao mesmo tempo; o IP manual continua sendo o caminho mais confiável quando o roteador bloqueia multicast. Echo e smart TVs entram na mesma categoria em versões futuras.
 
 ## Atalhos e comportamento de janela
 
