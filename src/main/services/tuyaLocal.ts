@@ -280,11 +280,15 @@ export class TuyaLocalService {
     if (!device) throw new Error('Dispositivo não encontrado')
     const cid = device.metadata.tuya?.nodeId
     try {
-      await group.device.set({
-        multiple: true,
-        data: { [String(dp)]: value },
-        cid
-      })
+      await withTimeout(
+        group.device.set({
+          multiple: true,
+          data: { [String(dp)]: value },
+          cid
+        }),
+        5000,
+        'Tempo esgotado ao enviar comando Tuya'
+      )
       const telemetryCode =
         code && !['switch', 'switch_1', 'switch_led', 'switch_1_1'].includes(code)
           ? code
@@ -383,10 +387,14 @@ export class TuyaLocalService {
           ) ??
           group.rows.find((row) => row.metadata.tuya?.nodeId) ??
           group.rows[0]
-        const probe = (await device.get({
-          schema: true,
-          cid: probeRow.metadata.tuya?.nodeId
-        })) as { dps?: Record<string, unknown> } | null
+        const probe = (await withTimeout(
+          device.get({
+            schema: true,
+            cid: probeRow.metadata.tuya?.nodeId
+          }),
+          4000,
+          'Tempo esgotado na leitura de DPs'
+        )) as { dps?: Record<string, unknown> } | null
         if (!probe?.dps) throw new Error('Sem resposta de DPs')
         group.device = device
         group.version = version
@@ -424,10 +432,14 @@ export class TuyaLocalService {
     for (const row of targets) {
       if (!group.device || group.stopped || this.stopped) return
       try {
-        const result = (await group.device.get({
-          schema: true,
-          cid: row.metadata.tuya?.nodeId
-        })) as { dps?: Record<string, unknown> } | null
+        const result = (await withTimeout(
+          group.device.get({
+            schema: true,
+            cid: row.metadata.tuya?.nodeId
+          }),
+          3000,
+          'Tempo esgotado na leitura local'
+        )) as { dps?: Record<string, unknown> } | null
         if (!result?.dps) {
           this.options.onStatus(row.id, false, 'Sem resposta de DPs')
           continue
