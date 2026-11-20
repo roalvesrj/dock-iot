@@ -29,6 +29,7 @@ import { useToast } from '../composables/useToast'
 import DeviceChrome from '../components/device/DeviceChrome.vue'
 import DemoFeed from '../components/device/DemoFeed.vue'
 import DevicePanel from '../components/device/DevicePanel.vue'
+import MediaPanel from '../components/device/MediaPanel.vue'
 import MjpegFeed from '../components/device/MjpegFeed.vue'
 import WebRtcFeed from '../components/device/WebRtcFeed.vue'
 
@@ -652,7 +653,8 @@ onBeforeUnmount(() => {
       </div>
 
       <div v-else class="stage stage-panel">
-        <DevicePanel :device="device" />
+        <MediaPanel v-if="device.category === 'media'" :device="device" />
+        <DevicePanel v-else :device="device" />
       </div>
     </div>
   </div>

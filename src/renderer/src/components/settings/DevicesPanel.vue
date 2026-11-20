@@ -139,7 +139,7 @@ async function removeDemos(): Promise<void> {
 }
 
 function handleSaved(device: Device, created: boolean): void {
-  if (created && device.category === 'camera') {
+  if (created && (device.category === 'camera' || device.category === 'media')) {
     void openDevice(device)
   }
 }
@@ -214,6 +214,13 @@ onMounted(handleTarget)
               </template>
               <VListItemTitle class="menu-title">Outro dispositivo</VListItemTitle>
               <VListItemSubtitle>Sensor, luz, clima ou rede</VListItemSubtitle>
+            </VListItem>
+            <VListItem @click="openForm('media')">
+              <template #prepend>
+                <component :is="CATEGORY_ICONS.media" :size="15" :stroke-width="1.8" />
+              </template>
+              <VListItemTitle class="menu-title">Roku / Smart TV</VListItemTitle>
+              <VListItemSubtitle>Controle remoto via rede local</VListItemSubtitle>
             </VListItem>
           </VList>
         </VMenu>

@@ -140,14 +140,25 @@ export class DeviceMonitor {
     this.commitStatus(deviceId, { ...current, eventsState, eventsSource, eventsError })
   }
 
-  setLocalStatus(deviceId: string, online: boolean | null, error: string | null): void {
+  setLocalStatus(
+    deviceId: string,
+    online: boolean | null,
+    error: string | null,
+    latencyMs?: number | null
+  ): void {
     const current = this.getStatus(deviceId)
     this.commitStatus(deviceId, {
       ...current,
       online,
       error,
+      ...(latencyMs !== undefined ? { latencyMs: online ? latencyMs : null } : {}),
       lastSeenAt: online ? new Date().toISOString() : current.lastSeenAt
     })
+  }
+
+  setTelemetry(deviceId: string, telemetry: DeviceTelemetry): void {
+    this.telemetry.set(deviceId, telemetry)
+    this.events.onTelemetry(deviceId, telemetry)
   }
 
   refreshDevice(deviceId: string): void {
@@ -157,7 +168,7 @@ export class DeviceMonitor {
       this.applyDemo(device)
       return
     }
-    if (device.sourceType === 'tuya') return
+    if (device.sourceType === 'tuya' || device.sourceType === 'roku') return
     void this.probe(device)
   }
 
@@ -186,6 +197,8 @@ export class DeviceMonitor {
         // Dispositivos Tuya têm o status controlado pelo TuyaLocalService:
         // a sonda TCP simples não valida a local key e filhos compartilham o IP do hub.
         if (device.sourceType === 'tuya') continue
+        // Roku tem status/telemetria controlados pelo RokuService (ECP HTTP).
+        if (device.sourceType === 'roku') continue
 
         const endpoint = endpointFor(device)
         if (!endpoint) {

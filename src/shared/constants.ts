@@ -9,7 +9,8 @@ export const CATEGORY_ORDER: DeviceCategory[] = [
   'sensor',
   'lighting',
   'climate',
-  'network'
+  'network',
+  'media'
 ]
 
 export const CATEGORY_LABELS: Record<DeviceCategory, string> = {
@@ -17,7 +18,8 @@ export const CATEGORY_LABELS: Record<DeviceCategory, string> = {
   sensor: 'Sensores',
   lighting: 'Iluminação',
   climate: 'Clima',
-  network: 'Rede'
+  network: 'Rede',
+  media: 'Mídia'
 }
 
 export const CATEGORY_SINGULAR: Record<DeviceCategory, string> = {
@@ -25,7 +27,8 @@ export const CATEGORY_SINGULAR: Record<DeviceCategory, string> = {
   sensor: 'Sensor',
   lighting: 'Luz',
   climate: 'Clima',
-  network: 'Rede'
+  network: 'Rede',
+  media: 'Mídia'
 }
 
 export const SOURCE_LABELS: Record<SourceType, string> = {
@@ -33,7 +36,8 @@ export const SOURCE_LABELS: Record<SourceType, string> = {
   rtsp: 'RTSP / ONVIF',
   mjpeg: 'MJPEG (HTTP)',
   virtual: 'Virtual (monitorado)',
-  tuya: 'Tuya local'
+  tuya: 'Tuya local',
+  roku: 'Roku (ECP)'
 }
 
 export const DEFAULT_CATEGORY_ALERTS: CategoryAlerts = {
@@ -41,7 +45,8 @@ export const DEFAULT_CATEGORY_ALERTS: CategoryAlerts = {
   sensor: { notify: false, sound: 'soft' },
   lighting: { notify: false, sound: 'soft' },
   climate: { notify: false, sound: 'soft' },
-  network: { notify: false, sound: 'soft' }
+  network: { notify: false, sound: 'soft' },
+  media: { notify: false, sound: 'soft' }
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -88,3 +93,5 @@ export const GO2RTC_DOWNLOAD_BASE = `https://github.com/AlexxIT/go2rtc/releases/
 export const GO2RTC_ASSET_SHA256: Record<string, string> = go2rtcAssets.assets
 
 export const MAX_DEVICE_WINDOWS = 8
+
+export const ROKU_ECP_PORT = 8060

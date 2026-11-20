@@ -11,6 +11,7 @@ import {
   dockSizeSchema,
   externalUrlSchema,
   onvifProfilesSchema,
+  rokuProbeSchema,
   saveSnapshotSchema,
   settingsPatchSchema,
   streamIdentitySchema,
@@ -37,13 +38,13 @@ const settingsTabSchema = z.enum(['devices', 'discovery', 'tuya', 'preferences',
 
 const settingsTargetSchema = z.object({
   tab: settingsTabSchema.optional(),
-  category: z.enum(['camera', 'sensor', 'lighting', 'climate', 'network']).optional(),
+  category: z.enum(['camera', 'sensor', 'lighting', 'climate', 'network', 'media']).optional(),
   deviceId: z.string().max(80).optional()
 })
 
 const settingsNavigateSchema = z.object({
   tab: settingsTabSchema,
-  category: z.enum(['camera', 'sensor', 'lighting', 'climate', 'network']).optional(),
+  category: z.enum(['camera', 'sensor', 'lighting', 'climate', 'network', 'media']).optional(),
   deviceId: z.string().max(80).optional()
 })
 
@@ -155,6 +156,21 @@ export function registerIpc(runtime: DockiotRuntime): void {
     const parsed = onvifProfilesSchema.parse(input)
     return runtime.resolveProfiles(parsed.xaddr, parsed.credentials, parsed.profileToken)
   })
+
+  handle('roku:info', DEVICE_OR_SETTINGS, (_event, context, input) => {
+    const { id } = deviceIdSchema.parse(input)
+    assertDeviceScope(context, id)
+    return runtime.getRokuInfo(id)
+  })
+  handle('roku:apps', DEVICE_OR_SETTINGS, (_event, context, input) => {
+    const { id } = deviceIdSchema.parse(input)
+    assertDeviceScope(context, id)
+    return runtime.getRokuApps(id)
+  })
+  handle('roku:probe', MANAGE_ROLES, (_event, _context, input) =>
+    runtime.probeRoku(rokuProbeSchema.parse(input))
+  )
+  handle('roku:discover', MANAGE_ROLES, () => runtime.discoverRoku())
 
   handle('streams:start', DEVICE_OR_SETTINGS, (_event, context, input) => {
     const parsed = deviceIdSchema.parse(input)

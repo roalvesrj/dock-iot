@@ -14,6 +14,10 @@ import type {
   DeviceStatus,
   DiscoveryState,
   OnvifProfilesResult,
+  RokuApp,
+  RokuDeviceInfo,
+  RokuDiscoveryResult,
+  RokuProbeResult,
   SettingsTarget,
   ShortcutState,
   StreamSession,
@@ -21,7 +25,7 @@ import type {
   VideoEngineStatus,
   WindowRole
 } from '@shared/types'
-import { CATEGORY_ORDER, DEFAULT_SETTINGS } from '@shared/constants'
+import { CATEGORY_ORDER, DEFAULT_SETTINGS, ROKU_ECP_PORT } from '@shared/constants'
 import { parseStreamUrl } from '@shared/url'
 import { closeDatabase, openDatabase } from './db/database'
 import { DevicesRepository, type StoredDevice } from './db/devices'
@@ -38,6 +42,7 @@ import { applyAutostart } from './services/autostart'
 import { decryptSecret, encryptSecret } from './services/secrets'
 import { OnvifDiscovery } from './services/onvif/discovery'
 import { resolveOnvifProfiles } from './services/onvif/client'
+import { RokuService } from './services/roku'
 import { WindowManager } from './windows'
 
 interface RuntimeOptions {
@@ -123,6 +128,7 @@ export class DockiotRuntime {
   readonly events: CameraEventService
   readonly tuya: TuyaCloudService
   readonly tuyaLocal: TuyaLocalService
+  readonly roku: RokuService
   readonly windows: WindowManager
 
   constructor(private readonly options: RuntimeOptions) {
@@ -192,6 +198,13 @@ export class DockiotRuntime {
       onStatus: (deviceId, online, error) => this.monitor.setLocalStatus(deviceId, online, error)
     })
 
+    this.roku = new RokuService({
+      devices: this.devicesRepo,
+      onStatus: (deviceId, online, error, latencyMs) =>
+        this.monitor.setLocalStatus(deviceId, online, error, latencyMs),
+      onTelemetry: (deviceId, telemetry) => this.monitor.setTelemetry(deviceId, telemetry)
+    })
+
     this.windows = new WindowManager({
       preloadPath: options.preloadPath,
       iconPath: options.iconPath,
@@ -213,6 +226,7 @@ export class DockiotRuntime {
     this.monitor.start()
     this.events.start()
     this.tuyaLocal.start()
+    this.roku.start()
 
     if (this.settings.restoreOpenWindows) this.restoreOpenWindows()
   }
@@ -415,6 +429,12 @@ export class DockiotRuntime {
     if (input.category === 'camera' && input.sourceType === 'virtual') {
       throw new Error('Escolha um tipo de fonte de vídeo para a câmera')
     }
+    if (input.sourceType === 'roku' && input.category !== 'media') {
+      throw new Error('O Roku deve usar a categoria Mídia')
+    }
+    if (input.category === 'media' && input.sourceType !== 'roku') {
+      throw new Error('A categoria Mídia é suportada apenas para Roku nesta versão')
+    }
 
     let streamUrl = input.streamUrl?.trim() || null
     let username = input.username?.trim() || null
@@ -443,10 +463,17 @@ export class DockiotRuntime {
     if (
       (input.sourceType === 'rtsp' ||
         input.sourceType === 'mjpeg' ||
-        input.sourceType === 'virtual') &&
+        input.sourceType === 'virtual' ||
+        input.sourceType === 'roku') &&
       !host
     ) {
       throw new Error('Informe o endereço do dispositivo')
+    }
+
+    if (input.sourceType === 'roku') {
+      streamUrl = null
+      username = null
+      port = port ?? ROKU_ECP_PORT
     }
 
     const password = input.clearPassword
@@ -477,6 +504,7 @@ export class DockiotRuntime {
     this.monitor.sync()
     this.events.sync()
     this.tuyaLocal.sync()
+    this.roku.sync()
     this.broadcastDevices()
     return this.toPublicDevice(stored)
   }
@@ -493,6 +521,7 @@ export class DockiotRuntime {
     this.monitor.refreshDevice(id)
     this.events.sync()
     this.tuyaLocal.sync()
+    this.roku.sync()
     this.broadcastDevices()
     return this.toPublicDevice(updated)
   }
@@ -506,6 +535,7 @@ export class DockiotRuntime {
     this.monitor.sync()
     this.events.sync()
     this.tuyaLocal.sync()
+    this.roku.sync()
     this.broadcastDevices()
   }
 
@@ -519,6 +549,7 @@ export class DockiotRuntime {
     this.monitor.sync()
     this.events.sync()
     this.tuyaLocal.sync()
+    this.roku.sync()
     this.broadcastDevices()
     return removed
   }
@@ -533,6 +564,7 @@ export class DockiotRuntime {
     this.monitor.sync()
     this.events.sync()
     this.tuyaLocal.sync()
+    this.roku.sync()
     this.broadcastDevices()
     return inserted
   }
@@ -556,6 +588,17 @@ export class DockiotRuntime {
   async commandDevice(id: string, command: DeviceCommand): Promise<Device> {
     const device = this.devicesRepo.get(id)
     if (!device) throw new Error('Dispositivo não encontrado')
+
+    if (device.sourceType === 'roku') {
+      if (command.type === 'roku-key') {
+        await this.roku.keypress(id, command.key)
+      } else if (command.type === 'roku-launch') {
+        await this.roku.launch(id, command.appId)
+      } else {
+        throw new Error('Comando não suportado para o Roku')
+      }
+      return this.toPublicDevice(this.devicesRepo.get(id) as StoredDevice)
+    }
 
     if (device.sourceType === 'tuya') {
       if (command.type === 'set-power') {
@@ -584,6 +627,10 @@ export class DockiotRuntime {
     if (device.isDemo) {
       return { ok: true, latencyMs: 12, message: 'Dispositivo de demonstração ativo' }
     }
+    if (device.sourceType === 'roku') {
+      const result = await this.roku.probeDevice(id)
+      return { ok: result.ok, latencyMs: result.latencyMs, message: result.message }
+    }
     const endpoint = endpointForInput({
       host: device.host,
       port: device.port,
@@ -600,6 +647,22 @@ export class DockiotRuntime {
     if (!endpoint)
       return { ok: false, latencyMs: null, message: 'Informe o endereço do dispositivo' }
     return testEndpoint(endpoint.host, endpoint.port)
+  }
+
+  getRokuInfo(id: string): Promise<RokuDeviceInfo> {
+    return this.roku.info(id)
+  }
+
+  getRokuApps(id: string): Promise<RokuApp[]> {
+    return this.roku.apps(id)
+  }
+
+  probeRoku(input: { host: string; port?: number | null }): Promise<RokuProbeResult> {
+    return this.roku.probeHost(input.host.trim(), input.port ?? ROKU_ECP_PORT)
+  }
+
+  discoverRoku(): Promise<RokuDiscoveryResult[]> {
+    return this.roku.discover()
   }
 
   async startStream(deviceId: string): Promise<StreamSession> {
@@ -908,6 +971,7 @@ export class DockiotRuntime {
     this.discovery.stop()
     this.events.stop()
     this.tuyaLocal.stop()
+    this.roku.stop()
     globalShortcut.unregisterAll()
     this.engine.stop()
     closeDatabase()

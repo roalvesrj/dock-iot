@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, reactive, shallowRef, watch } from 'vue'
-import { BellRing, Cable, Cloud, Pencil, PlugZap, Radio, X } from '@lucide/vue'
+import { BellRing, Cable, Cloud, Pencil, PlugZap, Radar, Radio, Tv, X } from '@lucide/vue'
 import ToggleSwitch from '../ToggleSwitch.vue'
 import type { Device, DeviceCategory, DeviceInput, SourceType } from '@shared/types'
 import { CATEGORY_LABELS } from '@shared/constants'
@@ -22,6 +22,7 @@ const { push } = useToast()
 
 const saving = shallowRef(false)
 const testing = shallowRef(false)
+const rokuSearching = shallowRef(false)
 const saveError = shallowRef<string | null>(null)
 
 const form = reactive({
@@ -45,6 +46,7 @@ const isEditing = computed(() => Boolean(props.device))
 const isDemo = computed(() => Boolean(props.device?.isDemo))
 const isTuya = computed(() => props.device?.sourceType === 'tuya')
 const isCamera = computed(() => form.category === 'camera')
+const isRoku = computed(() => form.sourceType === 'roku')
 const hasStoredPassword = computed(() => Boolean(props.device?.hasPassword))
 const isUnifiLink = computed(() => form.streamUrl.toLowerCase().includes('enablesrtp'))
 
@@ -95,11 +97,11 @@ function resetForm(): void {
   form.name = ''
   form.location = ''
   form.category = category
-  form.sourceType = category === 'camera' ? 'rtsp' : 'virtual'
+  form.sourceType = category === 'camera' ? 'rtsp' : category === 'media' ? 'roku' : 'virtual'
   form.streamUrl = ''
   form.snapshotUrl = ''
   form.host = ''
-  form.port = ''
+  form.port = category === 'media' ? '8060' : ''
   form.username = ''
   form.password = ''
   form.clearPassword = false
@@ -120,6 +122,14 @@ function handleCategoryChange(value: unknown): void {
   const category = value as DeviceCategory
   if (!category) return
   form.category = category
+  if (category === 'media') {
+    form.sourceType = 'roku'
+    form.streamUrl = ''
+    form.snapshotUrl = ''
+    if (!form.port.trim()) form.port = '8060'
+    return
+  }
+  if (form.sourceType === 'roku') form.sourceType = 'virtual'
   if (category !== 'camera') {
     form.sourceType = 'virtual'
     form.streamUrl = ''
@@ -208,6 +218,33 @@ const portValue = computed({
   }
 })
 
+async function searchRoku(): Promise<void> {
+  if (rokuSearching.value) return
+  rokuSearching.value = true
+  try {
+    const results = await window.dockiot.roku.discover()
+    if (!results.length) {
+      push('Nenhum Roku encontrado na rede local', 'info')
+      return
+    }
+    const first = results[0]
+    form.host = first.host
+    form.port = String(first.port)
+    if (!form.name.trim()) form.name = first.info.name
+    if (!form.location.trim()) form.location = first.info.name
+    push(
+      results.length === 1
+        ? `Roku encontrado: ${first.info.name}`
+        : `${results.length} Rokus encontrados; usando ${first.info.name}`,
+      'success'
+    )
+  } catch (error) {
+    push(error instanceof Error ? error.message : 'Falha ao procurar o Roku', 'error')
+  } finally {
+    rokuSearching.value = false
+  }
+}
+
 async function testConnection(): Promise<void> {
   if (testing.value) return
   testing.value = true
@@ -215,6 +252,20 @@ async function testConnection(): Promise<void> {
   try {
     if (isDemo.value) {
       push('Demonstração sempre disponível', 'success')
+      return
+    }
+
+    if (isRoku.value) {
+      const host = form.host.trim()
+      if (!host) {
+        push('Informe o IP do Roku', 'error')
+        return
+      }
+      const result = await window.dockiot.roku.probe({
+        host,
+        port: form.port.trim() ? Number(form.port) : 8060
+      })
+      push(result.message, result.ok ? 'success' : 'error')
       return
     }
 
@@ -266,7 +317,9 @@ async function save(): Promise<void> {
             ? 'tuya'
             : form.category === 'camera'
               ? form.sourceType
-              : 'virtual',
+              : form.category === 'media'
+                ? 'roku'
+                : 'virtual',
           streamUrl:
             !isTuya.value && form.category === 'camera' ? form.streamUrl.trim() || null : null,
           snapshotUrl:
@@ -274,7 +327,13 @@ async function save(): Promise<void> {
               ? form.snapshotUrl.trim() || null
               : null,
           host: isTuya.value ? (device?.host ?? null) : form.host.trim() || null,
-          port: isTuya.value ? (device?.port ?? null) : form.port.trim() ? Number(form.port) : null,
+          port: isTuya.value
+            ? (device?.port ?? null)
+            : form.port.trim()
+              ? Number(form.port)
+              : form.category === 'media'
+                ? 8060
+                : null,
           username: isTuya.value ? (device?.username ?? null) : form.username.trim() || null,
           password: isTuya.value ? undefined : form.password || undefined,
           clearPassword: isTuya.value ? false : form.clearPassword,
@@ -351,7 +410,7 @@ async function save(): Promise<void> {
         </div>
 
         <template v-if="!isDemo">
-          <div class="field-grid">
+          <div class="field-grid field-grid-one">
             <div>
               <label class="field-label" for="device-category">Categoria</label>
               <VSelect
@@ -360,16 +419,6 @@ async function save(): Promise<void> {
                 :items="categoryItems"
                 :disabled="saving"
                 @update:model-value="handleCategoryChange"
-              />
-            </div>
-            <div v-if="!isCamera">
-              <label class="field-label" for="device-port">Porta (opcional)</label>
-              <VTextField
-                id="device-port"
-                v-model="form.port"
-                placeholder="80"
-                inputmode="numeric"
-                :disabled="saving"
               />
             </div>
           </div>
@@ -530,27 +579,53 @@ async function save(): Promise<void> {
               </span>
             </div>
             <template v-else>
+              <div v-if="isRoku" class="inline-note media-note">
+                <Tv :size="13" :stroke-width="1.9" />
+                <span>
+                  Roku via ECP na porta 8060. Para controle remoto e lista de apps, ative
+                  <strong
+                    >Settings → System → Advanced system settings → Control by mobile apps → Network
+                    access → Default</strong
+                  >
+                  no Roku.
+                </span>
+              </div>
               <label class="field-label" for="device-host">Endereço do dispositivo</label>
               <VTextField
                 id="device-host"
                 v-model="hostValue"
-                placeholder="192.168.1.20 ou nome.local"
+                :placeholder="isRoku ? '192.168.0.31' : '192.168.1.20 ou nome.local'"
                 class="mono-field"
                 :disabled="saving"
                 autocomplete="off"
                 spellcheck="false"
               />
               <p class="field-hint">
-                O DockIoT abre uma conexão TCP nesta porta para indicar disponibilidade. Integrações
-                específicas de sensores, luzes e clima chegam nas próximas versões.
+                <template v-if="isRoku">
+                  O DockIoT fala diretamente com o Roku na rede local, sem nuvem e sem senha.
+                </template>
+                <template v-else>
+                  O DockIoT abre uma conexão TCP nesta porta para indicar disponibilidade.
+                  Integrações específicas de sensores, luzes e clima chegam nas próximas versões.
+                </template>
               </p>
+              <button
+                v-if="isRoku"
+                type="button"
+                class="btn sm"
+                :disabled="saving || rokuSearching"
+                @click="searchRoku"
+              >
+                <Radar :size="12" :stroke-width="1.9" />
+                {{ rokuSearching ? 'Procurando…' : 'Procurar Roku na rede' }}
+              </button>
               <div v-if="!isCamera" class="field-grid">
                 <div>
                   <label class="field-label" for="device-port-2">Porta</label>
                   <VTextField
                     id="device-port-2"
                     v-model="portValue"
-                    placeholder="80"
+                    :placeholder="isRoku ? '8060' : '80'"
                     inputmode="numeric"
                     :disabled="saving"
                   />
@@ -621,6 +696,10 @@ async function save(): Promise<void> {
 
 .field-grid .field-label {
   margin-top: 13px;
+}
+
+.field-grid-one {
+  grid-template-columns: 1fr;
 }
 
 .mono-field :deep(input) {

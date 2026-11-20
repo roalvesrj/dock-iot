@@ -11,6 +11,10 @@ import type {
   DiscoveryState,
   OnvifCredentials,
   OnvifProfilesResult,
+  RokuApp,
+  RokuDeviceInfo,
+  RokuDiscoveryResult,
+  RokuProbeResult,
   ShortcutState,
   StreamSession,
   TuyaCloudStatus,
@@ -76,6 +80,12 @@ const api: DockiotApi = {
     profiles: (input: { xaddr: string; credentials: OnvifCredentials }) =>
       invoke<OnvifProfilesResult>('discovery:profiles', input),
     onChanged: (listener) => subscribe('discovery:state', listener)
+  },
+  roku: {
+    info: (deviceId: string) => invoke<RokuDeviceInfo>('roku:info', { id: deviceId }),
+    apps: (deviceId: string) => invoke<RokuApp[]>('roku:apps', { id: deviceId }),
+    probe: (input) => invoke<RokuProbeResult>('roku:probe', input),
+    discover: () => invoke<RokuDiscoveryResult[]>('roku:discover')
   },
   streams: {
     start: (deviceId: string) => invoke<StreamSession>('streams:start', { id: deviceId }),

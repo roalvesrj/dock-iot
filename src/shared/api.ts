@@ -12,6 +12,10 @@ import type {
   DiscoveryState,
   OnvifCredentials,
   OnvifProfilesResult,
+  RokuApp,
+  RokuDeviceInfo,
+  RokuDiscoveryResult,
+  RokuProbeResult,
   SettingsTarget,
   ShortcutState,
   StreamSession,
@@ -103,6 +107,12 @@ export interface DockiotApi {
       profileToken?: string
     }) => Promise<OnvifProfilesResult>
     onChanged: (listener: (state: DiscoveryState) => void) => Unsubscribe
+  }
+  roku: {
+    info: (deviceId: string) => Promise<RokuDeviceInfo>
+    apps: (deviceId: string) => Promise<RokuApp[]>
+    probe: (input: { host: string; port?: number | null }) => Promise<RokuProbeResult>
+    discover: () => Promise<RokuDiscoveryResult[]>
   }
   streams: {
     start: (deviceId: string) => Promise<StreamSession>

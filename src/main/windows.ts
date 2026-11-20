@@ -35,6 +35,8 @@ const NETWORK_WIDTH = 260
 const NETWORK_HEIGHT = 140
 const NETWORK_FULL_WIDTH = 360
 const NETWORK_FULL_HEIGHT = 230
+const MEDIA_WIDTH = 380
+const MEDIA_HEIGHT = 460
 const DEVICE_GAP = 16
 
 function intersectionArea(a: Rect, b: Rect): number {
@@ -333,8 +335,9 @@ export class WindowManager {
     const layout = this.deps.layouts.get(device.id)
     if (!layout || layout.width === null || layout.height === null) return null
 
-    const storedWidth = Math.max(device.category === 'camera' ? 360 : 240, layout.width)
-    const storedHeight = Math.max(device.category === 'camera' ? 280 : 100, layout.height)
+    const minimum = this.minimumSize(device)
+    const storedWidth = Math.max(minimum.width, layout.width)
+    const storedHeight = Math.max(minimum.height, layout.height)
     const camera = device.category === 'camera' ? this.cameraSize() : null
 
     // Janelas não-câmera no tamanho antigo (440×400) passam a usar o layout
@@ -393,11 +396,12 @@ export class WindowManager {
       options?.forceBounds ??
       this.storedBounds(device) ??
       this.deviceDefaultBounds(this.deviceWindows.size, device)
+    const minimum = this.minimumSize(device)
 
     const window = new BrowserWindow({
       ...bounds,
-      minWidth: device.category === 'camera' ? 360 : 240,
-      minHeight: device.category === 'camera' ? 280 : 100,
+      minWidth: minimum.width,
+      minHeight: minimum.height,
       frame: false,
       transparent: process.platform !== 'linux',
       backgroundColor: process.platform === 'linux' ? '#0b0f15' : '#00000000',
@@ -569,7 +573,16 @@ export class WindowManager {
         ? { width: NETWORK_FULL_WIDTH, height: NETWORK_FULL_HEIGHT }
         : { width: NETWORK_WIDTH, height: NETWORK_HEIGHT }
     }
+    if (device.category === 'media') {
+      return { width: MEDIA_WIDTH, height: MEDIA_HEIGHT }
+    }
     return { width: PANEL_WIDTH, height: PANEL_HEIGHT }
+  }
+
+  private minimumSize(device: StoredDevice): { width: number; height: number } {
+    if (device.category === 'camera') return { width: 360, height: 280 }
+    if (device.category === 'media') return { width: 320, height: 340 }
+    return { width: 240, height: 100 }
   }
 
   private cameraSize(): { width: number; height: number } {
@@ -699,8 +712,9 @@ export class WindowManager {
     if (!window || window.isDestroyed()) return
 
     const device = this.deps.listDevices().find((item) => item.id === deviceId)
-    const minWidth = device?.category === 'camera' ? 360 : 240
-    const minHeight = device?.category === 'camera' ? 280 : 100
+    const minimum = device ? this.minimumSize(device) : { width: 240, height: 100 }
+    const minWidth = minimum.width
+    const minHeight = minimum.height
     const map = this.pinnedSizeMap()
     const entry = map[deviceId] ?? {}
 

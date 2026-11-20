@@ -1,4 +1,11 @@
-export const DEVICE_CATEGORIES = ['camera', 'sensor', 'lighting', 'climate', 'network'] as const
+export const DEVICE_CATEGORIES = [
+  'camera',
+  'sensor',
+  'lighting',
+  'climate',
+  'network',
+  'media'
+] as const
 
 export type DeviceCategory = (typeof DEVICE_CATEGORIES)[number]
 
@@ -49,9 +56,72 @@ export interface TuyaSyncResult {
   total: number
 }
 
-export const SOURCE_TYPES = ['demo', 'rtsp', 'mjpeg', 'virtual', 'tuya'] as const
+export const SOURCE_TYPES = ['demo', 'rtsp', 'mjpeg', 'virtual', 'tuya', 'roku'] as const
 
 export type SourceType = (typeof SOURCE_TYPES)[number]
+
+export const ROKU_KEYS = [
+  'Home',
+  'Back',
+  'Select',
+  'Up',
+  'Down',
+  'Left',
+  'Right',
+  'Play',
+  'Pause',
+  'Rev',
+  'Fwd',
+  'Info',
+  'VolumeUp',
+  'VolumeDown',
+  'VolumeMute',
+  'Power'
+] as const
+
+export type RokuKey = (typeof ROKU_KEYS)[number]
+
+export interface RokuApp {
+  id: string
+  name: string
+  version: string | null
+}
+
+export interface RokuDeviceInfo {
+  name: string
+  model: string
+  modelNumber: string | null
+  softwareVersion: string | null
+  resolution: string | null
+  isTv: boolean
+  ecpMode: string | null
+  powerMode: string | null
+  networkType: string | null
+  networkName: string | null
+  activeApp: RokuApp | null
+  latencyMs: number | null
+}
+
+export interface RokuProbeResult {
+  ok: boolean
+  message: string
+  info: RokuDeviceInfo | null
+  latencyMs: number | null
+}
+
+export interface RokuDiscoveryResult {
+  host: string
+  port: number
+  info: RokuDeviceInfo
+}
+
+export interface RokuMetadata {
+  model?: string
+  modelNumber?: string
+  softwareVersion?: string
+  ecpMode?: string
+  isTv?: boolean
+}
 
 export type DemoVariant = 'entrada' | 'jardim' | 'sala' | 'sensor' | 'light' | 'climate' | 'network'
 
@@ -100,6 +170,7 @@ export interface DeviceMetadata {
   transcodeAudio?: boolean
   motionAlerts?: boolean
   tuya?: TuyaDeviceMetadata
+  roku?: RokuMetadata
   [key: string]: unknown
 }
 
@@ -163,6 +234,8 @@ export interface DeviceUpdate extends DeviceInput {
 export type DeviceCommand =
   | { type: 'set-power'; value: boolean }
   | { type: 'set-dp'; dp: number; code?: string; value: boolean | number | string }
+  | { type: 'roku-key'; key: RokuKey }
+  | { type: 'roku-launch'; appId: string }
 
 export interface SettingsTarget {
   tab?: 'devices' | 'discovery' | 'preferences' | 'about' | 'tuya'

@@ -1,0 +1,547 @@
+<script setup lang="ts">
+import { computed, onMounted, shallowRef, watch } from 'vue'
+import {
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  ChevronUp,
+  FastForward,
+  Home,
+  Info,
+  Pause,
+  Play,
+  RefreshCw,
+  Rewind,
+  Tv,
+  Undo2
+} from '@lucide/vue'
+import type { Device, RokuApp, RokuDeviceInfo, RokuKey } from '@shared/types'
+import { deviceAddress, statusText } from '../../utils/device'
+import StatusDot from '../StatusDot.vue'
+
+const props = defineProps<{ device: Device }>()
+
+const info = shallowRef<RokuDeviceInfo | null>(null)
+const apps = shallowRef<RokuApp[]>([])
+const appsError = shallowRef<string | null>(null)
+const error = shallowRef<string | null>(null)
+const loading = shallowRef(true)
+const busy = shallowRef<string | null>(null)
+const selectedApp = shallowRef('')
+
+const dotState = computed(() =>
+  props.device.status.online === true
+    ? 'online'
+    : props.device.status.online === false
+      ? 'offline'
+      : 'pending'
+)
+
+const telemetryApp = computed(() => {
+  const value = props.device.telemetry?.values.rokuApp
+  return typeof value === 'string' && value ? value : null
+})
+const currentApp = computed(
+  () => telemetryApp.value ?? info.value?.activeApp?.name ?? 'Tela inicial'
+)
+const ecpMode = computed(() => {
+  const value = props.device.telemetry?.values.rokuMode
+  if (typeof value === 'string' && value) return value
+  return info.value?.ecpMode ?? null
+})
+const limited = computed(() => ecpMode.value === 'limited')
+const isTv = computed(() => info.value?.isTv === true)
+
+function messageFor(reason: unknown, fallback: string): string {
+  return reason instanceof Error ? reason.message : fallback
+}
+
+async function loadInfo(): Promise<void> {
+  try {
+    info.value = await window.dockiot.roku.info(props.device.id)
+    error.value = null
+  } catch (reason) {
+    error.value = messageFor(reason, 'Não foi possível ler o Roku')
+  }
+}
+
+async function loadApps(): Promise<void> {
+  try {
+    apps.value = await window.dockiot.roku.apps(props.device.id)
+    selectedApp.value = apps.value[0]?.id ?? ''
+    appsError.value = null
+  } catch (reason) {
+    apps.value = []
+    appsError.value = messageFor(reason, 'Não foi possível listar os apps do Roku')
+  }
+}
+
+async function refresh(): Promise<void> {
+  loading.value = true
+  try {
+    await Promise.all([loadInfo(), loadApps()])
+  } finally {
+    loading.value = false
+  }
+}
+
+async function sendKey(key: RokuKey): Promise<void> {
+  if (busy.value) return
+  busy.value = key
+  error.value = null
+  try {
+    await window.dockiot.devices.command(props.device.id, { type: 'roku-key', key })
+    setTimeout(() => void loadInfo(), 500)
+  } catch (reason) {
+    error.value = messageFor(reason, 'Não foi possível enviar a tecla')
+  } finally {
+    busy.value = null
+  }
+}
+
+async function launch(): Promise<void> {
+  if (!selectedApp.value || busy.value) return
+  busy.value = 'launch'
+  error.value = null
+  try {
+    await window.dockiot.devices.command(props.device.id, {
+      type: 'roku-launch',
+      appId: selectedApp.value
+    })
+    setTimeout(() => void loadInfo(), 700)
+  } catch (reason) {
+    error.value = messageFor(reason, 'Não foi possível abrir o app')
+  } finally {
+    busy.value = null
+  }
+}
+
+onMounted(() => {
+  void refresh()
+})
+
+watch(
+  () => props.device.telemetry?.values.rokuMode,
+  (mode, previous) => {
+    if (previous === 'limited' && mode !== 'limited') {
+      appsError.value = null
+      void loadApps()
+    }
+  }
+)
+</script>
+
+<template>
+  <div class="media-panel">
+    <header class="media-head">
+      <span class="media-icon" aria-hidden="true">
+        <Tv :size="16" :stroke-width="1.9" />
+      </span>
+      <div class="media-copy">
+        <span class="media-name">{{ info?.name ?? device.name }}</span>
+        <span class="media-meta mono">
+          {{ info?.model ?? 'Roku' }}
+          <template v-if="info?.softwareVersion"> · v{{ info.softwareVersion }}</template>
+        </span>
+      </div>
+      <span class="media-status">
+        <StatusDot :state="dotState" :size="6" :label="statusText(device.status)" />
+        {{ statusText(device.status) }}
+      </span>
+    </header>
+
+    <div class="active-app">
+      <span class="active-label">Agora</span>
+      <span class="active-name">{{ currentApp }}</span>
+      <span v-if="limited" class="mode-pill">Limited</span>
+    </div>
+
+    <div v-if="limited" class="media-note is-warn" role="status">
+      Controle bloqueado pelo modo Limited. No Roku, ative
+      <strong
+        >Settings → System → Advanced system settings → Control by mobile apps → Network access →
+        Default</strong
+      >.
+    </div>
+
+    <div v-if="error" class="media-note is-error" role="alert">{{ error }}</div>
+
+    <div class="remote" role="group" aria-label="Controle remoto do Roku">
+      <button type="button" class="key" :disabled="Boolean(busy)" @click="sendKey('Home')">
+        <Home :size="14" :stroke-width="2" />
+        <span>Home</span>
+      </button>
+      <button
+        type="button"
+        class="key"
+        aria-label="Acima"
+        :disabled="Boolean(busy)"
+        @click="sendKey('Up')"
+      >
+        <ChevronUp :size="16" :stroke-width="2.2" />
+      </button>
+      <button
+        type="button"
+        class="key"
+        aria-label="Voltar"
+        :disabled="Boolean(busy)"
+        @click="sendKey('Back')"
+      >
+        <Undo2 :size="14" :stroke-width="2" />
+        <span>Voltar</span>
+      </button>
+
+      <button
+        type="button"
+        class="key"
+        aria-label="Esquerda"
+        :disabled="Boolean(busy)"
+        @click="sendKey('Left')"
+      >
+        <ChevronLeft :size="16" :stroke-width="2.2" />
+      </button>
+      <button type="button" class="key key-ok" :disabled="Boolean(busy)" @click="sendKey('Select')">
+        OK
+      </button>
+      <button
+        type="button"
+        class="key"
+        aria-label="Direita"
+        :disabled="Boolean(busy)"
+        @click="sendKey('Right')"
+      >
+        <ChevronRight :size="16" :stroke-width="2.2" />
+      </button>
+
+      <button
+        type="button"
+        class="key"
+        aria-label="Retroceder"
+        :disabled="Boolean(busy)"
+        @click="sendKey('Rev')"
+      >
+        <Rewind :size="14" :stroke-width="2" />
+      </button>
+      <button
+        type="button"
+        class="key"
+        aria-label="Abaixo"
+        :disabled="Boolean(busy)"
+        @click="sendKey('Down')"
+      >
+        <ChevronDown :size="16" :stroke-width="2.2" />
+      </button>
+      <button
+        type="button"
+        class="key"
+        aria-label="Avançar"
+        :disabled="Boolean(busy)"
+        @click="sendKey('Fwd')"
+      >
+        <FastForward :size="14" :stroke-width="2" />
+      </button>
+
+      <button
+        type="button"
+        class="key"
+        aria-label="Reproduzir"
+        :disabled="Boolean(busy)"
+        @click="sendKey('Play')"
+      >
+        <Play :size="14" :stroke-width="2" />
+      </button>
+      <button
+        type="button"
+        class="key"
+        title="Informações"
+        :disabled="Boolean(busy)"
+        @click="sendKey('Info')"
+      >
+        <Info :size="14" :stroke-width="2" />
+        <span>Info</span>
+      </button>
+      <button
+        type="button"
+        class="key"
+        aria-label="Pausar"
+        :disabled="Boolean(busy)"
+        @click="sendKey('Pause')"
+      >
+        <Pause :size="14" :stroke-width="2" />
+      </button>
+    </div>
+
+    <div v-if="isTv" class="volume" role="group" aria-label="Volume da TV">
+      <button type="button" class="key" :disabled="Boolean(busy)" @click="sendKey('VolumeDown')">
+        Vol −
+      </button>
+      <button type="button" class="key" :disabled="Boolean(busy)" @click="sendKey('VolumeMute')">
+        Mudo
+      </button>
+      <button type="button" class="key" :disabled="Boolean(busy)" @click="sendKey('VolumeUp')">
+        Vol +
+      </button>
+    </div>
+
+    <div v-if="apps.length" class="apps">
+      <label class="field-label" for="roku-app">Abrir app</label>
+      <div class="apps-row">
+        <select id="roku-app" v-model="selectedApp" class="app-select" :disabled="Boolean(busy)">
+          <option v-for="app in apps" :key="app.id" :value="app.id">
+            {{ app.name }}
+          </option>
+        </select>
+        <button
+          type="button"
+          class="btn primary"
+          :disabled="!selectedApp || Boolean(busy)"
+          @click="launch"
+        >
+          Abrir
+        </button>
+      </div>
+    </div>
+    <p v-else-if="appsError && !limited" class="media-foot">{{ appsError }}</p>
+    <p v-else-if="loading" class="media-foot">Lendo apps…</p>
+
+    <footer class="media-foot">
+      <span class="mono">{{ deviceAddress(device) }}</span>
+      <button type="button" class="text-action" :disabled="loading" @click="refresh">
+        <RefreshCw :size="11" :stroke-width="2" />
+        Atualizar
+      </button>
+    </footer>
+  </div>
+</template>
+
+<style scoped>
+.media-panel {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  overflow: hidden;
+}
+
+.media-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.media-icon {
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+  color: #ffb08c;
+  background: rgba(255, 138, 92, 0.1);
+  border: 1px solid rgba(255, 138, 92, 0.22);
+  flex: none;
+}
+
+.media-copy {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.media-name {
+  font-size: 12.5px;
+  font-weight: 650;
+  color: var(--d-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.media-meta,
+.media-status {
+  font-size: 9px;
+  color: var(--d-faint);
+  white-space: nowrap;
+}
+
+.media-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.active-app {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 7px 9px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid var(--d-line);
+}
+
+.active-label {
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--d-faint);
+  flex: none;
+}
+
+.active-name {
+  min-width: 0;
+  flex: 1;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--d-text-soft);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mode-pill {
+  flex: none;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 8px;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--d-warn);
+  background: rgba(244, 185, 79, 0.1);
+  border: 1px solid rgba(244, 185, 79, 0.25);
+}
+
+.media-note {
+  padding: 6px 8px;
+  border-radius: 8px;
+  font-size: 9px;
+  line-height: 1.4;
+}
+
+.media-note.is-warn {
+  color: var(--d-warn);
+  background: rgba(244, 185, 79, 0.08);
+  border: 1px solid rgba(244, 185, 79, 0.2);
+}
+
+.media-note.is-error {
+  color: var(--d-danger);
+  background: rgba(255, 122, 122, 0.08);
+  border: 1px solid rgba(255, 122, 122, 0.2);
+}
+
+.remote {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
+}
+
+.volume {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
+}
+
+.key {
+  min-height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  border-radius: 8px;
+  border: 1px solid var(--d-line);
+  background: rgba(255, 255, 255, 0.035);
+  color: var(--d-text-soft);
+  font-size: 9.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color 140ms ease,
+    color 140ms ease,
+    border-color 140ms ease;
+}
+
+.key:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.075);
+  color: var(--d-text);
+}
+
+.key:focus-visible {
+  outline: 2px solid var(--d-accent);
+  outline-offset: 1px;
+}
+
+.key:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.key-ok {
+  color: #08100f;
+  background: var(--d-accent);
+  border-color: var(--d-accent);
+  font-weight: 750;
+}
+
+.key-ok:hover:not(:disabled) {
+  color: #08100f;
+  background: color-mix(in srgb, var(--d-accent) 88%, white);
+}
+
+.apps {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.apps-row {
+  display: flex;
+  gap: 5px;
+}
+
+.app-select {
+  min-width: 0;
+  flex: 1;
+  height: 30px;
+  padding: 0 8px;
+  border-radius: 8px;
+  border: 1px solid var(--d-line);
+  background: #0d141c;
+  color: var(--d-text-soft);
+  font-size: 10px;
+}
+
+.app-select:focus-visible {
+  outline: 2px solid var(--d-accent);
+  outline-offset: 1px;
+}
+
+.media-foot {
+  margin-top: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 8.5px;
+  color: var(--d-faint);
+}
+
+.text-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 0;
+  background: transparent;
+  color: var(--d-muted);
+  font-size: 9px;
+  cursor: pointer;
+}
+
+.text-action:hover {
+  color: var(--d-text);
+}
+</style>
