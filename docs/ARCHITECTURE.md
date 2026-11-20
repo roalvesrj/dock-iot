@@ -312,7 +312,7 @@ A categoria `media` usa o **Roku ECP** em HTTP na porta 8060. O `RokuService` ma
 
 Comandos usam `POST /keypress/<tecla>` e `POST /launch/<appId>`. A lista de apps vem de `GET /query/apps`. O modo **Limited** do Roku retorna 403 para apps/keypress/launch; o serviço traduz para uma mensagem que explica como mudar para **Default**. O modo **Disabled** derruba o ECP e o dispositivo fica offline.
 
-O host é validado como IPv4 privado ou nome `.local` antes de qualquer requisição. A descoberta (`/roku/discover`) varre a sub-rede privada em TCP 8060 e confirma com `device-info`; o cadastro manual por IP é o fallback. A janela usa `MediaPanel` (380×460), com controle remoto, app ativo, seletor de apps e rodapé de endereço/atualização.
+O host é validado como IPv4 privado ou nome `.local` antes de qualquer requisição. A descoberta (`/roku/discover`) varre a sub-rede privada em TCP 8060 e confirma com `device-info`; o cadastro manual por IP é o fallback. A janela usa `MediaPanel` (380×460), com controle remoto, app ativo, seletor de apps e rodapé de endereço/atualização. Quando o Roku fica offline, o painel esconde o controle e os apps e mostra um estado “Roku desligado”. A aba **Descoberta** executa ONVIF, Roku e Tuya em paralelo.
 
 ## Monitoramento
 

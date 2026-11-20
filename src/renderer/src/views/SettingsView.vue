@@ -67,7 +67,7 @@ const pageCopy = computed(() => {
     case 'discovery':
       return {
         title: 'Descoberta',
-        subtitle: 'Encontre câmeras ONVIF e dispositivos Roku automaticamente na rede local.'
+        subtitle: 'Encontre câmeras ONVIF, Rokus e dispositivos Tuya automaticamente na rede local.'
       }
     case 'tuya':
       return {
@@ -94,7 +94,7 @@ const metaLabel = computed(() => {
     case 'devices':
       return `${devices.value.length} ${devices.value.length === 1 ? 'dispositivo' : 'dispositivos'}`
     case 'discovery':
-      return 'ONVIF · Roku ECP'
+      return 'ONVIF · Roku · Tuya'
     case 'tuya':
       return 'Nuvem só para sincronizar'
     case 'preferences':

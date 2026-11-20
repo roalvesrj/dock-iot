@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, shallowRef } from 'vue'
-import { Cable, Radar, ScanSearch, Square, Tv, Wifi, WifiOff } from '@lucide/vue'
+import { Cable, Cloud, Radar, ScanSearch, Square, Tv, Wifi, WifiOff } from '@lucide/vue'
 import type {
   Device,
   DiscoveryState,
   OnvifDiscoveryResult,
   RokuDiscoveryResult,
-  SettingsTarget
+  SettingsTarget,
+  TuyaLanDevice
 } from '@shared/types'
 import { useToast } from '../../composables/useToast'
 import OnvifSetupDialog from './OnvifSetupDialog.vue'
@@ -27,13 +28,19 @@ const busy = shallowRef(false)
 const rokuScanning = shallowRef(false)
 const rokuResults = shallowRef<RokuDiscoveryResult[]>([])
 const rokuError = shallowRef<string | null>(null)
+const tuyaScanning = shallowRef(false)
+const tuyaResults = shallowRef<TuyaLanDevice[]>([])
+const tuyaError = shallowRef<string | null>(null)
 const existingRokuHosts = shallowRef<Set<string>>(new Set())
+const existingTuyaIds = shallowRef<Set<string>>(new Set())
 const addingHost = shallowRef<string | null>(null)
 let scanToken = 0
 
-const scanning = computed(() => props.state.scanning || rokuScanning.value)
+const scanning = computed(() => props.state.scanning || rokuScanning.value || tuyaScanning.value)
 const resultCount = computed(() => props.state.results.length)
 const rokuCount = computed(() => rokuResults.value.length)
+const tuyaCount = computed(() => tuyaResults.value.length)
+const totalCount = computed(() => resultCount.value + rokuCount.value + tuyaCount.value)
 
 async function scanRoku(): Promise<void> {
   const token = ++scanToken
@@ -51,11 +58,28 @@ async function scanRoku(): Promise<void> {
   }
 }
 
+async function scanTuya(): Promise<void> {
+  const token = scanToken
+  tuyaScanning.value = true
+  tuyaError.value = null
+  try {
+    const results = await window.dockiot.tuya.discoverLan()
+    if (token !== scanToken) return
+    tuyaResults.value = results
+  } catch (error) {
+    if (token !== scanToken) return
+    tuyaError.value = error instanceof Error ? error.message : 'Falha ao procurar Tuya'
+  } finally {
+    if (token === scanToken) tuyaScanning.value = false
+  }
+}
+
 async function start(): Promise<void> {
   if (busy.value || scanning.value) return
   busy.value = true
   try {
     void scanRoku()
+    void scanTuya()
     await window.dockiot.discovery.start()
   } catch (error) {
     push(error instanceof Error ? error.message : 'Não foi possível iniciar a busca', 'error')
@@ -67,6 +91,7 @@ async function start(): Promise<void> {
 async function stop(): Promise<void> {
   scanToken += 1
   rokuScanning.value = false
+  tuyaScanning.value = false
   try {
     await window.dockiot.discovery.stop()
   } catch {
@@ -106,7 +131,7 @@ async function addRoku(result: RokuDiscoveryResult): Promise<void> {
   }
 }
 
-async function loadExistingRoku(): Promise<void> {
+async function loadExistingDevices(): Promise<void> {
   try {
     const devices = await window.dockiot.devices.list()
     existingRokuHosts.value = new Set(
@@ -115,13 +140,23 @@ async function loadExistingRoku(): Promise<void> {
         .map((device) => device.host)
         .filter((host): host is string => Boolean(host))
     )
+    existingTuyaIds.value = new Set(
+      devices
+        .map((device) => device.metadata.tuya?.deviceId)
+        .filter((id): id is string => Boolean(id))
+    )
   } catch {
     // lista indisponível: permite adicionar mesmo assim
   }
 }
 
+function maskId(id: string): string {
+  if (id.length <= 10) return id
+  return `${id.slice(0, 6)}…${id.slice(-4)}`
+}
+
 onMounted(() => {
-  void loadExistingRoku()
+  void loadExistingDevices()
 })
 </script>
 
@@ -139,13 +174,13 @@ onMounted(() => {
 
       <div class="scan-copy">
         <span class="scan-title">
-          {{ scanning ? 'Procurando câmeras ONVIF e Roku…' : 'Descoberta na rede local' }}
+          {{ scanning ? 'Procurando ONVIF, Roku e Tuya…' : 'Descoberta na rede local' }}
         </span>
         <span class="scan-text">
           {{
             scanning
-              ? 'Enviando WS-Discovery (UDP 3702) e consultando Roku ECP (TCP 8060). Isso leva alguns segundos.'
-              : 'O DockIoT procura câmeras ONVIF e dispositivos Roku na rede local, sem enviar nada para a internet.'
+              ? 'WS-Discovery (UDP 3702), Roku ECP (TCP 8060) e Tuya (UDP 6666/6667). Isso leva alguns segundos.'
+              : 'O DockIoT procura tudo o que suporta na rede local: câmeras ONVIF, Rokus e dispositivos Tuya.'
           }}
         </span>
       </div>
@@ -167,6 +202,9 @@ onMounted(() => {
     </div>
     <div v-if="rokuError" class="inline-note is-error scan-error" role="alert">
       {{ rokuError }}
+    </div>
+    <div v-if="tuyaError" class="inline-note is-error scan-error" role="alert">
+      {{ tuyaError }}
     </div>
 
     <div v-if="resultCount > 0" class="results-head">
@@ -230,7 +268,40 @@ onMounted(() => {
       </div>
     </div>
 
-    <div v-if="scanning && resultCount === 0 && rokuCount === 0" class="scan-wait">
+    <div v-if="tuyaCount > 0" class="results-head">
+      <span class="results-title"
+        >{{ tuyaCount }}
+        {{
+          tuyaCount === 1 ? 'dispositivo Tuya encontrado' : 'dispositivos Tuya encontrados'
+        }}</span
+      >
+      <span class="results-meta mono">UDP 6666/6667</span>
+    </div>
+
+    <div v-if="tuyaCount > 0" class="result-list">
+      <div v-for="result in tuyaResults" :key="result.id" class="result-row">
+        <span class="result-icon is-tuya" aria-hidden="true">
+          <Cloud :size="16" :stroke-width="1.8" />
+        </span>
+        <div class="result-copy">
+          <span class="result-name">Dispositivo Tuya</span>
+          <span class="result-detail">{{ result.ip }} · id {{ maskId(result.id) }}</span>
+          <span class="result-xaddr mono">
+            {{
+              existingTuyaIds.has(result.id)
+                ? 'já sincronizado na aba Tuya'
+                : 'importe pela aba Tuya para obter a local key'
+            }}
+          </span>
+        </div>
+        <span v-if="existingTuyaIds.has(result.id)" class="result-added">Já sincronizado</span>
+        <button v-else type="button" class="btn sm" @click="emit('navigate', { tab: 'tuya' })">
+          Abrir Tuya
+        </button>
+      </div>
+    </div>
+
+    <div v-if="scanning && totalCount === 0" class="scan-wait">
       <div class="scan-pulse" aria-hidden="true">
         <span />
         <span />
@@ -244,14 +315,14 @@ onMounted(() => {
     </div>
 
     <div
-      v-else-if="!scanning && resultCount === 0 && rokuCount === 0 && !state.error && !rokuError"
+      v-else-if="!scanning && totalCount === 0 && !state.error && !rokuError && !tuyaError"
       class="empty-block discovery-empty"
     >
       <span class="empty-icon"><WifiOff :size="20" :stroke-width="1.7" /></span>
       <h3 class="empty-title">Nenhuma varredura em andamento</h3>
       <p class="empty-copy">
-        Inicie a descoberta para listar câmeras ONVIF e Rokus. Se sua câmera não suportar descoberta
-        automática, cadastre o endereço RTSP manualmente.
+        Inicie a descoberta para listar câmeras ONVIF, Rokus e dispositivos Tuya. Se sua câmera não
+        suportar descoberta automática, cadastre o endereço RTSP manualmente.
       </p>
       <div class="empty-actions">
         <button type="button" class="btn primary" @click="start">
@@ -275,7 +346,8 @@ onMounted(() => {
         <div>
           <span class="note-title">Sem nuvem</span>
           <span class="note-copy"
-            >A busca usa apenas a rede local: WS-Discovery (UDP 3702) e Roku ECP (TCP 8060).</span
+            >A busca usa apenas a rede local: WS-Discovery (UDP 3702), Roku ECP (TCP 8060) e Tuya
+            (UDP 6666/6667).</span
           >
         </div>
       </div>
@@ -296,6 +368,16 @@ onMounted(() => {
           <span class="note-copy"
             >O Roku é controlado por ECP, sem conta. No modo Limited, o controle fica bloqueado pelo
             próprio aparelho.</span
+          >
+        </div>
+      </div>
+      <div class="note-item">
+        <span class="note-dot" />
+        <div>
+          <span class="note-title">Tuya na rede</span>
+          <span class="note-copy"
+            >A descoberta UDP encontra o IP dos dispositivos Tuya; conecte a conta e sincronize para
+            obter as local keys e controlar.</span
           >
         </div>
       </div>
@@ -466,6 +548,12 @@ onMounted(() => {
   border-color: rgba(255, 138, 92, 0.2);
 }
 
+.result-icon.is-tuya {
+  color: #c3a6ff;
+  background: rgba(195, 166, 255, 0.1);
+  border-color: rgba(195, 166, 255, 0.2);
+}
+
 .result-added {
   flex: none;
   font-size: 9px;
@@ -562,7 +650,7 @@ onMounted(() => {
 
 .discovery-notes {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(2, 1fr);
   gap: 16px;
   margin-top: 26px;
   padding-top: 18px;

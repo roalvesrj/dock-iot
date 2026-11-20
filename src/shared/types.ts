@@ -115,6 +115,11 @@ export interface RokuDiscoveryResult {
   info: RokuDeviceInfo
 }
 
+export interface TuyaLanDevice {
+  id: string
+  ip: string
+}
+
 export interface RokuMetadata {
   model?: string
   modelNumber?: string

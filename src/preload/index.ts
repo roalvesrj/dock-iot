@@ -18,6 +18,7 @@ import type {
   ShortcutState,
   StreamSession,
   TuyaCloudStatus,
+  TuyaLanDevice,
   TuyaSyncResult,
   VideoEngineStatus
 } from '@shared/types'
@@ -71,6 +72,7 @@ const api: DockiotApi = {
     pollLogin: () => invoke<TuyaCloudStatus>('tuya:poll-login'),
     sync: () => invoke<TuyaSyncResult>('tuya:sync'),
     logout: () => invoke<TuyaCloudStatus>('tuya:logout'),
+    discoverLan: () => invoke<TuyaLanDevice[]>('tuya:discover-lan'),
     onStatus: (listener) => subscribe<TuyaCloudStatus>('tuya:status', listener)
   },
   discovery: {

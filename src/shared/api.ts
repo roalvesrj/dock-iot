@@ -21,6 +21,7 @@ import type {
   StreamSession,
   TestConnectionResult,
   TuyaCloudStatus,
+  TuyaLanDevice,
   TuyaSyncResult,
   VideoEngineStatus
 } from './types'
@@ -95,6 +96,7 @@ export interface DockiotApi {
     pollLogin: () => Promise<TuyaCloudStatus>
     sync: () => Promise<TuyaSyncResult>
     logout: () => Promise<TuyaCloudStatus>
+    discoverLan: () => Promise<TuyaLanDevice[]>
     onStatus: (listener: (status: TuyaCloudStatus) => void) => Unsubscribe
   }
   discovery: {

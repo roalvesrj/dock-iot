@@ -148,6 +148,7 @@ export function registerIpc(runtime: DockiotRuntime): void {
   handle('tuya:poll-login', SETTINGS_ROLES, () => runtime.tuya.pollLogin())
   handle('tuya:sync', SETTINGS_ROLES, () => runtime.tuya.sync())
   handle('tuya:logout', SETTINGS_ROLES, () => runtime.tuya.logout())
+  handle('tuya:discover-lan', MANAGE_ROLES, () => runtime.discoverTuyaLan())
 
   handle('discovery:start', SETTINGS_ROLES, () => runtime.startDiscovery())
   handle('discovery:stop', SETTINGS_ROLES, () => runtime.stopDiscovery())

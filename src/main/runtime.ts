@@ -22,6 +22,7 @@ import type {
   ShortcutState,
   StreamSession,
   TestConnectionResult,
+  TuyaLanDevice,
   VideoEngineStatus,
   WindowRole
 } from '@shared/types'
@@ -663,6 +664,13 @@ export class DockiotRuntime {
 
   discoverRoku(): Promise<RokuDiscoveryResult[]> {
     return this.roku.discover()
+  }
+
+  async discoverTuyaLan(): Promise<TuyaLanDevice[]> {
+    const hosts = await this.tuyaLocal.discoverHosts()
+    return [...hosts.entries()]
+      .map(([id, ip]) => ({ id, ip }))
+      .sort((a, b) => a.ip.localeCompare(b.ip, undefined, { numeric: true }))
   }
 
   async startStream(deviceId: string): Promise<StreamSession> {
