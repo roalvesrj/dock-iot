@@ -2,8 +2,15 @@
 import { computed, reactive, shallowRef, watch } from 'vue'
 import { BellRing, Cable, Cloud, Pencil, PlugZap, Radar, Radio, Tv, X } from '@lucide/vue'
 import ToggleSwitch from '../ToggleSwitch.vue'
-import type { Device, DeviceCategory, DeviceInput, SourceType } from '@shared/types'
-import { CATEGORY_LABELS } from '@shared/constants'
+import type {
+  Device,
+  DeviceCategory,
+  DeviceInput,
+  SmartTvProvider,
+  SourceType
+} from '@shared/types'
+import { CATEGORY_LABELS, SMART_TV_PORTS } from '@shared/constants'
+import { SMART_TV_PROVIDERS } from '@shared/types'
 import { CATEGORY_ICONS, categorySingular } from '../../utils/device'
 import { useToast } from '../../composables/useToast'
 
@@ -46,6 +53,7 @@ const isEditing = computed(() => Boolean(props.device))
 const isDemo = computed(() => Boolean(props.device?.isDemo))
 const isTuya = computed(() => props.device?.sourceType === 'tuya')
 const isCamera = computed(() => form.category === 'camera')
+const isMedia = computed(() => form.category === 'media')
 const isRoku = computed(() => form.sourceType === 'roku')
 const hasStoredPassword = computed(() => Boolean(props.device?.hasPassword))
 const isUnifiLink = computed(() => form.streamUrl.toLowerCase().includes('enablesrtp'))
@@ -55,8 +63,36 @@ const categoryItems = (Object.keys(CATEGORY_LABELS) as DeviceCategory[]).map((ca
   value: category
 }))
 
+const smartTvItems = [
+  { title: 'Roku', value: 'roku' },
+  { title: 'Samsung (Tizen)', value: 'samsung' },
+  { title: 'LG (webOS)', value: 'lg' },
+  { title: 'Android TV / Google TV', value: 'androidtv' },
+  { title: 'Apple TV', value: 'appletv' }
+]
+
+const portPlaceholder = computed(() =>
+  isMedia.value ? String(SMART_TV_PORTS[form.sourceType as SmartTvProvider] ?? 8060) : '80'
+)
+
+const tvProviderLabel = computed(() => {
+  switch (form.sourceType) {
+    case 'samsung':
+      return 'Samsung'
+    case 'lg':
+      return 'LG'
+    case 'appletv':
+      return 'Apple TV'
+    case 'roku':
+      return 'Roku'
+    default:
+      return 'Android TV'
+  }
+})
+
 const dialogTitle = computed(() => {
   if (isDemo.value) return 'Editar demonstração'
+  if (form.category === 'media') return isEditing.value ? 'Editar Smart TV' : 'Adicionar Smart TV'
   if (isEditing.value) return `Editar ${categorySingular(form.category).toLowerCase()}`
   return form.category === 'camera' ? 'Adicionar câmera' : 'Adicionar dispositivo'
 })
@@ -121,13 +157,22 @@ watch(
 function handleCategoryChange(value: unknown): void {
   const category = value as DeviceCategory
   if (!category) return
+  const previousCategory = form.category
   form.category = category
   if (category === 'media') {
     form.sourceType = 'roku'
     form.streamUrl = ''
     form.snapshotUrl = ''
-    if (!form.port.trim()) form.port = '8060'
+    if (!form.port.trim() || form.port === '80') form.port = String(SMART_TV_PORTS.roku)
     return
+  }
+  if (previousCategory === 'media') {
+    if ((SMART_TV_PROVIDERS as readonly string[]).includes(form.sourceType)) {
+      form.sourceType = 'virtual'
+    }
+    if (Object.values(SMART_TV_PORTS).map(String).includes(form.port.trim())) form.port = ''
+    form.streamUrl = ''
+    form.snapshotUrl = ''
   }
   if (form.sourceType === 'roku') form.sourceType = 'virtual'
   if (category !== 'camera') {
@@ -137,6 +182,13 @@ function handleCategoryChange(value: unknown): void {
   } else if (form.sourceType === 'virtual') {
     form.sourceType = 'rtsp'
   }
+}
+
+function handleTvProviderChange(value: unknown): void {
+  const provider = value as SmartTvProvider
+  if (!provider) return
+  form.sourceType = provider
+  form.port = String(SMART_TV_PORTS[provider])
 }
 
 function handleSourceChange(source: SourceType): void {
@@ -295,12 +347,21 @@ async function save(): Promise<void> {
 
   try {
     const device = props.device
+    const mediaProvider = isMedia.value ? (form.sourceType as SmartTvProvider) : null
     const metadata = {
       ...(device?.metadata ?? {}),
       location: form.location.trim() || undefined,
       forceH264: form.forceH264 ? true : undefined,
       transcodeAudio: form.transcodeAudio ? true : undefined,
-      motionAlerts: form.category === 'camera' && !form.motionAlerts ? false : undefined
+      motionAlerts: form.category === 'camera' && !form.motionAlerts ? false : undefined,
+      smartTv: mediaProvider
+        ? {
+            ...(device?.metadata.smartTv ?? {}),
+            provider: mediaProvider,
+            controllable: mediaProvider === 'roku',
+            discoveredBy: device?.metadata.smartTv?.discoveredBy ?? 'manual'
+          }
+        : undefined
     }
 
     const input: DeviceInput = isDemo.value
@@ -318,7 +379,7 @@ async function save(): Promise<void> {
             : form.category === 'camera'
               ? form.sourceType
               : form.category === 'media'
-                ? 'roku'
+                ? form.sourceType
                 : 'virtual',
           streamUrl:
             !isTuya.value && form.category === 'camera' ? form.streamUrl.trim() || null : null,
@@ -332,7 +393,7 @@ async function save(): Promise<void> {
             : form.port.trim()
               ? Number(form.port)
               : form.category === 'media'
-                ? 8060
+                ? (SMART_TV_PORTS[form.sourceType as SmartTvProvider] ?? null)
                 : null,
           username: isTuya.value ? (device?.username ?? null) : form.username.trim() || null,
           password: isTuya.value ? undefined : form.password || undefined,
@@ -410,7 +471,7 @@ async function save(): Promise<void> {
         </div>
 
         <template v-if="!isDemo">
-          <div class="field-grid field-grid-one">
+          <div class="field-grid" :class="{ 'field-grid-one': !isMedia }">
             <div>
               <label class="field-label" for="device-category">Categoria</label>
               <VSelect
@@ -419,6 +480,16 @@ async function save(): Promise<void> {
                 :items="categoryItems"
                 :disabled="saving"
                 @update:model-value="handleCategoryChange"
+              />
+            </div>
+            <div v-if="isMedia">
+              <label class="field-label" for="device-tv-provider">Tipo de Smart TV</label>
+              <VSelect
+                id="device-tv-provider"
+                :model-value="form.sourceType"
+                :items="smartTvItems"
+                :disabled="saving"
+                @update:model-value="handleTvProviderChange"
               />
             </div>
           </div>
@@ -590,19 +661,26 @@ async function save(): Promise<void> {
                   no Roku.
                 </span>
               </div>
+              <div v-else-if="isMedia" class="inline-note media-note">
+                <Tv :size="13" :stroke-width="1.9" />
+                <span>
+                  Smart TV {{ tvProviderLabel }} identificada na rede local. Nesta versão o DockIoT
+                  mostra o status; o controle remoto desta marca entra em uma próxima etapa.
+                </span>
+              </div>
               <label class="field-label" for="device-host">Endereço do dispositivo</label>
               <VTextField
                 id="device-host"
                 v-model="hostValue"
-                :placeholder="isRoku ? '192.168.0.31' : '192.168.1.20 ou nome.local'"
+                :placeholder="isMedia ? '192.168.0.40' : '192.168.1.20 ou nome.local'"
                 class="mono-field"
                 :disabled="saving"
                 autocomplete="off"
                 spellcheck="false"
               />
               <p class="field-hint">
-                <template v-if="isRoku">
-                  O DockIoT fala diretamente com o Roku na rede local, sem nuvem e sem senha.
+                <template v-if="isMedia">
+                  O DockIoT fala diretamente com a Smart TV na rede local, sem nuvem e sem senha.
                 </template>
                 <template v-else>
                   O DockIoT abre uma conexão TCP nesta porta para indicar disponibilidade.
@@ -625,7 +703,7 @@ async function save(): Promise<void> {
                   <VTextField
                     id="device-port-2"
                     v-model="portValue"
-                    :placeholder="isRoku ? '8060' : '80'"
+                    :placeholder="portPlaceholder"
                     inputmode="numeric"
                     :disabled="saving"
                   />

@@ -16,7 +16,7 @@ import {
   Tv,
   Undo2
 } from '@lucide/vue'
-import type { Device, RokuApp, RokuDeviceInfo, RokuKey } from '@shared/types'
+import type { Device, RokuApp, RokuDeviceInfo, RokuKey, SmartTvProvider } from '@shared/types'
 import { deviceAddress, statusText } from '../../utils/device'
 import StatusDot from '../StatusDot.vue'
 
@@ -29,6 +29,38 @@ const error = shallowRef<string | null>(null)
 const loading = shallowRef(true)
 const busy = shallowRef<string | null>(null)
 const selectedApp = shallowRef('')
+
+const provider = computed<SmartTvProvider>(() => {
+  const meta = props.device.metadata.smartTv?.provider
+  if (meta) return meta
+  const source = props.device.sourceType
+  if (source === 'samsung' || source === 'lg' || source === 'androidtv' || source === 'appletv') {
+    return source
+  }
+  return 'roku'
+})
+const isRoku = computed(() => provider.value === 'roku')
+const providerLabel = computed(
+  () =>
+    ({
+      roku: 'Roku',
+      samsung: 'Samsung',
+      lg: 'LG',
+      androidtv: 'Android TV',
+      appletv: 'Apple TV'
+    })[provider.value]
+)
+const providerBrand = computed(() => props.device.metadata.smartTv?.brand ?? providerLabel.value)
+const providerModel = computed(
+  () =>
+    info.value?.model ??
+    props.device.metadata.smartTv?.model ??
+    props.device.metadata.model ??
+    providerLabel.value
+)
+const protocolLabel = computed(
+  () => props.device.metadata.smartTv?.protocol ?? (isRoku.value ? 'ECP' : 'Rede local')
+)
 
 const dotState = computed(() =>
   props.device.status.online === true
@@ -66,6 +98,7 @@ function messageFor(reason: unknown, fallback: string): string {
 }
 
 async function loadInfo(force = false): Promise<void> {
+  if (!isRoku.value) return
   if (isOffline.value && !force) {
     info.value = null
     return
@@ -79,6 +112,7 @@ async function loadInfo(force = false): Promise<void> {
 }
 
 async function loadApps(force = false): Promise<void> {
+  if (!isRoku.value) return
   if (isOffline.value && !force) {
     apps.value = []
     appsError.value = null
@@ -95,6 +129,10 @@ async function loadApps(force = false): Promise<void> {
 }
 
 async function refresh(force = false): Promise<void> {
+  if (!isRoku.value) {
+    loading.value = false
+    return
+  }
   if (isOffline.value && !force) {
     info.value = null
     apps.value = []
@@ -112,7 +150,7 @@ async function refresh(force = false): Promise<void> {
 }
 
 async function sendKey(key: RokuKey): Promise<void> {
-  if (busy.value || isOffline.value) return
+  if (!isRoku.value || busy.value || isOffline.value) return
   busy.value = key
   error.value = null
   try {
@@ -126,7 +164,7 @@ async function sendKey(key: RokuKey): Promise<void> {
 }
 
 async function launch(): Promise<void> {
-  if (!selectedApp.value || busy.value || isOffline.value) return
+  if (!isRoku.value || !selectedApp.value || busy.value || isOffline.value) return
   busy.value = 'launch'
   error.value = null
   try {
@@ -187,17 +225,19 @@ watch(
       <div class="media-copy">
         <span class="media-name">{{ info?.name ?? device.name }}</span>
         <span class="media-meta mono">
-          {{ info?.model ?? 'Roku' }}
-          <template v-if="info?.softwareVersion"> · v{{ info.softwareVersion }}</template>
+          {{ providerModel }}
+          <template v-if="isRoku && info?.softwareVersion"> · v{{ info.softwareVersion }}</template>
+          <template v-else> · {{ protocolLabel }}</template>
         </span>
       </div>
+      <span class="provider-pill">{{ providerLabel }}</span>
       <span class="media-status">
         <StatusDot :state="dotState" :size="6" :label="statusText(device.status)" />
         {{ statusText(device.status) }}
       </span>
     </header>
 
-    <div class="active-app">
+    <div v-if="isRoku" class="active-app">
       <span class="active-label">Agora</span>
       <span class="active-name">{{ currentApp }}</span>
       <span v-if="limited" class="mode-pill">Limited</span>
@@ -207,8 +247,20 @@ watch(
       <span class="offline-icon" aria-hidden="true">
         <PowerOff :size="20" :stroke-width="1.8" />
       </span>
-      <strong>Roku desligado</strong>
-      <span>Ligue o Roku para liberar o controle remoto e a lista de apps.</span>
+      <strong>{{ providerLabel }} desligada</strong>
+      <span>Ligue a Smart TV para liberar o controle remoto e a lista de apps.</span>
+    </div>
+
+    <div v-else-if="!isRoku" class="status-only">
+      <span class="status-only-icon" aria-hidden="true">
+        <Tv :size="24" :stroke-width="1.7" />
+      </span>
+      <span class="status-only-title">{{ providerBrand }} · {{ providerModel }}</span>
+      <span class="status-only-copy">
+        Identificada na rede local via {{ protocolLabel }}. O controle remoto desta marca será
+        habilitado em uma próxima versão.
+      </span>
+      <span class="status-only-address mono">{{ deviceAddress(device) }}</span>
     </div>
 
     <template v-else>
@@ -368,7 +420,13 @@ watch(
 
     <footer class="media-foot">
       <span class="mono">{{ deviceAddress(device) }}</span>
-      <button type="button" class="text-action" :disabled="loading" @click="refresh(true)">
+      <button
+        v-if="isRoku"
+        type="button"
+        class="text-action"
+        :disabled="loading"
+        @click="refresh(true)"
+      >
         <RefreshCw :size="11" :stroke-width="2" />
         Atualizar
       </button>
@@ -432,6 +490,62 @@ watch(
   display: inline-flex;
   align-items: center;
   gap: 4px;
+}
+
+.provider-pill {
+  flex: none;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--d-muted);
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid var(--d-line);
+}
+
+.status-only {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  text-align: center;
+  padding: 24px 18px;
+  border-radius: 12px;
+  border: 1px solid var(--d-line);
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.status-only-icon {
+  width: 42px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  color: #ffb08c;
+  background: rgba(255, 138, 92, 0.1);
+  border: 1px solid rgba(255, 138, 92, 0.22);
+}
+
+.status-only-title {
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--d-text);
+}
+
+.status-only-copy {
+  max-width: 34ch;
+  font-size: 9.5px;
+  line-height: 1.5;
+  color: var(--d-muted);
+}
+
+.status-only-address {
+  font-size: 8.5px;
+  color: var(--d-faint);
 }
 
 .active-app {

@@ -1,4 +1,11 @@
-import type { AppSettings, CategoryAlerts, DeviceCategory, DeviceStatus, SourceType } from './types'
+import type {
+  AppSettings,
+  CategoryAlerts,
+  DeviceCategory,
+  DeviceStatus,
+  SmartTvProvider,
+  SourceType
+} from './types'
 import go2rtcAssets from '../../resources/go2rtc-assets.json'
 
 export const APP_NAME = 'DockIoT'
@@ -37,7 +44,11 @@ export const SOURCE_LABELS: Record<SourceType, string> = {
   mjpeg: 'MJPEG (HTTP)',
   virtual: 'Virtual (monitorado)',
   tuya: 'Tuya local',
-  roku: 'Roku (ECP)'
+  roku: 'Roku (ECP)',
+  samsung: 'Samsung Tizen',
+  lg: 'LG webOS',
+  androidtv: 'Android TV / Cast',
+  appletv: 'Apple TV / AirPlay'
 }
 
 export const DEFAULT_CATEGORY_ALERTS: CategoryAlerts = {
@@ -95,3 +106,11 @@ export const GO2RTC_ASSET_SHA256: Record<string, string> = go2rtcAssets.assets
 export const MAX_DEVICE_WINDOWS = 8
 
 export const ROKU_ECP_PORT = 8060
+
+export const SMART_TV_PORTS: Record<SmartTvProvider, number> = {
+  roku: 8060,
+  samsung: 8001,
+  lg: 3000,
+  androidtv: 8008,
+  appletv: 7000
+}

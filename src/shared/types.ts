@@ -56,9 +56,47 @@ export interface TuyaSyncResult {
   total: number
 }
 
-export const SOURCE_TYPES = ['demo', 'rtsp', 'mjpeg', 'virtual', 'tuya', 'roku'] as const
+export const SOURCE_TYPES = [
+  'demo',
+  'rtsp',
+  'mjpeg',
+  'virtual',
+  'tuya',
+  'roku',
+  'samsung',
+  'lg',
+  'androidtv',
+  'appletv'
+] as const
 
 export type SourceType = (typeof SOURCE_TYPES)[number]
+
+export const SMART_TV_PROVIDERS = ['roku', 'samsung', 'lg', 'androidtv', 'appletv'] as const
+
+export type SmartTvProvider = (typeof SMART_TV_PROVIDERS)[number]
+
+export interface SmartTvMetadata {
+  provider: SmartTvProvider
+  brand?: string
+  model?: string
+  protocol?: string
+  controllable?: boolean
+  discoveredBy?: 'ssdp' | 'mdns' | 'tcp' | 'manual'
+}
+
+export interface SmartTvDiscoveryResult {
+  provider: SmartTvProvider
+  sourceType: SmartTvProvider
+  host: string
+  port: number
+  name: string
+  brand: string
+  model: string | null
+  protocol: string
+  controllable: boolean
+  needsPairing: boolean
+  info?: RokuDeviceInfo | null
+}
 
 export const ROKU_KEYS = [
   'Home',
@@ -176,6 +214,7 @@ export interface DeviceMetadata {
   motionAlerts?: boolean
   tuya?: TuyaDeviceMetadata
   roku?: RokuMetadata
+  smartTv?: SmartTvMetadata
   [key: string]: unknown
 }
 

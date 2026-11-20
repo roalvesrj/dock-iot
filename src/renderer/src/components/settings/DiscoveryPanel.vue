@@ -5,8 +5,8 @@ import type {
   Device,
   DiscoveryState,
   OnvifDiscoveryResult,
-  RokuDiscoveryResult,
   SettingsTarget,
+  SmartTvDiscoveryResult,
   TuyaLanDevice
 } from '@shared/types'
 import { useToast } from '../../composables/useToast'
@@ -26,33 +26,52 @@ const selected = shallowRef<OnvifDiscoveryResult | null>(null)
 const setupOpen = ref(false)
 const busy = shallowRef(false)
 const rokuScanning = shallowRef(false)
-const rokuResults = shallowRef<RokuDiscoveryResult[]>([])
-const rokuError = shallowRef<string | null>(null)
+const tvResults = shallowRef<SmartTvDiscoveryResult[]>([])
+const tvError = shallowRef<string | null>(null)
 const tuyaScanning = shallowRef(false)
 const tuyaResults = shallowRef<TuyaLanDevice[]>([])
 const tuyaError = shallowRef<string | null>(null)
-const existingRokuHosts = shallowRef<Set<string>>(new Set())
+const existingSmartTvs = shallowRef<Set<string>>(new Set())
 const existingTuyaIds = shallowRef<Set<string>>(new Set())
-const addingHost = shallowRef<string | null>(null)
+const addingKey = shallowRef<string | null>(null)
 let scanToken = 0
 
 const scanning = computed(() => props.state.scanning || rokuScanning.value || tuyaScanning.value)
 const resultCount = computed(() => props.state.results.length)
-const rokuCount = computed(() => rokuResults.value.length)
+const tvCount = computed(() => tvResults.value.length)
 const tuyaCount = computed(() => tuyaResults.value.length)
-const totalCount = computed(() => resultCount.value + rokuCount.value + tuyaCount.value)
+const totalCount = computed(() => resultCount.value + tvCount.value + tuyaCount.value)
 
-async function scanRoku(): Promise<void> {
+function tvKey(result: SmartTvDiscoveryResult): string {
+  return `${result.sourceType}:${result.host}`
+}
+
+function tvProviderLabel(result: SmartTvDiscoveryResult): string {
+  switch (result.provider) {
+    case 'roku':
+      return 'Roku'
+    case 'samsung':
+      return 'Samsung'
+    case 'lg':
+      return 'LG'
+    case 'androidtv':
+      return 'Android TV'
+    case 'appletv':
+      return 'Apple TV'
+  }
+}
+
+async function scanTv(): Promise<void> {
   const token = ++scanToken
   rokuScanning.value = true
-  rokuError.value = null
+  tvError.value = null
   try {
-    const results = await window.dockiot.roku.discover()
+    const results = await window.dockiot.smartTv.discover()
     if (token !== scanToken) return
-    rokuResults.value = results
+    tvResults.value = results
   } catch (error) {
     if (token !== scanToken) return
-    rokuError.value = error instanceof Error ? error.message : 'Falha ao procurar Roku'
+    tvError.value = error instanceof Error ? error.message : 'Falha ao procurar Smart TVs'
   } finally {
     if (token === scanToken) rokuScanning.value = false
   }
@@ -78,7 +97,7 @@ async function start(): Promise<void> {
   if (busy.value || scanning.value) return
   busy.value = true
   try {
-    void scanRoku()
+    void scanTv()
     void scanTuya()
     await window.dockiot.discovery.start()
   } catch (error) {
@@ -108,37 +127,51 @@ function handleSaved(device: Device): void {
   emit('saved', device)
 }
 
-async function addRoku(result: RokuDiscoveryResult): Promise<void> {
-  if (addingHost.value) return
-  addingHost.value = result.host
+async function addSmartTv(result: SmartTvDiscoveryResult): Promise<void> {
+  const key = tvKey(result)
+  if (addingKey.value) return
+  addingKey.value = key
   try {
     const device = await window.dockiot.devices.create({
-      name: result.info.name || 'Roku',
+      name: result.name || `${result.brand} TV`,
       category: 'media',
-      sourceType: 'roku',
+      sourceType: result.sourceType,
       host: result.host,
       port: result.port,
-      metadata: { location: result.info.name }
+      metadata: {
+        location: result.name,
+        smartTv: {
+          provider: result.provider,
+          brand: result.brand,
+          model: result.model ?? undefined,
+          protocol: result.protocol,
+          controllable: result.controllable,
+          discoveredBy: result.protocol.startsWith('mDNS')
+            ? 'mdns'
+            : result.protocol.startsWith('SSDP')
+              ? 'ssdp'
+              : 'tcp'
+        }
+      }
     })
-    existingRokuHosts.value = new Set([...existingRokuHosts.value, result.host])
-    push(`${device.name} adicionado`, 'success')
+    existingSmartTvs.value = new Set([...existingSmartTvs.value, key])
+    push(`${device.name} adicionada`, 'success')
     emit('saved', device)
     await window.dockiot.devices.open(device.id)
   } catch (error) {
-    push(error instanceof Error ? error.message : 'Não foi possível adicionar o Roku', 'error')
+    push(error instanceof Error ? error.message : 'Não foi possível adicionar a Smart TV', 'error')
   } finally {
-    addingHost.value = null
+    addingKey.value = null
   }
 }
 
 async function loadExistingDevices(): Promise<void> {
   try {
     const devices = await window.dockiot.devices.list()
-    existingRokuHosts.value = new Set(
+    existingSmartTvs.value = new Set(
       devices
-        .filter((device) => device.sourceType === 'roku')
-        .map((device) => device.host)
-        .filter((host): host is string => Boolean(host))
+        .filter((device) => device.category === 'media' && device.host)
+        .map((device) => `${device.sourceType}:${device.host}`)
     )
     existingTuyaIds.value = new Set(
       devices
@@ -174,13 +207,15 @@ onMounted(() => {
 
       <div class="scan-copy">
         <span class="scan-title">
-          {{ scanning ? 'Procurando ONVIF, Roku e Tuya…' : 'Descoberta na rede local' }}
+          {{
+            scanning ? 'Procurando Smart TVs, câmeras ONVIF e Tuya…' : 'Descoberta na rede local'
+          }}
         </span>
         <span class="scan-text">
           {{
             scanning
-              ? 'WS-Discovery (UDP 3702), Roku ECP (TCP 8060) e Tuya (UDP 6666/6667). Isso leva alguns segundos.'
-              : 'O DockIoT procura tudo o que suporta na rede local: câmeras ONVIF, Rokus e dispositivos Tuya.'
+              ? 'Smart TVs (ECP/SSDP/mDNS), câmeras ONVIF (WS-Discovery) e Tuya (UDP 6666/6667). Isso leva alguns segundos.'
+              : 'O DockIoT procura tudo o que suporta na rede local: Smart TVs, câmeras ONVIF e dispositivos Tuya.'
           }}
         </span>
       </div>
@@ -200,8 +235,8 @@ onMounted(() => {
     <div v-if="state.error" class="inline-note is-error scan-error" role="alert">
       {{ state.error }}
     </div>
-    <div v-if="rokuError" class="inline-note is-error scan-error" role="alert">
-      {{ rokuError }}
+    <div v-if="tvError" class="inline-note is-error scan-error" role="alert">
+      {{ tvError }}
     </div>
     <div v-if="tuyaError" class="inline-note is-error scan-error" role="alert">
       {{ tuyaError }}
@@ -231,39 +266,37 @@ onMounted(() => {
       </div>
     </div>
 
-    <div v-if="rokuCount > 0" class="results-head">
+    <div v-if="tvCount > 0" class="results-head">
       <span class="results-title"
-        >{{ rokuCount }} {{ rokuCount === 1 ? 'Roku encontrado' : 'Rokus encontrados' }}</span
+        >{{ tvCount }} {{ tvCount === 1 ? 'Smart TV encontrada' : 'Smart TVs encontradas' }}</span
       >
-      <span class="results-meta mono">ECP · TCP 8060</span>
+      <span class="results-meta mono">ECP · SSDP · mDNS</span>
     </div>
 
-    <div v-if="rokuCount > 0" class="result-list">
-      <div v-for="result in rokuResults" :key="result.host" class="result-row">
+    <div v-if="tvCount > 0" class="result-list">
+      <div v-for="result in tvResults" :key="tvKey(result)" class="result-row">
         <span class="result-icon is-media" aria-hidden="true">
           <Tv :size="16" :stroke-width="1.8" />
         </span>
         <div class="result-copy">
-          <span class="result-name">{{ result.info.name }}</span>
+          <span class="result-name">{{ result.name }}</span>
           <span class="result-detail">
-            {{ result.info.model }} · {{ result.host }}:{{ result.port }}
-            <template v-if="result.info.ecpMode === 'limited'"> · modo Limited</template>
+            {{ tvProviderLabel(result) }}
+            <template v-if="result.model"> · {{ result.model }}</template>
+            · {{ result.host }}:{{ result.port }}
+            <template v-if="!result.controllable"> · somente status</template>
           </span>
-          <span class="result-xaddr mono">
-            {{
-              result.info.softwareVersion ? `Roku OS ${result.info.softwareVersion}` : 'Roku ECP'
-            }}
-          </span>
+          <span class="result-xaddr mono">{{ result.protocol }}</span>
         </div>
-        <span v-if="existingRokuHosts.has(result.host)" class="result-added">Já adicionado</span>
+        <span v-if="existingSmartTvs.has(tvKey(result))" class="result-added">Já adicionado</span>
         <button
           v-else
           type="button"
           class="btn sm"
-          :disabled="addingHost === result.host"
-          @click="addRoku(result)"
+          :disabled="addingKey === tvKey(result)"
+          @click="addSmartTv(result)"
         >
-          {{ addingHost === result.host ? 'Adicionando…' : 'Adicionar' }}
+          {{ addingKey === tvKey(result) ? 'Adicionando…' : 'Adicionar' }}
         </button>
       </div>
     </div>
@@ -315,14 +348,14 @@ onMounted(() => {
     </div>
 
     <div
-      v-else-if="!scanning && totalCount === 0 && !state.error && !rokuError && !tuyaError"
+      v-else-if="!scanning && totalCount === 0 && !state.error && !tvError && !tuyaError"
       class="empty-block discovery-empty"
     >
       <span class="empty-icon"><WifiOff :size="20" :stroke-width="1.7" /></span>
       <h3 class="empty-title">Nenhuma varredura em andamento</h3>
       <p class="empty-copy">
-        Inicie a descoberta para listar câmeras ONVIF, Rokus e dispositivos Tuya. Se sua câmera não
-        suportar descoberta automática, cadastre o endereço RTSP manualmente.
+        Inicie a descoberta para listar Smart TVs, câmeras ONVIF e dispositivos Tuya. Se sua câmera
+        não suportar descoberta automática, cadastre o endereço RTSP manualmente.
       </p>
       <div class="empty-actions">
         <button type="button" class="btn primary" @click="start">
@@ -346,8 +379,8 @@ onMounted(() => {
         <div>
           <span class="note-title">Sem nuvem</span>
           <span class="note-copy"
-            >A busca usa apenas a rede local: WS-Discovery (UDP 3702), Roku ECP (TCP 8060) e Tuya
-            (UDP 6666/6667).</span
+            >A busca usa apenas a rede local: ECP/SSDP/mDNS para Smart TVs, WS-Discovery para
+            câmeras e UDP 6666/6667 para Tuya.</span
           >
         </div>
       </div>
@@ -364,10 +397,10 @@ onMounted(() => {
       <div class="note-item">
         <span class="note-dot" />
         <div>
-          <span class="note-title">Roku local</span>
+          <span class="note-title">Smart TVs</span>
           <span class="note-copy"
-            >O Roku é controlado por ECP, sem conta. No modo Limited, o controle fica bloqueado pelo
-            próprio aparelho.</span
+            >Roku, Samsung, LG, Android TV e Apple TV são identificadas por ECP, SSDP ou mDNS. O
+            controle remoto varia por marca e será habilitado por etapa.</span
           >
         </div>
       </div>

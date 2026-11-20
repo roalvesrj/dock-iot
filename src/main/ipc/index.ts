@@ -172,6 +172,7 @@ export function registerIpc(runtime: DockiotRuntime): void {
     runtime.probeRoku(rokuProbeSchema.parse(input))
   )
   handle('roku:discover', MANAGE_ROLES, () => runtime.discoverRoku())
+  handle('smarttv:discover', MANAGE_ROLES, () => runtime.discoverSmartTvs())
 
   handle('streams:start', DEVICE_OR_SETTINGS, (_event, context, input) => {
     const parsed = deviceIdSchema.parse(input)

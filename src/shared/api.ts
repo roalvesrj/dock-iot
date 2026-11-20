@@ -18,6 +18,7 @@ import type {
   RokuProbeResult,
   SettingsTarget,
   ShortcutState,
+  SmartTvDiscoveryResult,
   StreamSession,
   TestConnectionResult,
   TuyaCloudStatus,
@@ -115,6 +116,9 @@ export interface DockiotApi {
     apps: (deviceId: string) => Promise<RokuApp[]>
     probe: (input: { host: string; port?: number | null }) => Promise<RokuProbeResult>
     discover: () => Promise<RokuDiscoveryResult[]>
+  }
+  smartTv: {
+    discover: () => Promise<SmartTvDiscoveryResult[]>
   }
   streams: {
     start: (deviceId: string) => Promise<StreamSession>

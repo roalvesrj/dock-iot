@@ -206,7 +206,7 @@ onMounted(handleTarget)
                 <Radar :size="15" :stroke-width="1.8" />
               </template>
               <VListItemTitle class="menu-title">Descobrir na rede</VListItemTitle>
-              <VListItemSubtitle>Câmeras ONVIF, Roku e Tuya</VListItemSubtitle>
+              <VListItemSubtitle>Smart TVs, câmeras ONVIF e Tuya</VListItemSubtitle>
             </VListItem>
             <VListItem @click="openForm('network')">
               <template #prepend>
@@ -219,8 +219,8 @@ onMounted(handleTarget)
               <template #prepend>
                 <component :is="CATEGORY_ICONS.media" :size="15" :stroke-width="1.8" />
               </template>
-              <VListItemTitle class="menu-title">Roku (ECP)</VListItemTitle>
-              <VListItemSubtitle>Controle remoto via rede local</VListItemSubtitle>
+              <VListItemTitle class="menu-title">Smart TV</VListItemTitle>
+              <VListItemSubtitle>Roku, Samsung, LG, Android TV e Apple TV</VListItemSubtitle>
             </VListItem>
           </VList>
         </VMenu>

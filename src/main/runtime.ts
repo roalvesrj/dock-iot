@@ -20,13 +20,15 @@ import type {
   RokuProbeResult,
   SettingsTarget,
   ShortcutState,
+  SmartTvDiscoveryResult,
   StreamSession,
   TestConnectionResult,
   TuyaLanDevice,
   VideoEngineStatus,
   WindowRole
 } from '@shared/types'
-import { CATEGORY_ORDER, DEFAULT_SETTINGS, ROKU_ECP_PORT } from '@shared/constants'
+import { CATEGORY_ORDER, DEFAULT_SETTINGS, ROKU_ECP_PORT, SMART_TV_PORTS } from '@shared/constants'
+import { SMART_TV_PROVIDERS } from '@shared/types'
 import { parseStreamUrl } from '@shared/url'
 import { closeDatabase, openDatabase } from './db/database'
 import { DevicesRepository, type StoredDevice } from './db/devices'
@@ -44,6 +46,7 @@ import { decryptSecret, encryptSecret } from './services/secrets'
 import { OnvifDiscovery } from './services/onvif/discovery'
 import { resolveOnvifProfiles } from './services/onvif/client'
 import { RokuService } from './services/roku'
+import { SmartTvDiscoveryService } from './services/smartTvDiscovery'
 import { WindowManager } from './windows'
 
 interface RuntimeOptions {
@@ -130,6 +133,7 @@ export class DockiotRuntime {
   readonly tuya: TuyaCloudService
   readonly tuyaLocal: TuyaLocalService
   readonly roku: RokuService
+  readonly smartTv: SmartTvDiscoveryService
   readonly windows: WindowManager
 
   constructor(private readonly options: RuntimeOptions) {
@@ -205,6 +209,8 @@ export class DockiotRuntime {
         this.monitor.setLocalStatus(deviceId, online, error, latencyMs),
       onTelemetry: (deviceId, telemetry) => this.monitor.setTelemetry(deviceId, telemetry)
     })
+
+    this.smartTv = new SmartTvDiscoveryService(this.roku)
 
     this.windows = new WindowManager({
       preloadPath: options.preloadPath,
@@ -421,6 +427,8 @@ export class DockiotRuntime {
     const name = input.name.trim()
     if (!name) throw new Error('Informe um nome para o dispositivo')
 
+    const isSmartTvSource = (SMART_TV_PROVIDERS as readonly string[]).includes(input.sourceType)
+
     if (
       input.category !== 'camera' &&
       (input.sourceType === 'rtsp' || input.sourceType === 'mjpeg')
@@ -430,11 +438,11 @@ export class DockiotRuntime {
     if (input.category === 'camera' && input.sourceType === 'virtual') {
       throw new Error('Escolha um tipo de fonte de vídeo para a câmera')
     }
-    if (input.sourceType === 'roku' && input.category !== 'media') {
-      throw new Error('O Roku deve usar a categoria Mídia')
+    if (isSmartTvSource && input.category !== 'media') {
+      throw new Error('Roku, Samsung, LG, Android TV e Apple TV devem usar a categoria Smart TVs')
     }
-    if (input.category === 'media' && input.sourceType !== 'roku') {
-      throw new Error('A categoria Mídia é suportada apenas para Roku nesta versão')
+    if (input.category === 'media' && !isSmartTvSource) {
+      throw new Error('Escolha o tipo de Smart TV para esta categoria')
     }
 
     let streamUrl = input.streamUrl?.trim() || null
@@ -465,16 +473,16 @@ export class DockiotRuntime {
       (input.sourceType === 'rtsp' ||
         input.sourceType === 'mjpeg' ||
         input.sourceType === 'virtual' ||
-        input.sourceType === 'roku') &&
+        isSmartTvSource) &&
       !host
     ) {
       throw new Error('Informe o endereço do dispositivo')
     }
 
-    if (input.sourceType === 'roku') {
+    if (isSmartTvSource) {
       streamUrl = null
       username = null
-      port = port ?? ROKU_ECP_PORT
+      port = port ?? SMART_TV_PORTS[input.sourceType as keyof typeof SMART_TV_PORTS]
     }
 
     const password = input.clearPassword
@@ -601,6 +609,10 @@ export class DockiotRuntime {
       return this.toPublicDevice(this.devicesRepo.get(id) as StoredDevice)
     }
 
+    if ((SMART_TV_PROVIDERS as readonly string[]).includes(device.sourceType)) {
+      throw new Error('O controle remoto desta Smart TV ainda não está disponível')
+    }
+
     if (device.sourceType === 'tuya') {
       if (command.type === 'set-power') {
         await this.tuyaLocal.setPower(id, command.value)
@@ -664,6 +676,10 @@ export class DockiotRuntime {
 
   discoverRoku(): Promise<RokuDiscoveryResult[]> {
     return this.roku.discover()
+  }
+
+  discoverSmartTvs(): Promise<SmartTvDiscoveryResult[]> {
+    return this.smartTv.discover()
   }
 
   async discoverTuyaLan(): Promise<TuyaLanDevice[]> {

@@ -37,6 +37,8 @@ const NETWORK_FULL_WIDTH = 360
 const NETWORK_FULL_HEIGHT = 230
 const MEDIA_WIDTH = 380
 const MEDIA_HEIGHT = 460
+const TV_STATUS_WIDTH = 360
+const TV_STATUS_HEIGHT = 240
 const DEVICE_GAP = 16
 
 function intersectionArea(a: Rect, b: Rect): number {
@@ -574,14 +576,22 @@ export class WindowManager {
         : { width: NETWORK_WIDTH, height: NETWORK_HEIGHT }
     }
     if (device.category === 'media') {
-      return { width: MEDIA_WIDTH, height: MEDIA_HEIGHT }
+      const controllable =
+        device.sourceType === 'roku' || device.metadata.smartTv?.controllable === true
+      return controllable
+        ? { width: MEDIA_WIDTH, height: MEDIA_HEIGHT }
+        : { width: TV_STATUS_WIDTH, height: TV_STATUS_HEIGHT }
     }
     return { width: PANEL_WIDTH, height: PANEL_HEIGHT }
   }
 
   private minimumSize(device: StoredDevice): { width: number; height: number } {
     if (device.category === 'camera') return { width: 360, height: 280 }
-    if (device.category === 'media') return { width: 320, height: 340 }
+    if (device.category === 'media') {
+      const controllable =
+        device.sourceType === 'roku' || device.metadata.smartTv?.controllable === true
+      return controllable ? { width: 320, height: 340 } : { width: 300, height: 200 }
+    }
     return { width: 240, height: 100 }
   }
 
