@@ -2,16 +2,17 @@
 
 Todas as mudanças relevantes deste projeto são registradas aqui.
 
-## [Não lançado] — 0.3.0
+## [Não lançado] — 0.4.0
 
 ### Novidades
 
-- Nova categoria **Mídia** no dock e no cadastro, preparada para Roku, Echo e smart TVs.
+- Categoria **Mídia** no dock e no cadastro, agrupando Smart TVs agora e Amazon Echo no futuro.
 - Integração nativa com **Roku via ECP** (TCP 8060): status, modelo, app ativo, controle remoto (Home, voltar, setas, OK, play/pause, info), lista de apps e abertura de apps.
-- Descoberta de Roku na sub-rede privada e cadastro manual por IP.
-- Aba **Descoberta** unificada: o mesmo **Escanear rede** procura câmeras ONVIF, Rokus e dispositivos Tuya, com botão **Adicionar** direto no resultado (Roku) e atalho para a aba Tuya.
+- Descoberta de Smart TVs por **ECP, SSDP e mDNS**: Roku, Samsung Tizen, LG webOS, Android TV/Google Cast e Apple TV/AirPlay são identificados com marca/modelo/host e cadastrados com um clique.
+- Samsung, LG, Android TV e Apple TV entram com **status monitorado** nesta versão; o controle remoto por marca fica para a próxima etapa.
+- Aba **Descoberta** unificada: o mesmo **Escanear rede** procura Smart TVs, câmeras ONVIF e dispositivos Tuya, com botão **Adicionar** direto no resultado e atalho para a aba Tuya.
 - Aviso claro quando o Roku está em **Limited mode**, com o caminho para liberar o controle em **Default**.
-- Janela de mídia dedicada (380×460), com controle remoto compacto e acessível.
+- Janela de Smart TV dedicada (380×460 para Roku com controle; 360×240 para status de outras marcas).
 
 ### Segurança
 

@@ -20,14 +20,14 @@ Um dock flutuante para os dispositivos da sua rede. Câmeras IP primeiro; sensor
 - **Três fontes de eventos em cascata**: stream HTTP Dahua/Intelbras (`eventManager.cgi`), ONVIF PullPoint e detecção local de movimento por vídeo quando não há API ou credenciais — o evento fica ativo por ~6 s.
 - **Alertas por categoria**: notificação do sistema e som (Desligado/Suave/Alerta) independentes para Câmeras, Sensores, Iluminação, Clima e Rede, com volume global.
 - **Tuya local**: autorização por QR do app Smart Life/Tuya, sincronização sob demanda de catálogo, local keys, schemas e node IDs; depois o controle é local (3.1–3.5), inclusive subdispositivos Zigbee atrás do hub. Luzes e tomadas têm acionamento por canal; a nuvem só é usada ao autorizar/sincronizar e o status fica visível na aba Tuya.
-- **Mídia / Roku**: nova categoria **Mídia** com controle remoto local via ECP (TCP 8060), status, app ativo, lista de apps e atalhos para abrir apps. Funciona sem nuvem e sem senha; a descoberta pode ser manual ou por varredura local.
+- **Categoria Mídia**: agrupa Smart TVs hoje e Amazon Echo no futuro. A descoberta cobre Roku, Samsung, LG, Android TV e Apple TV; o Roku tem controle remoto completo via ECP e as demais marcas são identificadas, cadastradas e monitoradas, com controle remoto por marca entrando nas próximas etapas.
 - **Cartões compactos**: sensores de porta/janela usam uma janela pequena com estado (Aberto/Fechado) e bateria em porcentagem com barra fina colorida por nível.
 - **Câmeras IP** com três modos de exibição:
   - `demo` — imagens de demonstração com HUD e timestamp;
   - `RTSP/ONVIF` — convertido localmente para WebRTC pelo go2rtc;
   - `MJPEG` — reprodução direta em `<img>`.
-- **Descoberta unificada** por WS-Discovery (ONVIF), ECP (Roku) e UDP Tuya, com leitura de perfis ONVIF e cadastro rápido de Rokus.
-- **Aba Descoberta** dispara as três buscas em paralelo; dispositivos Tuya aparecem com IP e ID e levam para a aba Tuya para sincronizar as local keys.
+- **Descoberta unificada** por WS-Discovery (ONVIF), ECP/SSDP/mDNS (Smart TVs) e UDP Tuya, com leitura de perfis ONVIF e cadastro rápido de Smart TVs.
+- **Aba Descoberta** dispara as buscas em paralelo; Smart TVs aparecem com marca/modelo e os dispositivos Tuya com IP e ID, levando para a aba Tuya para sincronizar as local keys.
 - **Motor de vídeo** `go2rtc` gerenciado pelo app: detecta binário, baixa sob demanda, inicia em portas privadas (`127.0.0.1`), reinicia e registra logs.
 - **SQLite nativo** via `node:sqlite` (sem módulo nativo para recompilar) para dispositivos, layouts e preferências.
 - **Credenciais** cifradas com `safeStorage` do sistema operacional quando disponível; nunca são expostas ao renderer.
@@ -206,18 +206,28 @@ Luzes e tomadas expõem um botão de power por canal (`switch`, `switch_2`, `swi
 
 Se a chave local estiver ausente ou o dispositivo não responder, ele continua listado na categoria correta, com o status local indicando a falha. Nenhum dado de nuvem é enviado de volta.
 
-### Roku / mídia
+### Mídia: Smart TVs (Roku, Samsung, LG, Android TV e Apple TV)
 
-A categoria **Mídia** usa o **External Control Protocol (ECP)** do Roku, na porta TCP 8060. Não há nuvem, conta ou senha: o DockIoT fala diretamente com o aparelho na rede local.
+A categoria **Mídia** agrupa Smart TVs nesta versão e está preparada para Amazon Echo no futuro. A descoberta usa apenas a rede local, sem nuvem e sem conta:
+
+- **Roku** — ECP em TCP 8060; status, app ativo, controle remoto completo, lista de apps e abertura de apps.
+- **Samsung (Tizen)** — descoberta por SSDP; identificação de nome/modelo e status via TCP 8001.
+- **LG (webOS)** — descoberta por SSDP; identificação e status via TCP 3000.
+- **Android TV / Google TV / Cast** — descoberta por SSDP (DIAL) e mDNS (Google Cast); identificação e status.
+- **Apple TV / AirPlay** — descoberta por mDNS; identificação e status.
+
+Nesta versão, o **controle remoto completo é do Roku**. Samsung, LG, Android TV e Apple TV são identificadas, cadastradas com os dados da respectiva (marca, modelo, host e protocolo) e monitoradas; o controle por marca exige pareamento/protocolo específico e entra nas próximas etapas. Nada é enviado para a internet.
+
+Para o Roku:
 
 1. No Roku, abra **Settings → System → Advanced system settings → Control by mobile apps → Network access** e selecione **Default**.
-2. No DockIoT, abra **Dispositivos → Adicionar → Roku (ECP)**.
+2. No DockIoT, abra **Dispositivos → Adicionar → Smart TV** e escolha **Roku**, ou use **Descoberta → Escanear rede**.
 3. Informe o IP (por exemplo `192.168.0.31`) e a porta `8060`, ou clique em **Procurar Roku na rede**.
 4. Salve. A janela mostra status, modelo, app ativo, controle remoto e lista de apps.
 
 O modo **Limited** do Roku permite ler `device-info` e `active-app`, mas bloqueia lista de apps, `keypress` e `launch`. O DockIoT detecta isso, mostra um aviso na janela e explica como mudar para **Default**. O modo **Disabled** desliga o ECP e o Roku aparece offline.
 
-O controle é 100% local, com timeouts curtos e sem enviar credenciais. A aba **Descoberta → Escanear rede** procura câmeras ONVIF, Rokus e dispositivos Tuya ao mesmo tempo; o IP manual continua sendo o caminho mais confiável quando o roteador bloqueia multicast. Echo e smart TVs entram na mesma categoria em versões futuras.
+A aba **Descoberta → Escanear rede** procura Smart TVs, câmeras ONVIF e dispositivos Tuya ao mesmo tempo; o IP manual continua sendo o caminho mais confiável quando o roteador bloqueia multicast/mDNS.
 
 ## Atalhos e comportamento de janela
 
@@ -292,7 +302,7 @@ scripts/                 # verificações E2E, capturas e pipeline Linux/WSL
 | `npm run dev` | electron-vite em modo desenvolvimento |
 | `npm run build` | typecheck completo + build de produção em `out/` |
 | `npm start` | abre o build de produção |
-| `npm test` | Vitest (64 testes) |
+| `npm test` | Vitest (68 testes) |
 | `npm run typecheck` | `tsc` no main/preload e `vue-tsc` no renderer |
 | `npm run lint` | ESLint (TypeScript + Vue) |
 | `npm run format` | Prettier em `src`, `scripts` e configs |
@@ -362,7 +372,7 @@ node -v
 ## Limitações conhecidas
 
 - **Sem gravação, PTZ ou áudio bidirecional** nesta versão.
-- **Roku**: o controle remoto e a lista de apps exigem **Network access = Default** no Roku. Em **Limited**, o DockIoT mostra status e app ativo, mas não controla. A categoria Mídia cobre apenas Roku nesta versão; Echo e smart TVs estão no roadmap.
+- **Smart TVs**: o Roku tem controle remoto e lista de apps completos (exige **Network access = Default**). Samsung, LG, Android TV e Apple TV são identificadas e cadastradas com status, mas o controle remoto por marca ainda não está disponível nesta versão. Echo entra no roadmap.
 - **Eventos nativos** dependem de Dahua/Intelbras HTTP ou ONVIF PullPoint; câmeras que só oferecem API proprietária (por exemplo, UniFi Protect sem credenciais) usam detecção local por vídeo, que só roda enquanto a janela da câmera estiver aberta.
 - **Links compartilhados do UniFi Protect** não expõem eventos por este app; a detecção local é o fallback. O stream continua funcionando normalmente.
 - **Modo pinado** ajusta a janela à proporção da câmera para manter o quadro inteiro, sem barras e sem corte. O tamanho base continua sendo definido em Preferências → Tamanho das janelas de câmera.

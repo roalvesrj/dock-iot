@@ -18,6 +18,7 @@ Este documento descreve como o DockIoT está montado, quais são os limites entr
 │        ├─ TuyaCloudService       QR auth, catálogo/schemas/local keys (sync sob demanda)             │
 │        ├─ TuyaLocalService       TCP 6668 3.1–3.5, hub via cid, telemetria/comandos                 │
 │        ├─ RokuService            ECP HTTP 8060, status, app ativo, keypress e launch                 │
+│        ├─ SmartTvDiscovery       ECP + SSDP + mDNS, agrega Smart TVs por marca                       │
 │        ├─ WindowManager          dock, janelas de dispositivo, configurações                         │
 │        └─ IPC handlers           validação zod, broadcast de eventos                                  │
 │                                                                                                      │
@@ -301,9 +302,17 @@ O renderer usa layouts compactos por categoria: luzes/tomadas mostram um botão 
 
 Se a conexão local falhar, o dispositivo permanece no catálogo com status local de erro e a nuvem **não** é usada como fallback automático. Câmeras Tuya ainda não têm pipeline de vídeo local.
 
-## Roku e mídia
+## Smart TVs
 
-A categoria `media` usa o **Roku ECP** em HTTP na porta 8060. O `RokuService` mantém um poll por dispositivo a cada 6 s:
+A categoria `media` agrupa Roku, Samsung Tizen, LG webOS, Android TV/Google Cast e Apple TV/AirPlay. A descoberta é feita em paralelo por três caminhos:
+
+- **Roku**: ECP em TCP 8060; `RokuService` varre a sub-rede e confirma com `device-info`.
+- **Samsung/LG/DIAL**: SSDP (`urn:samsung.com:device:RemoteControlReceiver:1`, `urn:lge-com:service:webos-second-screen:1`, `urn:dial-multiscreen-org:service:dial:1`), seguido de leitura da descrição HTTP para nome/modelo.
+- **Android TV/Apple TV**: mDNS via `bonjour-service` (`_googlecast._tcp`, `_airplay._tcp`, `_appletv-v2._tcp`).
+
+O `SmartTvDiscoveryService` agrega e deduplica os resultados, dando prioridade a Samsung/LG sobre um DIAL genérico no mesmo host. Cada resultado traz `provider`, `brand`, `model`, `host`, `port`, `protocol`, `controllable` e `needsPairing`.
+
+O `RokuService` mantém um poll por dispositivo Roku a cada 6 s:
 
 - `GET /query/device-info` → modelo, nome, versão, resolução, `power-mode` e `ecp-setting-mode`;
 - `GET /query/active-app` → app ativo;
@@ -312,7 +321,7 @@ A categoria `media` usa o **Roku ECP** em HTTP na porta 8060. O `RokuService` ma
 
 Comandos usam `POST /keypress/<tecla>` e `POST /launch/<appId>`. A lista de apps vem de `GET /query/apps`. O modo **Limited** do Roku retorna 403 para apps/keypress/launch; o serviço traduz para uma mensagem que explica como mudar para **Default**. O modo **Disabled** derruba o ECP e o dispositivo fica offline.
 
-O host é validado como IPv4 privado ou nome `.local` antes de qualquer requisição. A descoberta (`/roku/discover`) varre a sub-rede privada em TCP 8060 e confirma com `device-info`; o cadastro manual por IP é o fallback. A janela usa `MediaPanel` (380×460), com controle remoto, app ativo, seletor de apps e rodapé de endereço/atualização. Quando o Roku fica offline, o painel esconde o controle e os apps e mostra um estado “Roku desligado”. A aba **Descoberta** executa ONVIF, Roku e Tuya em paralelo.
+O host é validado como IPv4 privado ou nome `.local` antes de qualquer requisição. A janela usa `MediaPanel` (380×460 para Roku com controle; 360×240 para status de outras marcas). Quando o Roku fica offline, o painel esconde o controle e os apps e mostra um estado “Roku desligado”. Samsung, LG, Android TV e Apple TV são cadastradas com os dados da descoberta e monitoradas por TCP; o controle remoto por marca exige pareamento/protocolo específico e entra nas próximas etapas. A aba **Descoberta** executa Smart TVs, ONVIF e Tuya em paralelo.
 
 ## Monitoramento
 
@@ -320,6 +329,7 @@ O host é validado como IPv4 privado ou nome `.local` antes de qualquer requisi�
 - Dispositivos reais: conexão TCP no host/porta derivados de `host`/`port` ou da URL do stream (554 para RTSP, 80 para HTTP).
 - Dispositivos Tuya são excluídos da sonda TCP: o status vem do `TuyaLocalService`, porque filhos Zigbee compartilham o IP do hub e a sonda não valida a local key.
 - Dispositivos Roku também são excluídos: o `RokuService` usa ECP HTTP e fornece status, latência e telemetria.
+- Samsung, LG, Android TV e Apple TV usam a sonda TCP normal na porta descoberta (8001/3000/8008/7000).
 - Resultado: `online`, `latencyMs`, `lastSeenAt`, `error`, `streamState` controlado pelo renderer e `eventsState`/`eventsSource`/`eventsError` vindos do `CameraEventService`.
 - O intervalo vem das preferências (10–60 s). Alterações reagendam o monitor.
 
