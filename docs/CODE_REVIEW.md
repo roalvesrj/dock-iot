@@ -5,6 +5,8 @@
 **Método:** revisão manual guiada pelas skills `requesting-code-review`, `security-best-practices` (referências Vue + frontend JS/TS), `electron-development`, `accessibility` (WCAG 2.2), `vue-best-practices` e `ui-ux-pro-max`; verificação empírica com `npm audit`, cálculo de contraste, busca por sinks perigosos, build, testes e smoke tests.
 **Commit revisado:** `5c92a9f` (branch `dev`, árvore limpa)
 
+> **Status em 0.2.4:** os itens P0–P3 foram aplicados, exceto a divisão estrutural dos arquivos grandes (ARCH-01), deixada como refatoração de acompanhamento sem mudança de comportamento. Ver seção 11.
+
 ---
 
 ## 1. Veredito executivo
@@ -292,3 +294,37 @@ Instaladores sem assinatura (`electron-builder` reporta “no code signing certi
 - Contraste: `#5c6a7c` sobre `#0e151e` = **3,33:1**; sobre `#070b10` = **3,58:1**.
 - Busca de sinks: nenhuma ocorrência de `v-html`, `innerHTML`, `outerHTML`, `insertAdjacentHTML`, `eval`, `new Function` ou `document.write` no renderer.
 - `npm test`: 49 testes passando; `verify:windows`, `verify:events`, `verify:packaged` OK na 0.2.3.
+
+---
+
+## 11. Status de aplicação (0.2.4)
+
+| Item | Status |
+| --- | --- |
+| SEC-01 `adm-zip` + checksum/host/limite do go2rtc | aplicado (`adm-zip@0.6.1`, `resources/go2rtc-assets.json`, `v1.9.15`) |
+| SEC-02 fallback de segredos | aplicado: falha fechado e aviso `secureStorage=false` |
+| SEC-03 logs do go2rtc | aplicado: `warning`, redação, modo `0600` |
+| SEC-04 role gating no IPC | aplicado por `WindowRole` + escopo de `deviceId` |
+| SEC-05 MJPEG | documentado como exceção no README/SECURITY |
+| SEC-06 `externalUrlSchema` | aplicado: somente `http(s)` |
+| SEC-07 CSP | aplicado: `object-src`, `base-uri`, `form-action` |
+| SEC-08 assinatura | documentado; requer certificado do mantenedor |
+| SEC-09 SSRF/scan | mitigado pelo role gating (settings) |
+| A11Y-01 contraste | aplicado: `--d-faint` `#7a8797` (≥ 4,5:1) |
+| A11Y-02/03/04 | aplicado: `aria-label`, `role`, foco visível, `role="alert"`, `verify:a11y` |
+| UX-01 sync preserva ajustes/remove ausentes | aplicado (com `syncedName`/`syncedCategory`) |
+| UX-02 somente nuvem no dock | aplicado (estado `cloud`) |
+| UX-03 polling Tuya | timeout de 4 s → 2 s por filho |
+| UX-04 erros crus | tradução dos erros comuns |
+| UX-05 progresso do sync | etapas `homes`/`schemas`/`probe`/`saving` |
+| ARCH-01 arquivos grandes | **pendente** (refatoração sem mudança de comportamento) |
+| ARCH-02 schemas duplicados | aplicado (schemas compartilhados no IPC) |
+| ARCH-03 timers/estado órfão | aplicado (`retryTimer`, `forgetDevice`, exceção fatal fora do shutdown) |
+| TEST-01 cobertura/CI/lint | aplicado: ESLint, Prettier, CI, novos testes e `verify:a11y` |
+| REL-01 assinatura/hashes | documentado; hashes a publicar por release |
+| DOC-01/02/03 | aplicado: README corrigido, `SECURITY.md`, `CHANGELOG.md` |
+
+Verificação final: `typecheck`, `lint`, `format:check`, 58 testes, build, `verify:windows`, `verify:events` e `verify:a11y` (sem violações sérias/críticas).
+
+`npm audit` remanescente: cadeia de desenvolvimento do `electron-builder` (`@electron/universal`/`minimatch`, moderada), sem correção não-major disponível.
+

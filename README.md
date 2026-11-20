@@ -1,6 +1,6 @@
 # DockIoT
 
-Um dock flutuante para os dispositivos da sua rede. Câmeras IP primeiro; sensores, iluminação, clima e rede no mesmo lugar. **Local-first, sem nuvem.**
+Um dock flutuante para os dispositivos da sua rede. Câmeras IP primeiro; sensores, iluminação, clima e rede no mesmo lugar. **Local-first: a nuvem é usada apenas para autenticar/sincronizar o Tuya.**
 
 ![DockIoT com câmeras abertas](docs/screenshots/hero.png)
 
@@ -179,7 +179,7 @@ As notificações e os sons são configurados **por categoria** em **Preferênci
 
 Cada câmera também tem o interruptor **Alerta de movimento** no formulário de edição, que silencia som e notificação daquela câmera. A borda e a pílula continuam como alerta visual na janela. O estado da sessão (`Dahua`, `ONVIF`, detecção por vídeo ou erro) aparece no mesmo formulário.
 
-> Credenciais continuam apenas no cofre local e nunca vão para o renderer. O som é sintetizado localmente via Web Audio, sem arquivos ou serviços externos.
+> Credenciais ficam no main process e não são exibidas nas telas. A exceção é o modo **MJPEG**, que usa a URL com usuário/senha diretamente no `<img>` para reprodução; RTSP/ONVIF passam pelo go2rtc sem expor a senha ao renderer. O som é sintetizado localmente via Web Audio, sem arquivos ou serviços externos.
 
 ### Tuya local
 
@@ -196,7 +196,7 @@ O cartão **Comunicação Tuya** mostra:
 - **local**: quantos dispositivos Tuya estão respondendo localmente;
 - último horário de sincronização.
 
-A nuvem é usada **somente** ao autenticar/sincronizar; não há polling da nuvem em segundo plano. Depois da sincronização, sessão e local keys ficam criptografadas no cofre local, e a DockIoT lê/controla os dispositivos por TCP 6668 com os protocolos 3.1 a 3.5. Dispositivos atrás de um hub usam a local key do hub + `node_id` do filho.
+A nuvem é usada **somente** ao autenticar/sincronizar; não há polling da nuvem em segundo plano. Depois da sincronização, sessão e local keys ficam criptografadas no cofre local quando o sistema oferece um keyring; sem keyring, elas valem apenas para a execução atual e a aba Tuya mostra um aviso. A DockIoT lê/controla os dispositivos por TCP 6668 com os protocolos 3.1 a 3.5. Dispositivos atrás de um hub usam a local key do hub + `node_id` do filho.
 
 Durante a sincronização a DockIoT também faz uma descoberta UDP na rede local (`tuyapi`, portas 6666/6667) para trocar o IP público informado pela nuvem pelo IP de LAN de cada dispositivo e confirmar a **versão do protocolo** (3.3/3.4/3.5). Filhos Zigbee herdam o IP e a versão do hub. Dispositivos que não aparecem na rede local ficam como **somente nuvem** e não entram no polling local.
 
@@ -244,7 +244,7 @@ Posições e tamanhos normais das janelas são salvos em SQLite — fechar uma c
 - **Sem `nodeIntegration`**, `contextIsolation: true`, `sandbox: true` e allowlist de IPC.
 - Navegação e `window.open` bloqueados; links externos passam por `shell.openExternal` com validação HTTP(S).
 - CSP restritiva para scripts; apenas imagens HTTP(S) são permitidas para MJPEG/snapshots.
-- Segredos ficam no main process e só são descriptografados no momento de abrir o stream.
+- Segredos ficam no main process e só são descriptografados no momento de abrir o stream. Exceção: o modo MJPEG entrega a URL com credenciais ao `<img>` do renderer.
 
 Detalhes em [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
@@ -277,8 +277,11 @@ scripts/                 # verificações E2E, capturas e pipeline Linux/WSL
 | `npm run dev` | electron-vite em modo desenvolvimento |
 | `npm run build` | typecheck completo + build de produção em `out/` |
 | `npm start` | abre o build de produção |
-| `npm test` | Vitest (49 testes) |
+| `npm test` | Vitest (54 testes) |
 | `npm run typecheck` | `tsc` no main/preload e `vue-tsc` no renderer |
+| `npm run lint` | ESLint (TypeScript + Vue) |
+| `npm run format` | Prettier em `src`, `scripts` e configs |
+| `npm run format:check` | confere a formatação sem alterar arquivos |
 | `npm run icons` | gera PNG/ICO/tray a partir do SVG da marca |
 | `npm run go2rtc:fetch` | baixa o go2rtc para `resources/bin` |
 | `npm run verify:stream` | sobe RTSP sintético com vídeo/áudio e valida WebRTC, snapshot, H.264 forçado e áudio Opus |
@@ -308,8 +311,11 @@ npm run dist:win
 
 - Ícones em `build/icon.png` e `build/icon.ico` (gerados por `npm run icons`).
 - `resources/icon.png` é copiado para o pacote; `resources/bin` é copiado como `bin` quando existe.
+- O CI em `.github/workflows/ci.yml` roda `typecheck`, `lint`, `format:check`, testes e build em cada push/PR.
+- Windows: instaladores não são assinados neste repositório. Para distribuição pública, configure `CSC_LINK`/`CSC_KEY_PASSWORD` (ou um certificado no store) e valide com `signtool`; sem assinatura o SmartScreen exibe aviso.
 - macOS: assinatura e notarização não estão configuradas neste repositório; defina `CSC_LINK`, `CSC_KEY_PASSWORD` e as credenciais de notarização antes de distribuir.
 - Linux: AppImage e DEB em `release/linux/`; bandeja e transparência dependem do ambiente gráfico.
+- Publique os hashes SHA-256 dos instaladores junto da release para permitir verificação manual.
 
 ### Linux no Windows via WSL
 
