@@ -230,7 +230,8 @@ function createSyncService(discovered = new Map<string, string>()) {
     onStatus: () => undefined,
     onDevicesChanged: () => undefined,
     getLocalOnline: () => 0,
-    discoverHosts: async () => discovered
+    discoverHosts: async () => discovered,
+    findDevice: async () => null
   })
 
   ;(service as unknown as { session: unknown }).session = {

@@ -33,6 +33,7 @@ import { DeviceMonitor, testEndpoint } from './services/deviceMonitor'
 import { Go2rtcService } from './services/go2rtc'
 import { TuyaCloudService } from './services/tuyaCloud'
 import { TuyaLocalService } from './services/tuyaLocal'
+import { findLanDevice } from './services/tuyaNet'
 import { applyAutostart } from './services/autostart'
 import { decryptSecret, encryptSecret } from './services/secrets'
 import { OnvifDiscovery } from './services/onvif/discovery'
@@ -174,7 +175,8 @@ export class DockiotRuntime {
             (device) =>
               device.sourceType === 'tuya' && this.monitor.getStatus(device.id).online === true
           ).length,
-      discoverHosts: () => this.tuyaLocal.discoverHosts()
+      discoverHosts: () => this.tuyaLocal.discoverHosts(),
+      findDevice: (id, key) => findLanDevice(id, key)
     })
 
     this.tuyaLocal = new TuyaLocalService({

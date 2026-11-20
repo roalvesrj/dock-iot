@@ -40,21 +40,39 @@ export function isPrivateHost(host: string | null | undefined): boolean {
 }
 
 /**
- * Procura o IP de LAN de um dispositivo específico quando a varredura geral
- * não o encontrou (ex.: dispositivo que responde à nuvem com IP público).
+ * Procura um dispositivo específico na LAN e devolve IP + versão de protocolo.
+ * Versões 3.4/3.5 são atualizadas pelo próprio `find` a partir do broadcast.
  */
-export async function findLanHost(
+export interface LanDevice {
+  ip: string
+  version: string
+}
+
+export async function findLanDevice(
   id: string,
   key: string,
-  timeoutSec = 3
-): Promise<string | null> {
+  timeoutSec = 1.5
+): Promise<LanDevice | null> {
   if (!id || key.length !== 16) return null
   const scanner = new TuyaDevice({ id, key, version: '3.3' })
   try {
     await scanner.find({ timeout: timeoutSec })
-    const device = (scanner as unknown as { device?: { ip?: string } }).device
-    return typeof device?.ip === 'string' ? device.ip : null
+    const device = (scanner as unknown as { device?: { ip?: string; version?: string } }).device
+    if (typeof device?.ip !== 'string') return null
+    return {
+      ip: device.ip,
+      version: typeof device.version === 'string' ? device.version : '3.3'
+    }
   } catch {
     return null
   }
+}
+
+export async function findLanHost(
+  id: string,
+  key: string,
+  timeoutSec = 1.5
+): Promise<string | null> {
+  const found = await findLanDevice(id, key, timeoutSec)
+  return found?.ip ?? null
 }

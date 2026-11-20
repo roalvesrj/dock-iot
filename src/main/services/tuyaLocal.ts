@@ -25,6 +25,23 @@ interface DeviceGroup {
 
 const PROTOCOL_VERSIONS = ['3.3', '3.4', '3.5', '3.1'] as const
 
+function withTimeout<T>(promise: Promise<T>, ms: number, message: string): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(message)), ms)
+    timer.unref?.()
+    promise.then(
+      (value) => {
+        clearTimeout(timer)
+        resolve(value)
+      },
+      (error) => {
+        clearTimeout(timer)
+        reject(error)
+      }
+    )
+  })
+}
+
 function groupKey(device: StoredDevice): string | null {
   const tuya = device.metadata.tuya
   if (!tuya || !device.host) return null
@@ -339,7 +356,7 @@ export class TuyaLocalService {
       })
 
       try {
-        await device.connect()
+        await withTimeout(device.connect(), 6000, 'Tempo esgotado no handshake Tuya')
         // connect() resolve mesmo quando a versão não combina (3.3 não tem handshake),
         // então a versão só é aceita depois de uma leitura real de DPs.
         // Prefere um filho alimentado na rede (luz/interruptor) e depois qualquer

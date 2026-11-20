@@ -335,7 +335,7 @@ export class WindowManager {
     if (!layout || layout.width === null || layout.height === null) return null
 
     const storedWidth = Math.max(device.category === 'camera' ? 360 : 240, layout.width)
-    const storedHeight = Math.max(device.category === 'camera' ? 280 : 140, layout.height)
+    const storedHeight = Math.max(device.category === 'camera' ? 280 : 100, layout.height)
     const camera = device.category === 'camera' ? this.cameraSize() : null
 
     // Janelas não-câmera no tamanho antigo (440×400) passam a usar o layout
@@ -398,7 +398,7 @@ export class WindowManager {
     const window = new BrowserWindow({
       ...bounds,
       minWidth: device.category === 'camera' ? 360 : 240,
-      minHeight: device.category === 'camera' ? 280 : 140,
+      minHeight: device.category === 'camera' ? 280 : 100,
       frame: false,
       transparent: process.platform !== 'linux',
       backgroundColor: process.platform === 'linux' ? '#0b0f15' : '#00000000',
@@ -663,17 +663,27 @@ export class WindowManager {
 
     const device = this.deps.listDevices().find((item) => item.id === deviceId)
     const minWidth = device?.category === 'camera' ? 360 : 240
-    const minHeight = device?.category === 'camera' ? 280 : 140
+    const minHeight = device?.category === 'camera' ? 280 : 100
 
     if (pinned) {
       if (!this.pinRestoreBounds.has(deviceId)) {
         this.pinRestoreBounds.set(deviceId, window.getBounds())
       }
       if (aspect && Number.isFinite(aspect)) this.pinAspect.set(deviceId, aspect)
-      window.setMinimumSize(minWidth, minHeight)
+      window.setMinimumSize(minWidth, 100)
       window.setAlwaysOnTop(true, 'floating')
-      this.deps.layouts.save(deviceId, { pinned: true })
-      this.applyPinnedAspect(deviceId, window)
+
+      if (device?.category === 'camera') {
+        this.deps.layouts.save(deviceId, { pinned: true })
+        this.applyPinnedAspect(deviceId, window)
+        return
+      }
+
+      // Sem o cabeçalho (43 px) no modo pinado, reduz a altura para o conteúdo.
+      const bounds = window.getBounds()
+      const target = { ...bounds, height: Math.max(100, bounds.height - 43) }
+      window.setBounds(target)
+      this.deps.layouts.save(deviceId, { ...target, pinned: true })
       return
     }
 

@@ -12,7 +12,7 @@ import type {
 import type { DevicesRepository, StoredDevice } from '../db/devices'
 import type { SettingsRepository } from '../db/settings'
 import { decryptSecret, encryptSecret } from './secrets'
-import { isPrivateHost, findLanHost } from './tuyaNet'
+import { isPrivateHost, type LanDevice } from './tuyaNet'
 
 const CLIENT_ID = 'HA_3y9q4ak7g4ephrvke'
 const SCHEMA = 'haauthorize'
@@ -65,6 +65,7 @@ interface TuyaCloudOptions {
   onDevicesChanged: () => void
   getLocalOnline: () => number
   discoverHosts: () => Promise<Map<string, string>>
+  findDevice: (id: string, key: string) => Promise<LanDevice | null>
 }
 
 export interface TuyaCloudDevice {
@@ -377,6 +378,7 @@ export class TuyaCloudService {
         ? await this.options.discoverHosts().catch(() => new Map<string, string>())
         : new Map<string, string>()
 
+      const lanVersions = new Map<string, string>()
       const missingHosts = devicesByHome.filter(
         (device) =>
           !lanHosts.has(device.id) &&
@@ -385,8 +387,27 @@ export class TuyaCloudService {
           !isPrivateHost(device.ip)
       )
       for (const device of missingHosts.slice(0, 4)) {
-        const ip = await findLanHost(device.id, device.local_key ?? '')
-        if (ip) lanHosts.set(device.id, ip)
+        const found = await this.options.findDevice(device.id, device.local_key ?? '')
+        if (found) {
+          lanHosts.set(device.id, found.ip)
+          lanVersions.set(device.id, found.version)
+        }
+      }
+
+      // Confirma IP e versão de protocolo dos dispositivos que já estão na LAN.
+      const probeable = devicesByHome.filter(
+        (device) =>
+          !device.sub &&
+          Boolean(device.local_key) &&
+          (lanHosts.has(device.id) || isPrivateHost(device.ip))
+      )
+      for (const device of probeable.slice(0, 6)) {
+        if (lanVersions.has(device.id)) continue
+        const found = await this.options.findDevice(device.id, device.local_key ?? '')
+        if (found) {
+          lanHosts.set(device.id, found.ip)
+          lanVersions.set(device.id, found.version)
+        }
       }
 
       let created = 0
@@ -406,13 +427,17 @@ export class TuyaCloudService {
           Boolean(host) &&
           (Boolean(discoveredHost) || isPrivateHost(host)) &&
           (!device.sub || Boolean(nodeId))
+        const version =
+          lanVersions.get(device.id) ??
+          (hub ? lanVersions.get(hub.id) : undefined) ??
+          '3.3'
         const meta: TuyaDeviceMetadata = {
           deviceId: device.id,
           gatewayId,
           nodeId,
           productId: device.product_id,
           productName: device.product_name,
-          protocolVersion: '3.3',
+          protocolVersion: version,
           tuyaCategory: device.category,
           isHub,
           supportLocal: spec.supportLocal && canControlLocal,
