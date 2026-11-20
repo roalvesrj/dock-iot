@@ -163,10 +163,7 @@ function startStats(): void {
           const mime = (stat as RTCStats & { mimeType?: string }).mimeType ?? ''
           codecs.set(stat.id, mime)
         }
-        if (
-          stat.type === 'inbound-rtp' &&
-          (stat as RTCInboundRtpStreamStats).kind === 'video'
-        ) {
+        if (stat.type === 'inbound-rtp' && (stat as RTCInboundRtpStreamStats).kind === 'video') {
           inboundVideos.push(stat as RTCInboundRtpStreamStats)
         }
       })

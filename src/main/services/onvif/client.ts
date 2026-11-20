@@ -87,7 +87,9 @@ export async function postSoap(
   })
 
   if (response.status === 401 && credentials.username) {
-    const basic = Buffer.from(`${credentials.username}:${credentials.password ?? ''}`).toString('base64')
+    const basic = Buffer.from(`${credentials.username}:${credentials.password ?? ''}`).toString(
+      'base64'
+    )
     response = await fetch(url, {
       method: 'POST',
       headers: { ...headers, Authorization: `Basic ${basic}` },
@@ -146,9 +148,8 @@ export async function resolveOnvifProfiles(
     normalized
   )
 
-  const capabilities = findResponseNode(capabilitiesBody, 'GetCapabilitiesResponse').Capabilities as
-    | XmlNode
-    | undefined
+  const capabilities = findResponseNode(capabilitiesBody, 'GetCapabilitiesResponse')
+    .Capabilities as XmlNode | undefined
   const media = capabilities?.Media as XmlNode | undefined
   const mediaUrlFromCaps = textOf(media, 'XAddr')
 

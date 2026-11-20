@@ -70,7 +70,9 @@ export interface DockiotApi {
     setStreamState: (id: string, state: DeviceStatus['streamState']) => Promise<void>
     command: (id: string, command: DeviceCommand) => Promise<Device>
     test: (id: string) => Promise<TestConnectionResult>
-    testInput: (input: Pick<DeviceInput, 'host' | 'port' | 'streamUrl'>) => Promise<TestConnectionResult>
+    testInput: (
+      input: Pick<DeviceInput, 'host' | 'port' | 'streamUrl'>
+    ) => Promise<TestConnectionResult>
     snapshot: (id: string) => Promise<string | null>
     removeDemos: () => Promise<number>
     restoreDemos: () => Promise<number>

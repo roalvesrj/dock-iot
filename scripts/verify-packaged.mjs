@@ -76,7 +76,9 @@ try {
     `Estado Tuya inesperado no pacote: ${tuya.state}`
   )
 
-  const alerts = await dock.evaluate(async () => (await window.dockiot.settings.get()).categoryAlerts)
+  const alerts = await dock.evaluate(
+    async () => (await window.dockiot.settings.get()).categoryAlerts
+  )
   assert(
     alerts?.camera && alerts?.sensor && alerts?.lighting && alerts?.climate && alerts?.network,
     'Configuração de alertas por categoria ausente no pacote'

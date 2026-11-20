@@ -21,7 +21,12 @@ const { toasts, dismiss } = useToast()
           <Info v-else :size="14" :stroke-width="2.2" />
         </span>
         <span class="toast-message">{{ toast.message }}</span>
-        <button type="button" class="toast-close" aria-label="Fechar aviso" @click="dismiss(toast.id)">
+        <button
+          type="button"
+          class="toast-close"
+          aria-label="Fechar aviso"
+          @click="dismiss(toast.id)"
+        >
           <X :size="12" :stroke-width="2.4" />
         </button>
       </div>

@@ -18,7 +18,9 @@ const backgroundSource = existsSync(mockup)
       .toBuffer()
   : await sharp({
       create: { width, height, channels: 4, background: '#071018' }
-    }).png().toBuffer()
+    })
+      .png()
+      .toBuffer()
 
 const overlay = Buffer.from(
   `<svg width="${width}" height="${height}" xmlns="http://www.w3.org/2000/svg">

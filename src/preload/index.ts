@@ -40,10 +40,12 @@ const api: DockiotApi = {
     open: (id: string) => invoke<void>('devices:open', { id }),
     close: (id: string) => invoke<void>('devices:close', { id }),
     openCategory: (category: DeviceCategory) => invoke<void>('devices:open-category', { category }),
-    closeCategory: (category: DeviceCategory) => invoke<void>('devices:close-category', { category }),
+    closeCategory: (category: DeviceCategory) =>
+      invoke<void>('devices:close-category', { category }),
     setStreamState: (id: string, state: DeviceStatus['streamState']) =>
       invoke<void>('devices:stream-state', { id, state }),
-    command: (id: string, command: DeviceCommand) => invoke<Device>('devices:command', { id, command }),
+    command: (id: string, command: DeviceCommand) =>
+      invoke<Device>('devices:command', { id, command }),
     test: (id: string) => invoke('devices:test', { id }),
     testInput: (input) => invoke('devices:test-input', input),
     snapshot: (id: string) => invoke<string | null>('devices:snapshot', { id }),
@@ -61,8 +63,7 @@ const api: DockiotApi = {
   },
   tuya: {
     status: () => invoke<TuyaCloudStatus>('tuya:status'),
-    startLogin: (userCode: string) =>
-      invoke<TuyaCloudStatus>('tuya:start-login', { userCode }),
+    startLogin: (userCode: string) => invoke<TuyaCloudStatus>('tuya:start-login', { userCode }),
     pollLogin: () => invoke<TuyaCloudStatus>('tuya:poll-login'),
     sync: () => invoke<TuyaSyncResult>('tuya:sync'),
     logout: () => invoke<TuyaCloudStatus>('tuya:logout'),

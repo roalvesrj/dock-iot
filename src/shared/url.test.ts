@@ -48,9 +48,7 @@ describe('parseStreamUrl', () => {
 
 describe('normalizeCameraSource', () => {
   it('remove o SRTP de links UniFi e troca RTSPS por RTSPX', () => {
-    const result = normalizeCameraSource(
-      'rtsps://192.168.0.1:7441/hyL3UvKLhYoJeNSv?enableSrtp'
-    )
+    const result = normalizeCameraSource('rtsps://192.168.0.1:7441/hyL3UvKLhYoJeNSv?enableSrtp')
 
     expect(result.normalized).toBe(true)
     expect(result.url).toBe('rtspx://192.168.0.1:7441/hyL3UvKLhYoJeNSv')

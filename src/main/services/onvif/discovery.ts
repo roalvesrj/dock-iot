@@ -78,9 +78,7 @@ function parseProbeMatch(xml: string): OnvifDiscoveryResult[] {
       try {
         const url = new URL(candidate)
         const name =
-          scopeValue(scopes, 'name') ??
-          scopeValue(scopes, 'hardware') ??
-          `${url.hostname}`
+          scopeValue(scopes, 'name') ?? scopeValue(scopes, 'hardware') ?? `${url.hostname}`
         results.push({
           id: `${address}|${candidate}`,
           name,

@@ -1,11 +1,5 @@
 import type { Component } from 'vue'
-import {
-  Activity,
-  Cctv,
-  Lightbulb,
-  ThermometerSun,
-  Wifi
-} from '@lucide/vue'
+import { Activity, Cctv, Lightbulb, ThermometerSun, Wifi } from '@lucide/vue'
 import type { Device, DeviceCategory, DeviceStatus } from '@shared/types'
 import { CATEGORY_LABELS, CATEGORY_SINGULAR } from '@shared/constants'
 import { displayAddress } from '@shared/url'

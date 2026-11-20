@@ -62,13 +62,24 @@ describe('banco local', () => {
     const devices = new DevicesRepository(db)
 
     devices.create(
-      { name: 'Demo', category: 'camera', sourceType: 'demo', metadata: { demoVariant: 'entrada' } },
+      {
+        name: 'Demo',
+        category: 'camera',
+        sourceType: 'demo',
+        metadata: { demoVariant: 'entrada' }
+      },
       null,
       true,
       'demo-1'
     )
     devices.create(
-      { name: 'Real', category: 'network', sourceType: 'virtual', host: '192.168.0.1', metadata: {} },
+      {
+        name: 'Real',
+        category: 'network',
+        sourceType: 'virtual',
+        host: '192.168.0.1',
+        metadata: {}
+      },
       null,
       false,
       'real-1'

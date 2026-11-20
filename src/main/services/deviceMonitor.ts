@@ -50,7 +50,10 @@ function probeTcp(host: string, port: number, timeoutMs = 2600): Promise<ProbeRe
   })
 }
 
-export async function testEndpoint(host: string, port: number): Promise<{ ok: boolean; latencyMs: number | null; message: string }> {
+export async function testEndpoint(
+  host: string,
+  port: number
+): Promise<{ ok: boolean; latencyMs: number | null; message: string }> {
   const result = await probeTcp(host, port, 3200)
   return {
     ok: result.online,
@@ -66,8 +69,7 @@ function endpointFor(device: StoredDevice): { host: string; port: number } | nul
   const host = device.host ?? fromUrl?.host ?? null
   if (!host) return null
 
-  const defaultPort =
-    device.category === 'camera' ? 554 : device.category === 'network' ? 80 : 80
+  const defaultPort = device.category === 'camera' ? 554 : device.category === 'network' ? 80 : 80
 
   return {
     host,

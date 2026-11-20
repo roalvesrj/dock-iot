@@ -39,12 +39,18 @@ export function parseStreamUrl(raw: string | null | undefined): ParsedStreamUrl 
   }
 }
 
-export function hostPortFromUrl(raw: string | null | undefined): { host: string; port: number | null } | null {
+export function hostPortFromUrl(
+  raw: string | null | undefined
+): { host: string; port: number | null } | null {
   const parsed = parseStreamUrl(raw)
   return parsed ? { host: parsed.host, port: parsed.port } : null
 }
 
-export function displayAddress(host: string | null, port: number | null, fallbackUrl?: string | null): string {
+export function displayAddress(
+  host: string | null,
+  port: number | null,
+  fallbackUrl?: string | null
+): string {
   const fromUrl = hostPortFromUrl(fallbackUrl)
   const resolvedHost = host ?? fromUrl?.host
   const resolvedPort = port ?? fromUrl?.port

@@ -97,7 +97,11 @@ const audioUnavailable = computed(
   () => source.value?.mode === 'webrtc' && audioChecked.value && !hasAudio.value
 )
 const canSnapshot = computed(
-  () => phase.value === 'ready' && (source.value?.mode === 'demo' || source.value?.mode === 'webrtc' || source.value?.mode === 'mjpeg')
+  () =>
+    phase.value === 'ready' &&
+    (source.value?.mode === 'demo' ||
+      source.value?.mode === 'webrtc' ||
+      source.value?.mode === 'mjpeg')
 )
 
 const eventLabel = computed(() => {
@@ -272,7 +276,8 @@ async function installEngine(): Promise<void> {
   } catch (error) {
     installing.value = false
     installProgress.value = null
-    errorMessage.value = error instanceof Error ? error.message : 'Falha ao instalar o motor de vídeo'
+    errorMessage.value =
+      error instanceof Error ? error.message : 'Falha ao instalar o motor de vídeo'
     push(errorMessage.value, 'error')
   }
 }
@@ -295,10 +300,7 @@ async function takeSnapshot(): Promise<void> {
     }
 
     const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')
-    const saved = await window.dockiot.app.saveSnapshot(
-      dataUrl,
-      `${device.value.name} ${stamp}`
-    )
+    const saved = await window.dockiot.app.saveSnapshot(dataUrl, `${device.value.name} ${stamp}`)
     if (saved) push('Captura salva', 'success')
   } catch (error) {
     push(error instanceof Error ? error.message : 'Falha ao salvar a captura', 'error')
@@ -329,20 +331,17 @@ async function togglePinned(): Promise<void> {
   await window.dockiot.windows.setPinned(next, aspect ?? undefined)
 }
 
-watch(
-  [() => stats.value?.width, () => stats.value?.height, () => source.value, pinned],
-  () => {
-    if (!pinned.value) {
-      lastPinAspect = null
-      return
-    }
-    const aspect = currentCameraAspect()
-    if (!aspect) return
-    if (lastPinAspect !== null && Math.abs(aspect - lastPinAspect) < 0.01) return
-    lastPinAspect = aspect
-    void window.dockiot.windows.setPinned(true, aspect)
+watch([() => stats.value?.width, () => stats.value?.height, () => source.value, pinned], () => {
+  if (!pinned.value) {
+    lastPinAspect = null
+    return
   }
-)
+  const aspect = currentCameraAspect()
+  if (!aspect) return
+  if (lastPinAspect !== null && Math.abs(aspect - lastPinAspect) < 0.01) return
+  lastPinAspect = aspect
+  void window.dockiot.windows.setPinned(true, aspect)
+})
 
 async function toggleMaximize(): Promise<void> {
   maximized.value = await window.dockiot.windows.toggleMaximize()
@@ -531,7 +530,13 @@ onBeforeUnmount(() => {
               <span class="mono">{{ Math.round((installProgress ?? 0) * 100) }}%</span>
             </div>
             <div class="status-actions">
-              <button v-if="source?.mode === 'unsupported' && source.installable" type="button" class="btn primary" :disabled="installing" @click="installEngine">
+              <button
+                v-if="source?.mode === 'unsupported' && source.installable"
+                type="button"
+                class="btn primary"
+                :disabled="installing"
+                @click="installEngine"
+              >
                 <Download :size="14" :stroke-width="2" />
                 {{ installing ? 'Instalando…' : 'Instalar motor' }}
               </button>
@@ -634,7 +639,12 @@ onBeforeUnmount(() => {
               <VolumeX v-if="muted" :size="13" :stroke-width="1.9" />
               <Volume2 v-else :size="13" :stroke-width="1.9" />
             </button>
-            <button type="button" class="feed-btn" title="Configurar dispositivo" @click.stop="openSettings">
+            <button
+              type="button"
+              class="feed-btn"
+              title="Configurar dispositivo"
+              @click.stop="openSettings"
+            >
               <Settings2 :size="13" :stroke-width="1.9" />
             </button>
           </div>

@@ -85,7 +85,11 @@ function eventTypeForTopic(topic: string): CameraEventType | null {
   }
   if (value.includes('human') || value.includes('person')) return 'person'
   if (value.includes('vehicle')) return 'vehicle'
-  if (value.includes('motion') || value.includes('fielddetector') || value.includes('objectsinside')) {
+  if (
+    value.includes('motion') ||
+    value.includes('fielddetector') ||
+    value.includes('objectsinside')
+  ) {
     return 'motion'
   }
   return null

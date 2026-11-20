@@ -47,17 +47,13 @@ if (process.platform === 'linux') {
   const wslScript = wslPath(script)
   const wslOutput = wslPath(join(root, 'release', 'linux'))
 
-  await run(
-    'wsl.exe',
-    ['bash', wslScript, task],
-    {
-      env: {
-        ...process.env,
-        DOCKIOT_SOURCE_DIR: wslRoot,
-        DOCKIOT_OUTPUT_DIR: wslOutput
-      }
+  await run('wsl.exe', ['bash', wslScript, task], {
+    env: {
+      ...process.env,
+      DOCKIOT_SOURCE_DIR: wslRoot,
+      DOCKIOT_OUTPUT_DIR: wslOutput
     }
-  )
+  })
 } else {
   console.error('Este script suporta Windows (via WSL) ou Linux nativo.')
   process.exit(1)

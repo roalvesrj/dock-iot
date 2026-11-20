@@ -26,7 +26,9 @@ const points = computed(() => {
 })
 
 const linePath = computed(() =>
-  points.value.map((point, index) => `${index === 0 ? 'M' : 'L'}${point.x.toFixed(2)},${point.y.toFixed(2)}`).join(' ')
+  points.value
+    .map((point, index) => `${index === 0 ? 'M' : 'L'}${point.x.toFixed(2)},${point.y.toFixed(2)}`)
+    .join(' ')
 )
 
 const areaPath = computed(() => `${linePath.value} L100,40 L0,40 Z`)

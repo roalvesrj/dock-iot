@@ -156,7 +156,10 @@ try {
     `Animação inesperada: ${frameStyle.animationName}`
   )
   assert(frameStyle.padding === '1.6px', `Borda deveria ser fina; padding=${frameStyle.padding}`)
-  assert(frameStyle.zIndex === '4', `Borda deveria ficar acima da barra inferior; z=${frameStyle.zIndex}`)
+  assert(
+    frameStyle.zIndex === '4',
+    `Borda deveria ficar acima da barra inferior; z=${frameStyle.zIndex}`
+  )
   assert(
     frameStyle.background.includes('conic-gradient') || frameStyle.background.includes('conic'),
     `Borda deveria usar gradiente cônico; recebido=${frameStyle.background}`
@@ -282,19 +285,22 @@ try {
   ].filter((target) => target.host && target.user && target.pass)
 
   for (const target of targets) {
-    const created = await dock.evaluate(async (input) => {
-      const device = await window.dockiot.devices.create(input)
-      return device.id
-    }, {
-      name: target.name,
-      category: 'camera',
-      sourceType: 'rtsp',
-      streamUrl: `rtsp://${target.host}:554/cam/realmonitor?channel=1&subtype=0`,
-      host: target.host,
-      port: 80,
-      username: target.user,
-      password: target.pass
-    })
+    const created = await dock.evaluate(
+      async (input) => {
+        const device = await window.dockiot.devices.create(input)
+        return device.id
+      },
+      {
+        name: target.name,
+        category: 'camera',
+        sourceType: 'rtsp',
+        streamUrl: `rtsp://${target.host}:554/cam/realmonitor?channel=1&subtype=0`,
+        host: target.host,
+        port: 80,
+        username: target.user,
+        password: target.pass
+      }
+    )
 
     const status = await waitForStatus(
       dock,

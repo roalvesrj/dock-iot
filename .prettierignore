@@ -1,0 +1,14 @@
+node_modules
+out
+release
+dist
+coverage
+.tmp
+resources/bin
+package-lock.json
+src/renderer/src/assets
+*.png
+*.ico
+*.jpg
+*.jpeg
+*.webp

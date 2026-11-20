@@ -18,7 +18,6 @@ const root = process.cwd()
 const workDir = join(root, '.tmp', 'rtsp-e2e')
 const profile = join(workDir, 'profile')
 const go2rtcConfig = join(workDir, 'go2rtc.yaml')
-const go2rtcLog = join(workDir, 'go2rtc.log')
 
 rmSync(workDir, { recursive: true, force: true })
 mkdirSync(profile, { recursive: true })
@@ -42,7 +41,12 @@ writeFileSync(
   'utf8'
 )
 
-const go2rtcPath = join(root, 'resources', 'bin', process.platform === 'win32' ? 'go2rtc.exe' : 'go2rtc')
+const go2rtcPath = join(
+  root,
+  'resources',
+  'bin',
+  process.platform === 'win32' ? 'go2rtc.exe' : 'go2rtc'
+)
 const children = []
 
 function start(command, args, options = {}) {

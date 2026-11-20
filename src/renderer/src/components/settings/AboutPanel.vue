@@ -30,7 +30,16 @@ const platformLabel = computed(() => {
   return props.platform
 })
 
-const stack = ['Electron', 'Vue 3', 'TypeScript', 'Vuetify 3', 'SQLite', 'ONVIF', 'go2rtc', 'Lucide']
+const stack = [
+  'Electron',
+  'Vue 3',
+  'TypeScript',
+  'Vuetify 3',
+  'SQLite',
+  'ONVIF',
+  'go2rtc',
+  'Lucide'
+]
 
 function openExternal(url: string): void {
   void window.dockiot.app.openExternal(url)
@@ -51,8 +60,8 @@ async function openPath(kind: 'data' | 'logs'): Promise<void> {
           <span class="tag accent">v{{ version }}</span>
         </div>
         <p class="hero-tagline">
-          Um dock local para as câmeras, sensores, luzes e a rede da sua casa — sempre à mão,
-          sem depender de nuvem.
+          Um dock local para as câmeras, sensores, luzes e a rede da sua casa — sempre à mão, sem
+          depender de nuvem.
         </p>
         <p class="hero-platform mono">{{ platformLabel }} · {{ arch }}</p>
       </div>
@@ -77,7 +86,9 @@ async function openPath(kind: 'data' | 'logs'): Promise<void> {
         <span class="principle-icon"><Network :size="16" :stroke-width="1.8" /></span>
         <div>
           <span class="principle-title">Rede local</span>
-          <span class="principle-copy">Descoberta ONVIF e streams sem intermediários externos.</span>
+          <span class="principle-copy"
+            >Descoberta ONVIF e streams sem intermediários externos.</span
+          >
         </div>
       </div>
     </div>
@@ -99,8 +110,8 @@ async function openPath(kind: 'data' | 'logs'): Promise<void> {
       </div>
       <p class="about-copy">
         O Chromium não reproduz RTSP nativamente. O motor go2rtc, executado localmente, negocia o
-        fluxo e entrega vídeo de baixa latência por WebRTC. O tráfego de mídia não passa por servidores
-        externos.
+        fluxo e entrega vídeo de baixa latência por WebRTC. O tráfego de mídia não passa por
+        servidores externos.
       </p>
     </section>
 
@@ -119,7 +130,9 @@ async function openPath(kind: 'data' | 'logs'): Promise<void> {
       <h3 class="about-heading">Atalhos</h3>
       <div class="shortcut-table">
         <div class="shortcut-row">
-          <span class="shortcut-label"><Keyboard :size="12" :stroke-width="1.8" /> Mostrar ou ocultar o dock</span>
+          <span class="shortcut-label"
+            ><Keyboard :size="12" :stroke-width="1.8" /> Mostrar ou ocultar o dock</span
+          >
           <span class="kbd">{{ shortcut.accelerator }}</span>
         </div>
         <div class="shortcut-row">
@@ -149,7 +162,12 @@ async function openPath(kind: 'data' | 'logs'): Promise<void> {
             <span class="path-label">Dados</span>
             <span class="path-value mono" :title="paths.data">{{ paths.data }}</span>
           </div>
-          <button type="button" class="icon-button" title="Abrir pasta de dados" @click="openPath('data')">
+          <button
+            type="button"
+            class="icon-button"
+            title="Abrir pasta de dados"
+            @click="openPath('data')"
+          >
             <FolderOpen :size="13" :stroke-width="1.9" />
           </button>
         </div>
@@ -167,7 +185,11 @@ async function openPath(kind: 'data' | 'logs'): Promise<void> {
     </section>
 
     <div class="about-links">
-      <button type="button" class="link-btn" @click="openExternal('https://github.com/AlexxIT/go2rtc')">
+      <button
+        type="button"
+        class="link-btn"
+        @click="openExternal('https://github.com/AlexxIT/go2rtc')"
+      >
         go2rtc <ExternalLink :size="11" :stroke-width="1.9" />
       </button>
       <button type="button" class="link-btn" @click="openExternal('https://www.onvif.org/')">

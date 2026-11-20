@@ -210,7 +210,11 @@ try {
     app.evaluate(({ BrowserWindow }) =>
       BrowserWindow.getAllWindows()
         .filter((window) => window.webContents.getURL().includes('#device'))
-        .map((window) => ({ bounds: window.getBounds(), max: window.isMaximized(), full: window.isFullScreen() }))
+        .map((window) => ({
+          bounds: window.getBounds(),
+          max: window.isMaximized(),
+          full: window.isFullScreen()
+        }))
     )
 
   let cameraWindows = await allDeviceStates()
@@ -271,7 +275,10 @@ try {
     }
   })
   assert(pinnedState.pinned, 'Pin não aplicou o modo overlay')
-  assert(pinnedState.chromeOpacity === '1', `Chrome deveria ficar visível: ${pinnedState.chromeOpacity}`)
+  assert(
+    pinnedState.chromeOpacity === '1',
+    `Chrome deveria ficar visível: ${pinnedState.chromeOpacity}`
+  )
   assert(
     pinnedState.controlsOpacity === '0',
     `Controles deveriam ficar ocultos sem hover: ${pinnedState.controlsOpacity}`
@@ -313,7 +320,10 @@ try {
   const hoverControlsOpacity = await entrada.evaluate(
     () => getComputedStyle(document.querySelector('.controls')).opacity
   )
-  assert(hoverControlsOpacity === '1', `Controles deveriam aparecer no hover: ${hoverControlsOpacity}`)
+  assert(
+    hoverControlsOpacity === '1',
+    `Controles deveriam aparecer no hover: ${hoverControlsOpacity}`
+  )
 
   await pin.click()
   await entrada.waitForTimeout(300)
@@ -356,7 +366,10 @@ try {
       chromeOpacity: getComputedStyle(document.querySelector('.chrome')).opacity
     }
   })
-  assert(smallPinned.objectFit === 'contain', `Pequeno deveria usar contain: ${smallPinned.objectFit}`)
+  assert(
+    smallPinned.objectFit === 'contain',
+    `Pequeno deveria usar contain: ${smallPinned.objectFit}`
+  )
   assert(smallPinned.chromeOpacity === '1', 'Chips deveriam continuar visíveis no pequeno')
 
   await smallEntrada.mouse.move(180, 12)
@@ -376,13 +389,17 @@ try {
     'OK: dock compacto, labels, maximizar/restaurar, tela cheia/Esc, reabertura, tamanho uniforme, pin overlay e tamanhos grande/pequeno.'
   )
   console.log(
-    JSON.stringify({
-      dock: { expanded: expandedBounds, compact: compactBounds, restored: restoredDock },
-      normal: normal.bounds,
-      maximized: maximized.bounds,
-      fullscreen: fullscreen.bounds,
-      reopened: reopened.bounds
-    }, null, 2)
+    JSON.stringify(
+      {
+        dock: { expanded: expandedBounds, compact: compactBounds, restored: restoredDock },
+        normal: normal.bounds,
+        maximized: maximized.bounds,
+        fullscreen: fullscreen.bounds,
+        reopened: reopened.bounds
+      },
+      null,
+      2
+    )
   )
 } finally {
   await app.close().catch(() => undefined)

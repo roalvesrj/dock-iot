@@ -47,7 +47,11 @@ async function findDeviceCategory(category) {
     try {
       const data = await page.evaluate(async () => {
         const bootstrap = await window.dockiot.bootstrap()
-        return { role: bootstrap.role, category: bootstrap.device?.category ?? null, name: bootstrap.device?.name ?? null }
+        return {
+          role: bootstrap.role,
+          category: bootstrap.device?.category ?? null,
+          name: bootstrap.device?.name ?? null
+        }
       })
       if (data.role === 'device' && data.category === category) return { page, name: data.name }
     } catch {
