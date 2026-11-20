@@ -1,0 +1,493 @@
+<script setup lang="ts">
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { Bell, Cloud, CloudOff, RefreshCw, ShieldCheck, Smartphone, Unplug } from '@lucide/vue'
+import type { Device, TuyaCloudStatus } from '@shared/types'
+import { useToast } from '../../composables/useToast'
+
+const { push } = useToast()
+const status = ref<TuyaCloudStatus>({
+  state: 'disabled',
+  authenticated: false,
+  lastSyncAt: null,
+  lastError: null,
+  deviceCount: 0,
+  localOnline: 0,
+  qrCodeDataUrl: null
+})
+const userCode = ref('')
+const busy = ref<'login' | 'sync' | 'logout' | null>(null)
+const tuyaDevices = ref<Device[]>([])
+let timer: number | null = null
+let pollAttempts = 0
+let polling = false
+let unsubscribers: Array<() => void> = []
+
+const MAX_POLL_ATTEMPTS = 150
+
+const deviceCount = computed(() => tuyaDevices.value.length)
+const localOnline = computed(
+  () => tuyaDevices.value.filter((device) => device.status.online === true).length
+)
+
+const cloudTone = computed(() => {
+  switch (status.value.state) {
+    case 'authenticated':
+      return 'ok'
+    case 'awaiting-scan':
+    case 'syncing':
+      return 'warn'
+    case 'error':
+      return 'danger'
+    default:
+      return 'muted'
+  }
+})
+
+const cloudLabel = computed(() => {
+  switch (status.value.state) {
+    case 'authenticated':
+      return 'Autenticada'
+    case 'awaiting-scan':
+      return 'Aguardando o QR'
+    case 'syncing':
+      return 'Sincronizando'
+    case 'error':
+      return 'Erro'
+    default:
+      return 'Desligada'
+  }
+})
+
+const cloudCopy = computed(() => {
+  switch (status.value.state) {
+    case 'authenticated':
+      return 'A DockIoT só consulta a nuvem quando você pedir uma sincronização. O controle dos dispositivos é local.'
+    case 'awaiting-scan':
+      return 'Abra o app Tuya ou Smart Life e escaneie o QR abaixo para autorizar esta sessão.'
+    case 'syncing':
+      return 'Buscando catálogo, schemas, local keys e node IDs. Os dados ficam gravados localmente.'
+    case 'error':
+      return status.value.lastError ?? 'Não foi possível falar com a nuvem Tuya.'
+    default:
+      return 'Nenhuma sessão de nuvem ativa. Você ainda pode usar dispositivos importados/localmente configurados.'
+  }
+})
+
+const lastSyncLabel = computed(() => {
+  if (!status.value.lastSyncAt) return 'nunca'
+  const date = new Date(status.value.lastSyncAt)
+  return Number.isNaN(date.getTime()) ? status.value.lastSyncAt : date.toLocaleString()
+})
+
+function stopPolling(): void {
+  if (timer !== null) {
+    window.clearInterval(timer)
+    timer = null
+  }
+}
+
+function startPolling(): void {
+  stopPolling()
+  pollAttempts = 0
+  timer = window.setInterval(() => {
+    void pollLogin()
+  }, 2000)
+}
+
+async function refreshStatus(): Promise<void> {
+  status.value = await window.dockiot.tuya.status()
+  if (status.value.state === 'awaiting-scan') startPolling()
+}
+
+async function refreshDevices(): Promise<void> {
+  const devices = await window.dockiot.devices.list()
+  tuyaDevices.value = devices.filter((device) => device.sourceType === 'tuya')
+}
+
+async function startLogin(): Promise<void> {
+  if (busy.value) return
+  busy.value = 'login'
+  try {
+    status.value = await window.dockiot.tuya.startLogin(userCode.value)
+    startPolling()
+    push('QR gerado. Escaneie no app Tuya ou Smart Life.', 'success')
+  } catch (error) {
+    push(error instanceof Error ? error.message : 'Não foi possível iniciar o login Tuya', 'error')
+  } finally {
+    busy.value = null
+  }
+}
+
+async function pollLogin(): Promise<void> {
+  if (busy.value || polling) return
+  polling = true
+  pollAttempts += 1
+  try {
+    const next = await window.dockiot.tuya.pollLogin()
+    status.value = next
+    if (next.state === 'authenticated') {
+      stopPolling()
+      push('Conta Tuya autenticada. Sincronizando o catálogo…', 'success')
+      await sync()
+      return
+    }
+    if (pollAttempts >= MAX_POLL_ATTEMPTS) {
+      stopPolling()
+      status.value = await window.dockiot.tuya.logout()
+      push('O QR expirou. Gere um novo código para conectar.', 'error')
+    }
+  } catch (error) {
+    stopPolling()
+    push(error instanceof Error ? error.message : 'Falha ao confirmar o login Tuya', 'error')
+  } finally {
+    polling = false
+  }
+}
+
+async function sync(): Promise<void> {
+  if (busy.value) return
+  busy.value = 'sync'
+  try {
+    const result = await window.dockiot.tuya.sync()
+    status.value = await window.dockiot.tuya.status()
+    await refreshDevices()
+    push(
+      `Sincronizado: ${result.total} dispositivos (${result.created} novos, ${result.updated} atualizados)`,
+      'success'
+    )
+  } catch (error) {
+    push(error instanceof Error ? error.message : 'Falha ao sincronizar a Tuya', 'error')
+  } finally {
+    busy.value = null
+  }
+}
+
+async function logout(): Promise<void> {
+  if (busy.value) return
+  busy.value = 'logout'
+  try {
+    status.value = await window.dockiot.tuya.logout()
+    stopPolling()
+    push('Sessão da nuvem Tuya encerrada. Os dispositivos locais foram mantidos.', 'success')
+  } catch (error) {
+    push(error instanceof Error ? error.message : 'Falha ao desconectar', 'error')
+  } finally {
+    busy.value = null
+  }
+}
+
+onMounted(() => {
+  unsubscribers.push(window.dockiot.tuya.onStatus((next) => {
+    status.value = next
+    if (next.state === 'authenticated') stopPolling()
+  }))
+  unsubscribers.push(
+    window.dockiot.devices.onChanged(({ devices }) => {
+      tuyaDevices.value = devices.filter((device) => device.sourceType === 'tuya')
+    }),
+    window.dockiot.devices.onStatus(({ deviceId, status }) => {
+      const index = tuyaDevices.value.findIndex((device) => device.id === deviceId)
+      if (index === -1) return
+      const copy = [...tuyaDevices.value]
+      copy[index] = { ...copy[index], status }
+      tuyaDevices.value = copy
+    })
+  )
+  void refreshStatus()
+  void refreshDevices()
+})
+
+onBeforeUnmount(() => {
+  stopPolling()
+  for (const unsubscribe of unsubscribers) unsubscribe()
+  unsubscribers = []
+})
+</script>
+
+<template>
+  <div>
+    <section class="section">
+      <div class="section-heading">
+        <div>
+          <h2 class="section-title">Comunicação Tuya</h2>
+          <p class="section-copy">
+            A nuvem é usada apenas para autorizar e sincronizar o catálogo. Depois disso, os dispositivos
+            são lidos e controlados localmente.
+          </p>
+        </div>
+      </div>
+
+      <div class="tuya-status" :class="`is-${cloudTone}`">
+        <span class="tuya-status-icon" aria-hidden="true">
+          <Cloud v-if="status.state === 'authenticated'" :size="17" :stroke-width="1.8" />
+          <CloudOff v-else :size="17" :stroke-width="1.8" />
+        </span>
+        <div class="tuya-status-copy">
+          <span class="tuya-status-title">
+            Nuvem: {{ cloudLabel }}
+            <span v-if="status.authenticated" class="tuya-status-dot" aria-hidden="true" />
+          </span>
+          <span class="tuya-status-desc">{{ cloudCopy }}</span>
+        </div>
+        <div class="tuya-status-meta mono">
+          <span>{{ deviceCount }} dispositivos</span>
+          <span>local {{ localOnline }}/{{ deviceCount }}</span>
+          <span>sync {{ lastSyncLabel }}</span>
+        </div>
+      </div>
+
+      <div class="tuya-actions">
+        <button
+          v-if="!status.authenticated"
+          type="button"
+          class="btn primary"
+          :disabled="Boolean(busy) || !userCode.trim()"
+          @click="startLogin"
+        >
+          <Smartphone :size="13" :stroke-width="1.9" />
+          {{ busy === 'login' ? 'Gerando QR…' : 'Conectar com QR' }}
+        </button>
+        <button
+          v-else
+          type="button"
+          class="btn primary"
+          :disabled="Boolean(busy)"
+          @click="sync"
+        >
+          <RefreshCw :size="13" :stroke-width="1.9" />
+          {{ busy === 'sync' ? 'Sincronizando…' : 'Sincronizar agora' }}
+        </button>
+
+        <button
+          v-if="status.authenticated"
+          type="button"
+          class="btn ghost"
+          :disabled="Boolean(busy)"
+          @click="logout"
+        >
+          <Unplug :size="13" :stroke-width="1.9" />
+          Desconectar
+        </button>
+
+        <span class="tuya-actions-note">
+          <ShieldCheck :size="12" :stroke-width="1.8" />
+          Chaves e sessão ficam criptografadas no cofre local.
+        </span>
+      </div>
+
+      <div v-if="!status.authenticated" class="tuya-login">
+        <div>
+          <label class="field-label" for="tuya-user-code">User Code do app</label>
+          <VTextField
+            id="tuya-user-code"
+            v-model="userCode"
+            placeholder="Ex.: abc123"
+            density="compact"
+            hide-details
+            autocomplete="off"
+            :disabled="Boolean(busy)"
+          />
+          <p class="field-hint">
+            No app Tuya ou Smart Life: <strong>Me → engrenagem → Account and Security → User Code</strong>.
+            Esse código não é sua senha.
+          </p>
+        </div>
+
+        <div v-if="status.qrCodeDataUrl" class="tuya-qr">
+          <img :src="status.qrCodeDataUrl" alt="QR de autorização Tuya" />
+          <div>
+            <span class="tuya-qr-title">
+              <Bell :size="12" :stroke-width="1.8" />
+              Escaneie no app
+            </span>
+            <span class="tuya-qr-copy">
+              Tuya/Smart Life → <strong>+ → Escanear</strong> → confirme o login. A DockIoT detecta
+              automaticamente.
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <div v-if="status.authenticated" class="inline-note is-success tuya-note">
+        Sessão ativa. O catálogo é atualizado somente com <strong>Sincronizar agora</strong>; não há
+        polling da nuvem em segundo plano.
+      </div>
+    </section>
+  </div>
+</template>
+
+<style scoped>
+.tuya-status {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--d-line);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.015);
+}
+
+.tuya-status.is-ok {
+  border-color: rgba(71, 219, 160, 0.25);
+  background: rgba(71, 219, 160, 0.05);
+}
+
+.tuya-status.is-warn {
+  border-color: rgba(244, 185, 79, 0.25);
+  background: rgba(244, 185, 79, 0.05);
+}
+
+.tuya-status.is-danger {
+  border-color: rgba(255, 122, 122, 0.28);
+  background: rgba(255, 122, 122, 0.05);
+}
+
+.tuya-status-icon {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  flex: none;
+  border-radius: 8px;
+  color: var(--d-muted);
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.tuya-status.is-ok .tuya-status-icon {
+  color: var(--d-ok);
+  background: rgba(71, 219, 160, 0.1);
+}
+
+.tuya-status.is-warn .tuya-status-icon {
+  color: var(--d-warn);
+  background: rgba(244, 185, 79, 0.1);
+}
+
+.tuya-status.is-danger .tuya-status-icon {
+  color: var(--d-danger);
+  background: rgba(255, 122, 122, 0.1);
+}
+
+.tuya-status-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.tuya-status-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 650;
+  color: var(--d-text);
+}
+
+.tuya-status-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--d-ok);
+  box-shadow: 0 0 8px var(--d-ok);
+}
+
+.tuya-status-desc {
+  font-size: 9.5px;
+  line-height: 1.35;
+  color: var(--d-muted);
+}
+
+.tuya-status-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  align-items: flex-end;
+  flex: none;
+  font-size: 8.5px;
+  color: var(--d-faint);
+}
+
+.tuya-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+
+.tuya-actions-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: auto;
+  font-size: 8.5px;
+  color: var(--d-faint);
+}
+
+.tuya-login {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  gap: 18px;
+  align-items: start;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--d-line);
+}
+
+.tuya-qr {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px;
+  border: 1px solid var(--d-line);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.015);
+}
+
+.tuya-qr img {
+  width: 132px;
+  height: 132px;
+  border-radius: 8px;
+  background: #fff;
+  flex: none;
+}
+
+.tuya-qr-title {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10.5px;
+  font-weight: 650;
+  color: var(--d-text);
+}
+
+.tuya-qr-copy {
+  display: block;
+  margin-top: 5px;
+  font-size: 9.5px;
+  line-height: 1.4;
+  color: var(--d-muted);
+}
+
+.tuya-note {
+  margin-top: 12px;
+  font-size: 9.5px;
+}
+
+.field-hint {
+  margin: 6px 0 0;
+  font-size: 9px;
+  line-height: 1.4;
+  color: var(--d-faint);
+}
+
+.field-label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--d-muted);
+}
+</style>

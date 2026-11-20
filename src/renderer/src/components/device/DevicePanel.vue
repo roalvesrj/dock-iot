@@ -105,7 +105,10 @@ const powerOn = computed(() => {
 })
 
 const showPower = computed(
-  () => props.device.category === 'lighting' && props.device.isDemo && 'power' in values.value
+  () =>
+    props.device.category === 'lighting' &&
+    (props.device.isDemo || props.device.sourceType === 'tuya') &&
+    'power' in values.value
 )
 
 const address = computed(() => deviceAddress(props.device))
@@ -195,7 +198,9 @@ async function togglePower(value: boolean | null): Promise<void> {
     <div v-if="showPower" class="power-row">
       <div>
         <span class="power-label">Acionar luz</span>
-        <span class="power-hint">Comando local de demonstração</span>
+        <span class="power-hint">
+          {{ device.isDemo ? 'Comando local de demonstração' : 'Comando local Tuya' }}
+        </span>
       </div>
       <ToggleSwitch
         :model-value="powerOn"

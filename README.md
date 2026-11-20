@@ -19,6 +19,7 @@ Um dock flutuante para os dispositivos da sua rede. Câmeras IP primeiro; sensor
 - **Eventos de câmera** com borda fina animada percorrendo a imagem, pílula de evento na barra inferior, som opcional no dock e notificação do sistema.
 - **Três fontes de eventos em cascata**: stream HTTP Dahua/Intelbras (`eventManager.cgi`), ONVIF PullPoint e detecção local de movimento por vídeo quando não há API ou credenciais — o evento fica ativo por ~6 s.
 - **Alertas por categoria**: notificação do sistema e som (Desligado/Suave/Alerta) independentes para Câmeras, Sensores, Iluminação, Clima e Rede, com volume global.
+- **Tuya local**: autorização por QR do app Smart Life/Tuya, sincronização sob demanda de catálogo, local keys, schemas e node IDs; depois o controle é local (3.1–3.5), inclusive subdispositivos Zigbee atrás do hub. A nuvem só é usada ao autorizar/sincronizar e o status fica visível na aba Tuya.
 - **Câmeras IP** com três modos de exibição:
   - `demo` — imagens de demonstração com HUD e timestamp;
   - `RTSP/ONVIF` — convertido localmente para WebRTC pelo go2rtc;
@@ -51,6 +52,10 @@ Câmeras de demonstração usam recortes do mockup em [`docs/Mockup.png`](docs/M
 | Dispositivos | Preferências |
 | --- | --- |
 | ![Configurações](docs/screenshots/settings-devices.png) | ![Preferências](docs/screenshots/settings-preferences.png) |
+
+| Tuya | Descoberta ONVIF |
+| --- | --- |
+| ![Tuya](docs/screenshots/settings-tuya.png) | ![Descoberta](docs/screenshots/settings-discovery.png) |
 
 | Menu contextual | Câmera fixada (overlay) | Câmera pequena (pinada) |
 | --- | --- | --- |
@@ -175,6 +180,25 @@ Cada câmera também tem o interruptor **Alerta de movimento** no formulário de
 
 > Credenciais continuam apenas no cofre local e nunca vão para o renderer. O som é sintetizado localmente via Web Audio, sem arquivos ou serviços externos.
 
+### Tuya local
+
+A aba **Configurações → Tuya** faz a autorização pelo mesmo mecanismo de QR usado pelo Home Assistant/Tuya Local, sem pedir Access ID/Secret:
+
+1. No app **Tuya Smart** ou **Smart Life**, abra **Me → engrenagem → Account and Security → User Code** e copie o código.
+2. Cole em **User Code do app** e clique em **Conectar com QR**.
+3. Escaneie o QR em **Tuya/Smart Life → + → Escanear** e confirme. A primeira sincronização acontece automaticamente.
+4. Use **Sincronizar agora** sempre que adicionar/remover dispositivos no app para atualizar catálogo, schemas, local keys e `node_id` dos subdispositivos Zigbee.
+
+O cartão **Comunicação Tuya** mostra:
+
+- **Nuvem**: desligada, aguardando QR, autenticada, sincronizando ou erro;
+- **local**: quantos dispositivos Tuya estão respondendo localmente;
+- último horário de sincronização.
+
+A nuvem é usada **somente** ao autenticar/sincronizar; não há polling da nuvem em segundo plano. Depois da sincronização, sessão e local keys ficam criptografadas no cofre local, e a DockIoT lê/controla os dispositivos por TCP 6668 com os protocolos 3.1 a 3.5. Dispositivos atrás de um hub usam a local key do hub + `node_id` do filho.
+
+Se a chave local estiver ausente ou o dispositivo não responder, ele continua listado na categoria correta, com o status local indicando a falha. Nenhum dado de nuvem é enviado de volta.
+
 ## Atalhos e comportamento de janela
 
 | Ação | Como |
@@ -248,7 +272,7 @@ scripts/                 # verificações E2E, capturas e pipeline Linux/WSL
 | `npm run dev` | electron-vite em modo desenvolvimento |
 | `npm run build` | typecheck completo + build de produção em `out/` |
 | `npm start` | abre o build de produção |
-| `npm test` | Vitest (32 testes) |
+| `npm test` | Vitest (45 testes) |
 | `npm run typecheck` | `tsc` no main/preload e `vue-tsc` no renderer |
 | `npm run icons` | gera PNG/ICO/tray a partir do SVG da marca |
 | `npm run go2rtc:fetch` | baixa o go2rtc para `resources/bin` |
@@ -313,9 +337,10 @@ node -v
 - **Eventos nativos** dependem de Dahua/Intelbras HTTP ou ONVIF PullPoint; câmeras que só oferecem API proprietária (por exemplo, UniFi Protect sem credenciais) usam detecção local por vídeo, que só roda enquanto a janela da câmera estiver aberta.
 - **Links compartilhados do UniFi Protect** não expõem eventos por este app; a detecção local é o fallback. O stream continua funcionando normalmente.
 - **Modo pinado** ajusta a janela à proporção da câmera para manter o quadro inteiro, sem barras e sem corte. O tamanho base continua sendo definido em Preferências → Tamanho das janelas de câmera.
+- **Tuya local** usa o catálogo e as chaves trazidos da nuvem uma vez; a sincronização exige o User Code e o QR no app Tuya/Smart Life. Dispositivos Zigbee atrás do hub dependem do limite de conexões simultâneas do hub e do `node_id` correto. Câmeras Tuya ainda não são reproduzidas por esse canal local.
 - **Sem barras de rolagem visíveis** por decisão de interface; a rolagem continua por wheel/trackpad e teclado.
 - **Câmeras físicas** não foram testadas neste ambiente; o pipeline foi validado com um stream RTSP sintético local e a descoberta ONVIF depende do equipamento e da rede. As assinaturas Dahua e ONVIF foram verificadas em câmeras Intelbras reais, mas a chegada de um evento de movimento depende de o detector estar habilitado no equipamento.
-- **Integrações específicas** de sensores, luzes e clima ainda não existem; o app monitora disponibilidade via TCP e simulada para demos.
+- **Integrações específicas** de sensores, luzes e clima de outras marcas ainda não existem; fora os dispositivos Tuya locais, o app monitora disponibilidade via TCP e simula demos.
 - **MJPEG com credenciais** é exibido diretamente pelo renderer, com as credenciais na URL local. Para RTSP, o renderer nunca recebe a senha.
 - **ONVIF** implementa descoberta, capabilities, perfis, stream URI e snapshot URI via SOAP/WS-Security. Câmeras com extensões proprietárias podem exigir ajustes.
 - **Wayland** pode bloquear atalhos globais e bandeja dependendo do compositor.

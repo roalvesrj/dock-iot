@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, shallowRef } from 'vue'
 import {
+  Cloud,
   Info,
   LayoutGrid,
   Minus,
@@ -25,10 +26,11 @@ import DevicesPanel from '../components/settings/DevicesPanel.vue'
 import DiscoveryPanel from '../components/settings/DiscoveryPanel.vue'
 import PreferencesPanel from '../components/settings/PreferencesPanel.vue'
 import AboutPanel from '../components/settings/AboutPanel.vue'
+import TuyaPanel from '../components/settings/TuyaPanel.vue'
 
 const props = defineProps<{ bootstrap: Bootstrap }>()
 
-type Tab = 'devices' | 'discovery' | 'preferences' | 'about'
+type Tab = 'devices' | 'discovery' | 'tuya' | 'preferences' | 'about'
 
 interface NavigateTarget {
   seq: number
@@ -39,6 +41,7 @@ interface NavigateTarget {
 const tabs = [
   { id: 'devices' as const, label: 'Dispositivos', icon: LayoutGrid },
   { id: 'discovery' as const, label: 'Descoberta', icon: ScanSearch },
+  { id: 'tuya' as const, label: 'Tuya', icon: Cloud },
   { id: 'preferences' as const, label: 'Preferências', icon: SlidersHorizontal },
   { id: 'about' as const, label: 'Sobre', icon: Info }
 ]
@@ -74,6 +77,11 @@ const pageCopy = computed(() => {
         title: 'Descoberta',
         subtitle: 'Encontre câmeras ONVIF automaticamente na rede local.'
       }
+    case 'tuya':
+      return {
+        title: 'Tuya',
+        subtitle: 'Autentique uma vez e sincronize o catálogo; depois a comunicação é local.'
+      }
     case 'preferences':
       return {
         title: 'Preferências',
@@ -93,6 +101,8 @@ const metaLabel = computed(() => {
       return `${devices.value.length} ${devices.value.length === 1 ? 'dispositivo' : 'dispositivos'}`
     case 'discovery':
       return 'WS-Discovery · UDP 3702'
+    case 'tuya':
+      return 'Nuvem só para sincronizar'
     case 'preferences':
       return `v${props.bootstrap.version}`
     case 'about':
@@ -262,6 +272,7 @@ onBeforeUnmount(() => {
               @navigate="handleNavigate"
               @saved="afterDiscoverySaved"
             />
+            <TuyaPanel v-else-if="tab === 'tuya'" />
             <PreferencesPanel
               v-else-if="tab === 'preferences'"
               :settings="settings"

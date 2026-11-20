@@ -1,0 +1,371 @@
+import TuyaDevice from 'tuyapi'
+import type { DeviceTelemetry, TuyaDpSpec } from '@shared/types'
+import type { DevicesRepository, StoredDevice } from '../db/devices'
+import { decryptSecret } from './secrets'
+
+interface TuyaLocalOptions {
+  devices: DevicesRepository
+  onTelemetry: (deviceId: string, telemetry: DeviceTelemetry) => void
+  onStatus: (deviceId: string, online: boolean | null, error: string | null) => void
+}
+
+interface DeviceGroup {
+  key: string
+  host: string
+  gatewayId: string
+  keyValue: string
+  rows: StoredDevice[]
+  device: TuyaDevice | null
+  version: string
+  stopped: boolean
+  timer: NodeJS.Timeout | null
+  retryTimer: NodeJS.Timeout | null
+}
+
+const PROTOCOL_VERSIONS = ['3.3', '3.4', '3.5', '3.1'] as const
+
+function groupKey(device: StoredDevice): string | null {
+  const tuya = device.metadata.tuya
+  if (!tuya || !device.host) return null
+  if (tuya.supportLocal === false) return null
+  return `${device.host}|${tuya.gatewayId ?? tuya.deviceId}`
+}
+
+function keyForGroup(rows: StoredDevice[], gatewayId: string): string {
+  const hubRow = rows.find((row) => row.metadata.tuya?.deviceId === gatewayId)
+  const source = (hubRow?.passwordEnc ? hubRow : undefined) ?? rows.find((row) => row.passwordEnc)
+  return decryptSecret(source?.passwordEnc) ?? ''
+}
+
+function rawNumber(value: unknown): number | null {
+  return typeof value === 'number' && Number.isFinite(value) ? value : null
+}
+
+function dpScale(spec: TuyaDpSpec | undefined): number {
+  if (!spec) return 0
+  let values = spec.values
+  if (typeof values === 'string') {
+    try {
+      values = JSON.parse(values)
+    } catch {
+      return 0
+    }
+  }
+  if (values && typeof values === 'object' && 'scale' in values) {
+    const scale = (values as { scale?: unknown }).scale
+    if (typeof scale === 'number' && Number.isFinite(scale)) return scale
+  }
+  return 0
+}
+
+export function telemetryFor(device: StoredDevice, raw: Record<string, unknown>): DeviceTelemetry {
+  const values: Record<string, number | string | boolean> = {}
+  const specs = device.metadata.tuya?.dps ?? []
+  const byId = new Map<number, TuyaDpSpec>()
+  for (const spec of specs) byId.set(spec.id, spec)
+
+  for (const [rawId, rawValue] of Object.entries(raw)) {
+    const spec = byId.get(Number(rawId))
+    const code = spec?.code ?? rawId
+    const scale = dpScale(spec)
+    const scaled = (value: number): number =>
+      scale > 0 ? Number((value / 10 ** scale).toFixed(scale)) : value
+
+    if (['switch', 'switch_1', 'switch_led', 'switch_1_1'].includes(code)) {
+      values.power = rawValue === true || rawValue === 1 || rawValue === '1' || rawValue === 'true'
+      continue
+    }
+    if (code === 'doorcontact_state') {
+      values.contact = rawValue === true || rawValue === 1 || rawValue === '1' || rawValue === 'true'
+      continue
+    }
+    if (code === 'pir' || code === 'motion') {
+      values.motion = rawValue === true || rawValue === 1 || rawValue === '1' || rawValue === 'true'
+      continue
+    }
+    if (typeof rawValue === 'boolean' || typeof rawValue === 'string') {
+      values[code] = rawValue
+      continue
+    }
+    const numeric = rawNumber(rawValue)
+    if (numeric === null) continue
+
+    switch (code) {
+      case 'bright_value':
+      case 'bright_value_v2':
+        values.brightness = Math.round((numeric / 1000) * 100)
+        break
+      case 'temp_current':
+      case 'temp_current_f':
+      case 'va_temperature':
+        values.temperature = scale > 0 ? scaled(numeric) : Math.abs(numeric) > 100 ? numeric / 10 : numeric
+        break
+      case 'humidity_value':
+      case 'va_humidity':
+        values.humidity = scaled(numeric)
+        break
+      case 'battery_percentage':
+      case 'battery_state':
+        values.battery = scaled(numeric)
+        break
+      case 'co2_value':
+        values.co2 = scaled(numeric)
+        break
+      case 'cur_power':
+        values.watts = scaled(numeric)
+        break
+      case 'cur_voltage':
+        values.volts = scale > 0 ? scaled(numeric) : numeric / 10
+        break
+      case 'cur_current':
+        values.amps = scaled(numeric)
+        break
+      default:
+        values[code] = numeric
+    }
+  }
+
+  return { values, updatedAt: new Date().toISOString() }
+}
+
+export class TuyaLocalService {
+  private readonly groups = new Map<string, DeviceGroup>()
+  private stopped = false
+
+  constructor(private readonly options: TuyaLocalOptions) {}
+
+  start(): void {
+    this.stopped = false
+    this.sync()
+  }
+
+  stop(): void {
+    this.stopped = true
+    for (const group of this.groups.values()) this.stopGroup(group)
+    this.groups.clear()
+  }
+
+  sync(): void {
+    if (this.stopped) return
+    const devices = this.options.devices.list().filter((device) => device.sourceType === 'tuya')
+    const grouped = new Map<string, StoredDevice[]>()
+
+    for (const device of devices) {
+      const key = groupKey(device)
+      if (!key) {
+        const reason = device.metadata.tuya?.supportLocal === false
+          ? 'Somente nuvem'
+          : 'Sem local key ou IP'
+        this.options.onStatus(device.id, null, reason)
+        continue
+      }
+      const rows = grouped.get(key) ?? []
+      rows.push(device)
+      grouped.set(key, rows)
+    }
+
+    for (const [key, group] of this.groups) {
+      if (!grouped.has(key)) {
+        this.stopGroup(group)
+        this.groups.delete(key)
+      }
+    }
+
+    for (const [key, rows] of grouped) {
+      const first = rows[0]
+      const tuya = first.metadata.tuya
+      if (!first.host || !tuya) continue
+      const gatewayId = tuya.gatewayId ?? tuya.deviceId
+      const keyValue = keyForGroup(rows, gatewayId)
+
+      const existing = this.groups.get(key)
+      if (existing) {
+        const sameRows =
+          existing.rows.length === rows.length &&
+          existing.rows.every((row, index) => row.id === rows[index].id)
+        if (sameRows && existing.keyValue === keyValue) {
+          existing.rows = rows
+          continue
+        }
+        this.stopGroup(existing)
+        this.groups.delete(key)
+      }
+
+      const group: DeviceGroup = {
+        key,
+        host: first.host,
+        gatewayId,
+        keyValue,
+        rows,
+        device: null,
+        version: tuya.protocolVersion ?? '3.3',
+        stopped: false,
+        timer: null,
+        retryTimer: null
+      }
+      this.groups.set(key, group)
+      void this.connectGroup(group)
+    }
+  }
+
+  async setPower(deviceId: string, value: boolean): Promise<void> {
+    const group = this.findGroup(deviceId)
+    if (!group?.device) throw new Error('Dispositivo Tuya não está conectado')
+    const device = this.options.devices.get(deviceId)
+    if (!device) throw new Error('Dispositivo não encontrado')
+    const powerDp = device.metadata.tuya?.powerDp ?? 1
+    const cid = device.metadata.tuya?.nodeId
+    try {
+      await group.device.set({
+        multiple: true,
+        data: { [String(powerDp)]: value },
+        cid
+      })
+      this.options.onTelemetry(deviceId, {
+        values: { power: value },
+        updatedAt: new Date().toISOString()
+      })
+    } catch (error) {
+      this.options.onStatus(
+        deviceId,
+        false,
+        error instanceof Error ? error.message : 'Falha ao enviar comando Tuya'
+      )
+      throw error
+    }
+  }
+
+  private findGroup(deviceId: string): DeviceGroup | null {
+    for (const group of this.groups.values()) {
+      if (group.rows.some((row) => row.id === deviceId)) return group
+    }
+    return null
+  }
+
+  private stopGroup(group: DeviceGroup): void {
+    group.stopped = true
+    if (group.timer) clearTimeout(group.timer)
+    if (group.retryTimer) clearTimeout(group.retryTimer)
+    group.timer = null
+    group.retryTimer = null
+    const device = group.device
+    group.device = null
+    try {
+      device?.disconnect()
+    } catch {
+      // já desconectado
+    }
+  }
+
+  private async connectGroup(group: DeviceGroup): Promise<void> {
+    if (group.stopped || this.stopped) return
+    if (!group.keyValue) {
+      for (const row of group.rows) {
+        this.options.onStatus(row.id, false, 'Local key ausente')
+      }
+      return
+    }
+
+    const versions = [group.version, ...PROTOCOL_VERSIONS].filter(
+      (value, index, list) => list.indexOf(value) === index
+    )
+
+    for (const version of versions) {
+      if (group.stopped || this.stopped) return
+      const device = new TuyaDevice({
+        id: group.gatewayId,
+        ip: group.host,
+        key: group.keyValue,
+        version,
+        issueGetOnConnect: false,
+        issueRefreshOnConnect: false,
+        issueRefreshOnPing: false
+      })
+
+      // tuyapi emite 'error' no EventEmitter; sem listener o processo principal cai.
+      device.on('error', () => undefined)
+      device.on('disconnected', () => {
+        if (group.stopped || group.device !== device) return
+        group.device = null
+        if (group.timer) {
+          clearTimeout(group.timer)
+          group.timer = null
+        }
+        this.scheduleRetry(group, 5000)
+      })
+
+      try {
+        await device.connect()
+        // connect() resolve mesmo quando a versão não combina (3.3 não tem handshake),
+        // então a versão só é aceita depois de uma leitura real de DPs.
+        const first = group.rows[0]
+        const probe = (await device.get({
+          schema: true,
+          cid: first.metadata.tuya?.nodeId
+        })) as { dps?: Record<string, unknown> } | null
+        if (!probe?.dps) throw new Error('Sem resposta de DPs')
+        group.device = device
+        group.version = version
+        this.options.onTelemetry(first.id, telemetryFor(first, probe.dps))
+        this.options.onStatus(first.id, true, null)
+        await this.pollGroup(group)
+        return
+      } catch {
+        group.device = null
+        try {
+          device.disconnect()
+        } catch {
+          // ignora
+        }
+      }
+    }
+
+    for (const row of group.rows) {
+      this.options.onStatus(row.id, false, 'Não foi possível conectar localmente')
+    }
+    this.scheduleRetry(group, 20_000)
+  }
+
+  private async pollGroup(group: DeviceGroup): Promise<void> {
+    if (!group.device || group.stopped || this.stopped) return
+
+    try {
+      for (const row of group.rows) {
+        const cid = row.metadata.tuya?.nodeId
+        const result = (await group.device.get({ schema: true, cid })) as
+          | { dps?: Record<string, unknown> }
+          | null
+        if (!result?.dps) continue
+        this.options.onTelemetry(row.id, telemetryFor(row, result.dps))
+        this.options.onStatus(row.id, true, null)
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Falha na leitura local'
+      for (const row of group.rows) this.options.onStatus(row.id, false, message)
+      const device = group.device
+      group.device = null
+      try {
+        device?.disconnect()
+      } catch {
+        // ignora
+      }
+      group.timer = null
+      this.scheduleRetry(group, 10_000)
+      return
+    }
+
+    group.timer = setTimeout(() => {
+      void this.pollGroup(group)
+    }, 5000)
+    group.timer.unref?.()
+  }
+
+  private scheduleRetry(group: DeviceGroup, delay: number): void {
+    if (group.stopped || this.stopped) return
+    group.retryTimer = setTimeout(() => {
+      group.retryTimer = null
+      void this.connectGroup(group)
+    }, delay)
+    group.retryTimer.unref?.()
+  }
+}

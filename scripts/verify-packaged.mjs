@@ -66,6 +66,16 @@ try {
   const actualVersion = await dock.evaluate(async () => (await window.dockiot.bootstrap()).version)
   assert(actualVersion === version, `Versão inesperada: ${actualVersion} (esperada ${version})`)
 
+  const tuya = await dock.evaluate(async () => {
+    const status = await window.dockiot.tuya.status()
+    return { state: status.state, sync: typeof window.dockiot.tuya.sync }
+  })
+  assert(tuya.sync === 'function', 'API Tuya ausente no pacote')
+  assert(
+    tuya.state === 'disabled' || tuya.state === 'authenticated',
+    `Estado Tuya inesperado no pacote: ${tuya.state}`
+  )
+
   const alerts = await dock.evaluate(async () => (await window.dockiot.settings.get()).categoryAlerts)
   assert(
     alerts?.camera && alerts?.sensor && alerts?.lighting && alerts?.climate && alerts?.network,

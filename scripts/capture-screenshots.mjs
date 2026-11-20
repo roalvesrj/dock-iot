@@ -197,6 +197,10 @@ await settings.getByRole('button', { name: 'Sobre' }).click()
 await settings.waitForTimeout(400)
 await settings.screenshot({ path: join(outDir, 'settings-about.png') })
 
+await settings.getByRole('button', { name: 'Tuya' }).click()
+await settings.waitForTimeout(500)
+await settings.screenshot({ path: join(outDir, 'settings-tuya.png') })
+
 await settings.getByRole('button', { name: 'Descoberta' }).click()
 await settings.waitForTimeout(400)
 await settings.screenshot({ path: join(outDir, 'settings-discovery.png') })

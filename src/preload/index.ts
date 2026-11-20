@@ -13,6 +13,8 @@ import type {
   OnvifProfilesResult,
   ShortcutState,
   StreamSession,
+  TuyaCloudStatus,
+  TuyaSyncResult,
   VideoEngineStatus
 } from '@shared/types'
 
@@ -56,6 +58,15 @@ const api: DockiotApi = {
     reportVideoMotion: (deviceId: string, active: boolean) =>
       invoke<void>('events:video-motion', { deviceId, active }),
     test: () => invoke<boolean>('events:test')
+  },
+  tuya: {
+    status: () => invoke<TuyaCloudStatus>('tuya:status'),
+    startLogin: (userCode: string) =>
+      invoke<TuyaCloudStatus>('tuya:start-login', { userCode }),
+    pollLogin: () => invoke<TuyaCloudStatus>('tuya:poll-login'),
+    sync: () => invoke<TuyaSyncResult>('tuya:sync'),
+    logout: () => invoke<TuyaCloudStatus>('tuya:logout'),
+    onStatus: (listener) => subscribe<TuyaCloudStatus>('tuya:status', listener)
   },
   discovery: {
     start: () => invoke<DiscoveryState>('discovery:start'),

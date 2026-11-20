@@ -138,6 +138,16 @@ export class DeviceMonitor {
     this.commitStatus(deviceId, { ...current, eventsState, eventsSource, eventsError })
   }
 
+  setLocalStatus(deviceId: string, online: boolean | null, error: string | null): void {
+    const current = this.getStatus(deviceId)
+    this.commitStatus(deviceId, {
+      ...current,
+      online,
+      error,
+      lastSeenAt: online ? new Date().toISOString() : current.lastSeenAt
+    })
+  }
+
   refreshDevice(deviceId: string): void {
     const device = this.devices.get(deviceId)
     if (!device) return
@@ -145,6 +155,7 @@ export class DeviceMonitor {
       this.applyDemo(device)
       return
     }
+    if (device.sourceType === 'tuya') return
     void this.probe(device)
   }
 
@@ -169,6 +180,10 @@ export class DeviceMonitor {
           this.applyDemo(device)
           continue
         }
+
+        // Dispositivos Tuya têm o status controlado pelo TuyaLocalService:
+        // a sonda TCP simples não valida a local key e filhos compartilham o IP do hub.
+        if (device.sourceType === 'tuya') continue
 
         const endpoint = endpointFor(device)
         if (!endpoint) {

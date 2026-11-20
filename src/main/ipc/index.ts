@@ -20,13 +20,13 @@ import {
 type Handler = (event: IpcMainInvokeEvent, ...args: unknown[]) => unknown
 
 const settingsTargetSchema = z.object({
-  tab: z.enum(['devices', 'discovery', 'preferences', 'about']).optional(),
+  tab: z.enum(['devices', 'discovery', 'tuya', 'preferences', 'about']).optional(),
   category: z.enum(['camera', 'sensor', 'lighting', 'climate', 'network']).optional(),
   deviceId: z.string().max(80).optional()
 })
 
 const settingsNavigateSchema = z.object({
-  tab: z.enum(['devices', 'discovery', 'preferences', 'about']),
+  tab: z.enum(['devices', 'discovery', 'tuya', 'preferences', 'about']),
   category: z.enum(['camera', 'sensor', 'lighting', 'climate', 'network']).optional(),
   deviceId: z.string().max(80).optional()
 })
@@ -98,6 +98,15 @@ export function registerIpc(runtime: DockiotRuntime): void {
     runtime.reportVideoMotion(parsed.deviceId, parsed.active)
   })
   handle('events:test', () => runtime.simulateCameraEvent())
+
+  handle('tuya:status', () => runtime.tuya.getStatus())
+  handle('tuya:start-login', (_event, input) => {
+    const parsed = z.object({ userCode: z.string().trim().min(4).max(120) }).parse(input)
+    return runtime.tuya.startLogin(parsed.userCode)
+  })
+  handle('tuya:poll-login', () => runtime.tuya.pollLogin())
+  handle('tuya:sync', () => runtime.tuya.sync())
+  handle('tuya:logout', () => runtime.tuya.logout())
 
   handle('discovery:start', () => runtime.startDiscovery())
   handle('discovery:stop', () => runtime.stopDiscovery())

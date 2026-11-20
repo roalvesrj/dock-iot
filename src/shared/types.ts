@@ -2,7 +2,51 @@ export const DEVICE_CATEGORIES = ['camera', 'sensor', 'lighting', 'climate', 'ne
 
 export type DeviceCategory = (typeof DEVICE_CATEGORIES)[number]
 
-export const SOURCE_TYPES = ['demo', 'rtsp', 'mjpeg', 'virtual'] as const
+export interface TuyaDpSpec {
+  id: number
+  code: string
+  type: string
+  values?: unknown
+}
+
+export interface TuyaDeviceMetadata {
+  deviceId: string
+  gatewayId?: string
+  nodeId?: string
+  productId?: string
+  productName?: string
+  protocolVersion?: string
+  tuyaCategory?: string
+  isHub?: boolean
+  supportLocal?: boolean
+  dps?: TuyaDpSpec[]
+  powerDp?: number
+}
+
+export type TuyaCloudState =
+  | 'disabled'
+  | 'awaiting-scan'
+  | 'authenticated'
+  | 'syncing'
+  | 'error'
+
+export interface TuyaCloudStatus {
+  state: TuyaCloudState
+  authenticated: boolean
+  lastSyncAt: string | null
+  lastError: string | null
+  deviceCount: number
+  localOnline: number
+  qrCodeDataUrl: string | null
+}
+
+export interface TuyaSyncResult {
+  created: number
+  updated: number
+  total: number
+}
+
+export const SOURCE_TYPES = ['demo', 'rtsp', 'mjpeg', 'virtual', 'tuya'] as const
 
 export type SourceType = (typeof SOURCE_TYPES)[number]
 
@@ -51,6 +95,7 @@ export interface DeviceMetadata {
   forceH264?: boolean
   transcodeAudio?: boolean
   motionAlerts?: boolean
+  tuya?: TuyaDeviceMetadata
   [key: string]: unknown
 }
 
@@ -114,7 +159,7 @@ export interface DeviceUpdate extends DeviceInput {
 export type DeviceCommand = { type: 'set-power'; value: boolean }
 
 export interface SettingsTarget {
-  tab?: 'devices' | 'discovery' | 'preferences' | 'about'
+  tab?: 'devices' | 'discovery' | 'preferences' | 'about' | 'tuya'
   category?: DeviceCategory
   deviceId?: string
 }

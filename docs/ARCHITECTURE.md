@@ -15,6 +15,8 @@ Este documento descreve como o DockIoT está montado, quais são os limites entr
 │        ├─ Go2rtcService          processo filho, API loopback, WHEP, snapshots                        │
 │        ├─ OnvifDiscovery         WS-Discovery multicast + client SOAP                                │
 │        ├─ CameraEventService     Dahua HTTP, ONVIF PullPoint, fallback por vídeo                     │
+│        ├─ TuyaCloudService       QR auth, catálogo/schemas/local keys (sync sob demanda)             │
+│        ├─ TuyaLocalService       TCP 6668 3.1–3.5, hub via cid, telemetria/comandos                 │
 │        ├─ WindowManager          dock, janelas de dispositivo, configurações                         │
 │        └─ IPC handlers           validação zod, broadcast de eventos                                  │
 │                                                                                                      │
@@ -84,6 +86,7 @@ Os canais são agrupados por domínio:
 - `streams:*` — iniciar, parar, oferta WebRTC, snapshot.
 - `discovery:*` — iniciar/parar WS-Discovery, estado, perfis ONVIF.
 - `events:*` — reportar movimento detectado no vídeo e disparar alerta de teste.
+- `tuya:*` — status, login por QR, sincronização de catálogo e logout da nuvem.
 - `settings:*` — ler/atualizar, abrir/fechar, navegar.
 - `engine:*` — status, instalar, escolher binário, reiniciar, logs.
 - `windows:*` — minimizar/fechar, maximizar/restaurar, tela cheia, pin.
@@ -95,6 +98,7 @@ Eventos do main para o renderer:
 - `device:status`
 - `device:telemetry`
 - `device:event`
+- `tuya:status`
 - `windows:open`
 - `window:fullscreen`
 - `window:maximized`
@@ -259,13 +263,44 @@ O main mantém o evento ativo por **6 s** desde o último disparo; `Start`/`Stop
 ### Prova e cobertura
 
 - `parse.test.ts` cobre os formatos Dahua e ONVIF; `digestHttp.test.ts` reproduz o vetor RFC 2617; `deviceMonitor.test.ts` garante que mudanças de `eventsState` são transmitidas ao renderer.
+- `tuya.test.ts` cobre a classificação de categorias, o mapeamento de DPs (com escala), o empacotamento AES-GCM/assinatura HMAC compatível com o SDK Tuya e o fluxo de sincronização com hub + subdispositivo Zigbee.
 - `npm run verify:events` valida borda ativa, pílula, pulso do dock, hold de 6 s, persistência de som/volume por categoria e o fallback `events:video-motion`.
 - Durante o desenvolvimento, duas câmeras Intelbras reais assinaram o stream Dahua com Digest. O stream entrega heartbeats; nenhum movimento real ocorreu nas janelas curtas de observação, então a chegada de um evento de movimento depende do detector estar habilitado no equipamento.
+
+## Tuya local
+
+A integração Tuya é **híbrida com sincronização explícita**. A nuvem não é usada em segundo plano: ela só responde a `tuya:start-login`, `tuya:poll-login` e `tuya:sync`.
+
+### Autorização
+
+1. `TuyaCloudService.startLogin(userCode)` chama `POST https://apigw.iotbing.com/v1.0/m/life/home-assistant/qrcode/tokens` com o `client_id` público usado pelo Home Assistant (`HA_3y9q4ak7g4ephrvke`) e schema `haauthorize`. Nenhum Access ID/Secret do usuário é necessário.
+2. O QR `tuyaSmart--qrLogin?token=...` é renderizado localmente com `qrcode` e exibido na aba **Tuya**.
+3. `pollLogin` consulta o token até o usuário confirmar no app. Em caso de sucesso, guarda `endpoint`, `terminal_id`, `access_token` e `refresh_token` criptografados com `safeStorage` em `settings` (`tuya.session`).
+4. Tokens expirados são renovados por `/v1.0/m/token/{refresh_token}` quando necessário.
+
+### Sincronização e cache
+
+`sync()` busca as casas, os dispositivos de cada casa, as especificações (`/v1.1/m/life/{id}/specifications`) e a estratégia de DPs (`/v1.0/m/life/devices/{id}/status`). Para cada dispositivo:
+
+- grava um `Device` com `sourceType = 'tuya'`, host/porta e metadados (`deviceId`, `gatewayId`, `nodeId`, product, protocolo, specs e `powerDp`);
+- grava a **local key criptografada** no campo de senha do dispositivo;
+- classifica em câmera, sensor, iluminação, clima ou rede por categoria/product name/DPs;
+- resolve subdispositivos Zigbee usando o hub (IP/key) + `node_id`;
+- mantém o catálogo e as chaves localmente para a próxima inicialização.
+
+O status `tuya:status` mostra `state` (`disabled`, `awaiting-scan`, `authenticated`, `syncing`, `error`), se há sessão, último sync, quantidade de dispositivos, dispositivos locais online, erro e QR atual. A aba Tuya exibe **Nuvem** e **Local** separadamente.
+
+### Comunicação local
+
+`TuyaLocalService` agrupa dispositivos por host + gateway + local key e abre **uma conexão por hub**. Cada grupo usa `tuyapi` (3.1–3.5, handshake 3.4/3.5 e `cid` para subdispositivos) para ler DPs a cada 5 s. DPs conhecidos viram telemetria (`power`, `brightness`, `temperature`, `humidity`, `battery`, `contact`, `motion`, `co2`, `watts`, `volts`, `amps`); os demais são preservados pelo código DP. Comandos `set-power` usam `metadata.tuya.powerDp` e `cid`.
+
+Se a conexão local falhar, o dispositivo permanece no catálogo com status local de erro e a nuvem **não** é usada como fallback automático. Câmeras Tuya ainda não têm pipeline de vídeo local.
 
 ## Monitoramento
 
 - Demos: online sempre, latência simulada, telemetria gerada a cada ciclo.
 - Dispositivos reais: conexão TCP no host/porta derivados de `host`/`port` ou da URL do stream (554 para RTSP, 80 para HTTP).
+- Dispositivos Tuya são excluídos da sonda TCP: o status vem do `TuyaLocalService`, porque filhos Zigbee compartilham o IP do hub e a sonda não valida a local key.
 - Resultado: `online`, `latencyMs`, `lastSeenAt`, `error`, `streamState` controlado pelo renderer e `eventsState`/`eventsSource`/`eventsError` vindos do `CameraEventService`.
 - O intervalo vem das preferências (10–60 s). Alterações reagendam o monitor.
 

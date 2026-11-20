@@ -26,6 +26,7 @@ export const SOURCE_LABELS: Record<SourceType, string> = {
   rtsp: 'RTSP / ONVIF',
   mjpeg: 'MJPEG (HTTP)',
   virtual: 'Virtual (monitorado)',
+  tuya: 'Tuya local',
 }
 
 export const DEFAULT_CATEGORY_ALERTS: CategoryAlerts = {

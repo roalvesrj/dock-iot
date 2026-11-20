@@ -14,6 +14,7 @@ import type {
   DeviceStatus,
   DiscoveryState,
   OnvifProfilesResult,
+  SettingsTarget,
   ShortcutState,
   StreamSession,
   TestConnectionResult,
@@ -30,6 +31,8 @@ import { DEMO_DEVICES } from './demo'
 import { CameraEventService } from './services/cameraEvents'
 import { DeviceMonitor, testEndpoint } from './services/deviceMonitor'
 import { Go2rtcService } from './services/go2rtc'
+import { TuyaCloudService } from './services/tuyaCloud'
+import { TuyaLocalService } from './services/tuyaLocal'
 import { applyAutostart } from './services/autostart'
 import { decryptSecret, encryptSecret } from './services/secrets'
 import { OnvifDiscovery } from './services/onvif/discovery'
@@ -114,6 +117,8 @@ export class DockiotRuntime {
   readonly engine: Go2rtcService
   readonly discovery: OnvifDiscovery
   readonly events: CameraEventService
+  readonly tuya: TuyaCloudService
+  readonly tuyaLocal: TuyaLocalService
   readonly windows: WindowManager
 
   constructor(private readonly options: RuntimeOptions) {
@@ -154,6 +159,31 @@ export class DockiotRuntime {
       onLog: (message) => console.info('[DockIoT]', message)
     })
 
+    this.tuya = new TuyaCloudService({
+      devices: this.devicesRepo,
+      settings: this.settingsRepo,
+      onStatus: (status) => this.windows?.broadcast('tuya:status', status),
+      onDevicesChanged: () => {
+        this.broadcastDevices()
+        this.tuyaLocal?.sync()
+      },
+      getLocalOnline: () =>
+        this.devicesRepo
+          .list()
+          .filter(
+            (device) =>
+              device.sourceType === 'tuya' && this.monitor.getStatus(device.id).online === true
+          ).length
+    })
+
+    this.tuyaLocal = new TuyaLocalService({
+      devices: this.devicesRepo,
+      onTelemetry: (deviceId, telemetry) => {
+        this.windows?.broadcast('device:telemetry', { deviceId, telemetry })
+      },
+      onStatus: (deviceId, online, error) => this.monitor.setLocalStatus(deviceId, online, error)
+    })
+
     this.windows = new WindowManager({
       preloadPath: options.preloadPath,
       iconPath: options.iconPath,
@@ -174,6 +204,7 @@ export class DockiotRuntime {
     this.registerShortcut(this.settings.globalShortcut)
     this.monitor.start()
     this.events.start()
+    this.tuyaLocal.start()
 
     if (this.settings.restoreOpenWindows) this.restoreOpenWindows()
   }
@@ -422,6 +453,7 @@ export class DockiotRuntime {
     const stored = this.devicesRepo.create(normalized, encryptSecret(password ?? null))
     this.monitor.sync()
     this.events.sync()
+    this.tuyaLocal.sync()
     this.broadcastDevices()
     return this.toPublicDevice(stored)
   }
@@ -437,6 +469,7 @@ export class DockiotRuntime {
 
     this.monitor.refreshDevice(id)
     this.events.sync()
+    this.tuyaLocal.sync()
     this.broadcastDevices()
     return this.toPublicDevice(updated)
   }
@@ -448,6 +481,7 @@ export class DockiotRuntime {
     this.devicesRepo.remove(id)
     this.monitor.sync()
     this.events.sync()
+    this.tuyaLocal.sync()
     this.broadcastDevices()
   }
 
@@ -457,6 +491,7 @@ export class DockiotRuntime {
     const removed = this.devicesRepo.removeDemos()
     this.monitor.sync()
     this.events.sync()
+    this.tuyaLocal.sync()
     this.broadcastDevices()
     return removed
   }
@@ -470,6 +505,7 @@ export class DockiotRuntime {
     }
     this.monitor.sync()
     this.events.sync()
+    this.tuyaLocal.sync()
     this.broadcastDevices()
     return inserted
   }
@@ -493,6 +529,13 @@ export class DockiotRuntime {
   async commandDevice(id: string, command: DeviceCommand): Promise<Device> {
     const device = this.devicesRepo.get(id)
     if (!device) throw new Error('Dispositivo não encontrado')
+
+    if (device.sourceType === 'tuya') {
+      if (command.type !== 'set-power') throw new Error('Comando não suportado')
+      await this.tuyaLocal.setPower(id, command.value)
+      return this.toPublicDevice(this.devicesRepo.get(id) as StoredDevice)
+    }
+
     if (!device.isDemo) throw new Error('Este dispositivo não aceita comandos nesta versão')
     if (command.type !== 'set-power') throw new Error('Comando não suportado')
 
@@ -651,7 +694,7 @@ export class DockiotRuntime {
     this.windows.closeCategory(category)
   }
 
-  openSettings(target?: { tab?: 'devices' | 'discovery' | 'preferences' | 'about'; category?: DeviceCategory; deviceId?: string }): void {
+  openSettings(target?: SettingsTarget): void {
     this.windows.openSettings(target)
   }
 
@@ -815,6 +858,7 @@ export class DockiotRuntime {
     this.monitor.stop()
     this.discovery.stop()
     this.events.stop()
+    this.tuyaLocal.stop()
     globalShortcut.unregisterAll()
     this.engine.stop()
     closeDatabase()

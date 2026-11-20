@@ -16,6 +16,8 @@ import type {
   ShortcutState,
   StreamSession,
   TestConnectionResult,
+  TuyaCloudStatus,
+  TuyaSyncResult,
   VideoEngineStatus
 } from './types'
 
@@ -47,7 +49,7 @@ export interface MaximizedPayload {
 }
 
 export interface NavigatePayload {
-  tab: 'devices' | 'discovery' | 'preferences' | 'about'
+  tab: 'devices' | 'discovery' | 'preferences' | 'about' | 'tuya'
   category?: DeviceCategory
   deviceId?: string
 }
@@ -80,6 +82,14 @@ export interface DockiotApi {
   events: {
     reportVideoMotion: (deviceId: string, active: boolean) => Promise<void>
     test: () => Promise<boolean>
+  }
+  tuya: {
+    status: () => Promise<TuyaCloudStatus>
+    startLogin: (userCode: string) => Promise<TuyaCloudStatus>
+    pollLogin: () => Promise<TuyaCloudStatus>
+    sync: () => Promise<TuyaSyncResult>
+    logout: () => Promise<TuyaCloudStatus>
+    onStatus: (listener: (status: TuyaCloudStatus) => void) => Unsubscribe
   }
   discovery: {
     start: () => Promise<DiscoveryState>

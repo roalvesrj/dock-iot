@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, reactive, shallowRef, watch } from 'vue'
-import { BellRing, Cable, Pencil, PlugZap, Radio, X } from '@lucide/vue'
+import { BellRing, Cable, Cloud, Pencil, PlugZap, Radio, X } from '@lucide/vue'
 import ToggleSwitch from '../ToggleSwitch.vue'
 import type { Device, DeviceCategory, DeviceInput, SourceType } from '@shared/types'
 import { CATEGORY_LABELS } from '@shared/constants'
@@ -43,6 +43,7 @@ const form = reactive({
 
 const isEditing = computed(() => Boolean(props.device))
 const isDemo = computed(() => Boolean(props.device?.isDemo))
+const isTuya = computed(() => props.device?.sourceType === 'tuya')
 const isCamera = computed(() => form.category === 'camera')
 const hasStoredPassword = computed(() => Boolean(props.device?.hasPassword))
 const isUnifiLink = computed(() => form.streamUrl.toLowerCase().includes('enablesrtp'))
@@ -264,17 +265,24 @@ async function save(): Promise<void> {
       : {
           name: form.name.trim(),
           category: form.category,
-          sourceType: form.category === 'camera' ? form.sourceType : 'virtual',
-          streamUrl: form.category === 'camera' ? form.streamUrl.trim() || null : null,
+          sourceType: isTuya.value
+            ? 'tuya'
+            : form.category === 'camera'
+              ? form.sourceType
+              : 'virtual',
+          streamUrl:
+            !isTuya.value && form.category === 'camera'
+              ? form.streamUrl.trim() || null
+              : null,
           snapshotUrl:
-            form.category === 'camera' && form.sourceType === 'mjpeg'
+            !isTuya.value && form.category === 'camera' && form.sourceType === 'mjpeg'
               ? form.snapshotUrl.trim() || null
               : null,
-          host: form.host.trim() || null,
-          port: form.port.trim() ? Number(form.port) : null,
-          username: form.username.trim() || null,
-          password: form.password || undefined,
-          clearPassword: form.clearPassword,
+          host: isTuya.value ? device?.host ?? null : form.host.trim() || null,
+          port: isTuya.value ? device?.port ?? null : form.port.trim() ? Number(form.port) : null,
+          username: isTuya.value ? device?.username ?? null : form.username.trim() || null,
+          password: isTuya.value ? undefined : form.password || undefined,
+          clearPassword: isTuya.value ? false : form.clearPassword,
           onvifXaddr: device?.onvifXaddr ?? null,
           profileToken: device?.profileToken ?? null,
           metadata
@@ -506,32 +514,42 @@ async function save(): Promise<void> {
           </template>
 
           <template v-if="!isCamera">
-            <label class="field-label" for="device-host">Endereço do dispositivo</label>
-            <VTextField
-              id="device-host"
-              v-model="hostValue"
-              placeholder="192.168.1.20 ou nome.local"
-              class="mono-field"
-              :disabled="saving"
-              autocomplete="off"
-              spellcheck="false"
-            />
-            <p class="field-hint">
-              O DockIoT abre uma conexão TCP nesta porta para indicar disponibilidade. Integrações específicas de
-              sensores, luzes e clima chegam nas próximas versões.
-            </p>
-            <div v-if="!isCamera" class="field-grid">
-              <div>
-                <label class="field-label" for="device-port-2">Porta</label>
-                <VTextField
-                  id="device-port-2"
-                  v-model="portValue"
-                  placeholder="80"
-                  inputmode="numeric"
-                  :disabled="saving"
-                />
-              </div>
+            <div v-if="isTuya" class="inline-note tuya-note">
+              <Cloud :size="13" :stroke-width="1.9" />
+              <span>
+                Dispositivo sincronizado da Tuya. IP, porta, local key e node ID são gravados
+                automaticamente (local key criptografada no cofre local). A categoria é recalculada
+                na próxima sincronização.
+              </span>
             </div>
+            <template v-else>
+              <label class="field-label" for="device-host">Endereço do dispositivo</label>
+              <VTextField
+                id="device-host"
+                v-model="hostValue"
+                placeholder="192.168.1.20 ou nome.local"
+                class="mono-field"
+                :disabled="saving"
+                autocomplete="off"
+                spellcheck="false"
+              />
+              <p class="field-hint">
+                O DockIoT abre uma conexão TCP nesta porta para indicar disponibilidade. Integrações específicas de
+                sensores, luzes e clima chegam nas próximas versões.
+              </p>
+              <div v-if="!isCamera" class="field-grid">
+                <div>
+                  <label class="field-label" for="device-port-2">Porta</label>
+                  <VTextField
+                    id="device-port-2"
+                    v-model="portValue"
+                    placeholder="80"
+                    inputmode="numeric"
+                    :disabled="saving"
+                  />
+                </div>
+              </div>
+            </template>
           </template>
         </template>
 
@@ -577,6 +595,13 @@ async function save(): Promise<void> {
 
 .demo-note {
   margin: 4px 0 8px;
+}
+
+.tuya-note {
+  margin: 4px 0 8px;
+  border-color: var(--d-accent-line);
+  background: var(--d-accent-soft);
+  color: var(--d-text-soft);
 }
 
 .field-label {
