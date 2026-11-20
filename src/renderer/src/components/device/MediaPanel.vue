@@ -10,6 +10,7 @@ import {
   Info,
   Pause,
   Play,
+  PowerOff,
   RefreshCw,
   Rewind,
   Tv,
@@ -41,22 +42,34 @@ const telemetryApp = computed(() => {
   const value = props.device.telemetry?.values.rokuApp
   return typeof value === 'string' && value ? value : null
 })
-const currentApp = computed(
-  () => telemetryApp.value ?? info.value?.activeApp?.name ?? 'Tela inicial'
+const isOffline = computed(() => props.device.status.online === false)
+const currentApp = computed(() =>
+  isOffline.value
+    ? 'Desligado'
+    : (telemetryApp.value ?? info.value?.activeApp?.name ?? 'Tela inicial')
 )
 const ecpMode = computed(() => {
   const value = props.device.telemetry?.values.rokuMode
   if (typeof value === 'string' && value) return value
   return info.value?.ecpMode ?? null
 })
-const limited = computed(() => ecpMode.value === 'limited')
+const limited = computed(() => !isOffline.value && ecpMode.value === 'limited')
 const isTv = computed(() => info.value?.isTv === true)
 
 function messageFor(reason: unknown, fallback: string): string {
-  return reason instanceof Error ? reason.message : fallback
+  const raw = reason instanceof Error ? reason.message : fallback
+  const text = raw.replace(/^Error invoking remote method '[^']+':\s*/i, '')
+  if (/TimeoutError|aborted due to timeout|timed out|timeout/i.test(text)) {
+    return 'O Roku não respondeu. Verifique se ele está ligado e na mesma rede.'
+  }
+  return text.replace(/^RokuLimitedModeError:\s*/i, '') || fallback
 }
 
-async function loadInfo(): Promise<void> {
+async function loadInfo(force = false): Promise<void> {
+  if (isOffline.value && !force) {
+    info.value = null
+    return
+  }
   try {
     info.value = await window.dockiot.roku.info(props.device.id)
     error.value = null
@@ -65,7 +78,12 @@ async function loadInfo(): Promise<void> {
   }
 }
 
-async function loadApps(): Promise<void> {
+async function loadApps(force = false): Promise<void> {
+  if (isOffline.value && !force) {
+    apps.value = []
+    appsError.value = null
+    return
+  }
   try {
     apps.value = await window.dockiot.roku.apps(props.device.id)
     selectedApp.value = apps.value[0]?.id ?? ''
@@ -76,17 +94,25 @@ async function loadApps(): Promise<void> {
   }
 }
 
-async function refresh(): Promise<void> {
+async function refresh(force = false): Promise<void> {
+  if (isOffline.value && !force) {
+    info.value = null
+    apps.value = []
+    appsError.value = null
+    error.value = null
+    loading.value = false
+    return
+  }
   loading.value = true
   try {
-    await Promise.all([loadInfo(), loadApps()])
+    await Promise.all([loadInfo(force), loadApps(force)])
   } finally {
     loading.value = false
   }
 }
 
 async function sendKey(key: RokuKey): Promise<void> {
-  if (busy.value) return
+  if (busy.value || isOffline.value) return
   busy.value = key
   error.value = null
   try {
@@ -100,7 +126,7 @@ async function sendKey(key: RokuKey): Promise<void> {
 }
 
 async function launch(): Promise<void> {
-  if (!selectedApp.value || busy.value) return
+  if (!selectedApp.value || busy.value || isOffline.value) return
   busy.value = 'launch'
   error.value = null
   try {
@@ -117,12 +143,33 @@ async function launch(): Promise<void> {
 }
 
 onMounted(() => {
+  if (isOffline.value) {
+    loading.value = false
+    return
+  }
   void refresh()
 })
 
 watch(
+  () => props.device.status.online,
+  (online, previous) => {
+    if (online === false) {
+      info.value = null
+      apps.value = []
+      appsError.value = null
+      error.value = null
+      loading.value = false
+      busy.value = null
+      return
+    }
+    if (online === true && previous === false) void refresh()
+  }
+)
+
+watch(
   () => props.device.telemetry?.values.rokuMode,
   (mode, previous) => {
+    if (isOffline.value) return
     if (previous === 'limited' && mode !== 'limited') {
       appsError.value = null
       void loadApps()
@@ -156,157 +203,172 @@ watch(
       <span v-if="limited" class="mode-pill">Limited</span>
     </div>
 
-    <div v-if="limited" class="media-note is-warn" role="status">
-      Controle bloqueado pelo modo Limited. No Roku, ative
-      <strong
-        >Settings → System → Advanced system settings → Control by mobile apps → Network access →
-        Default</strong
-      >.
+    <div v-if="isOffline" class="offline-state" role="status">
+      <span class="offline-icon" aria-hidden="true">
+        <PowerOff :size="20" :stroke-width="1.8" />
+      </span>
+      <strong>Roku desligado</strong>
+      <span>Ligue o Roku para liberar o controle remoto e a lista de apps.</span>
     </div>
 
-    <div v-if="error" class="media-note is-error" role="alert">{{ error }}</div>
+    <template v-else>
+      <div v-if="limited" class="media-note is-warn" role="status">
+        Controle bloqueado pelo modo Limited. No Roku, ative
+        <strong
+          >Settings → System → Advanced system settings → Control by mobile apps → Network access →
+          Default</strong
+        >.
+      </div>
 
-    <div class="remote" role="group" aria-label="Controle remoto do Roku">
-      <button type="button" class="key" :disabled="Boolean(busy)" @click="sendKey('Home')">
-        <Home :size="14" :stroke-width="2" />
-        <span>Home</span>
-      </button>
-      <button
-        type="button"
-        class="key"
-        aria-label="Acima"
-        :disabled="Boolean(busy)"
-        @click="sendKey('Up')"
-      >
-        <ChevronUp :size="16" :stroke-width="2.2" />
-      </button>
-      <button
-        type="button"
-        class="key"
-        aria-label="Voltar"
-        :disabled="Boolean(busy)"
-        @click="sendKey('Back')"
-      >
-        <Undo2 :size="14" :stroke-width="2" />
-        <span>Voltar</span>
-      </button>
+      <div v-if="error" class="media-note is-error" role="alert">{{ error }}</div>
 
-      <button
-        type="button"
-        class="key"
-        aria-label="Esquerda"
-        :disabled="Boolean(busy)"
-        @click="sendKey('Left')"
-      >
-        <ChevronLeft :size="16" :stroke-width="2.2" />
-      </button>
-      <button type="button" class="key key-ok" :disabled="Boolean(busy)" @click="sendKey('Select')">
-        OK
-      </button>
-      <button
-        type="button"
-        class="key"
-        aria-label="Direita"
-        :disabled="Boolean(busy)"
-        @click="sendKey('Right')"
-      >
-        <ChevronRight :size="16" :stroke-width="2.2" />
-      </button>
-
-      <button
-        type="button"
-        class="key"
-        aria-label="Retroceder"
-        :disabled="Boolean(busy)"
-        @click="sendKey('Rev')"
-      >
-        <Rewind :size="14" :stroke-width="2" />
-      </button>
-      <button
-        type="button"
-        class="key"
-        aria-label="Abaixo"
-        :disabled="Boolean(busy)"
-        @click="sendKey('Down')"
-      >
-        <ChevronDown :size="16" :stroke-width="2.2" />
-      </button>
-      <button
-        type="button"
-        class="key"
-        aria-label="Avançar"
-        :disabled="Boolean(busy)"
-        @click="sendKey('Fwd')"
-      >
-        <FastForward :size="14" :stroke-width="2" />
-      </button>
-
-      <button
-        type="button"
-        class="key"
-        aria-label="Reproduzir"
-        :disabled="Boolean(busy)"
-        @click="sendKey('Play')"
-      >
-        <Play :size="14" :stroke-width="2" />
-      </button>
-      <button
-        type="button"
-        class="key"
-        title="Informações"
-        :disabled="Boolean(busy)"
-        @click="sendKey('Info')"
-      >
-        <Info :size="14" :stroke-width="2" />
-        <span>Info</span>
-      </button>
-      <button
-        type="button"
-        class="key"
-        aria-label="Pausar"
-        :disabled="Boolean(busy)"
-        @click="sendKey('Pause')"
-      >
-        <Pause :size="14" :stroke-width="2" />
-      </button>
-    </div>
-
-    <div v-if="isTv" class="volume" role="group" aria-label="Volume da TV">
-      <button type="button" class="key" :disabled="Boolean(busy)" @click="sendKey('VolumeDown')">
-        Vol −
-      </button>
-      <button type="button" class="key" :disabled="Boolean(busy)" @click="sendKey('VolumeMute')">
-        Mudo
-      </button>
-      <button type="button" class="key" :disabled="Boolean(busy)" @click="sendKey('VolumeUp')">
-        Vol +
-      </button>
-    </div>
-
-    <div v-if="apps.length" class="apps">
-      <label class="field-label" for="roku-app">Abrir app</label>
-      <div class="apps-row">
-        <select id="roku-app" v-model="selectedApp" class="app-select" :disabled="Boolean(busy)">
-          <option v-for="app in apps" :key="app.id" :value="app.id">
-            {{ app.name }}
-          </option>
-        </select>
+      <div class="remote" role="group" aria-label="Controle remoto do Roku">
+        <button type="button" class="key" :disabled="Boolean(busy)" @click="sendKey('Home')">
+          <Home :size="14" :stroke-width="2" />
+          <span>Home</span>
+        </button>
         <button
           type="button"
-          class="btn primary"
-          :disabled="!selectedApp || Boolean(busy)"
-          @click="launch"
+          class="key"
+          aria-label="Acima"
+          :disabled="Boolean(busy)"
+          @click="sendKey('Up')"
         >
-          Abrir
+          <ChevronUp :size="16" :stroke-width="2.2" />
+        </button>
+        <button
+          type="button"
+          class="key"
+          aria-label="Voltar"
+          :disabled="Boolean(busy)"
+          @click="sendKey('Back')"
+        >
+          <Undo2 :size="14" :stroke-width="2" />
+          <span>Voltar</span>
+        </button>
+
+        <button
+          type="button"
+          class="key"
+          aria-label="Esquerda"
+          :disabled="Boolean(busy)"
+          @click="sendKey('Left')"
+        >
+          <ChevronLeft :size="16" :stroke-width="2.2" />
+        </button>
+        <button
+          type="button"
+          class="key key-ok"
+          :disabled="Boolean(busy)"
+          @click="sendKey('Select')"
+        >
+          OK
+        </button>
+        <button
+          type="button"
+          class="key"
+          aria-label="Direita"
+          :disabled="Boolean(busy)"
+          @click="sendKey('Right')"
+        >
+          <ChevronRight :size="16" :stroke-width="2.2" />
+        </button>
+
+        <button
+          type="button"
+          class="key"
+          aria-label="Retroceder"
+          :disabled="Boolean(busy)"
+          @click="sendKey('Rev')"
+        >
+          <Rewind :size="14" :stroke-width="2" />
+        </button>
+        <button
+          type="button"
+          class="key"
+          aria-label="Abaixo"
+          :disabled="Boolean(busy)"
+          @click="sendKey('Down')"
+        >
+          <ChevronDown :size="16" :stroke-width="2.2" />
+        </button>
+        <button
+          type="button"
+          class="key"
+          aria-label="Avançar"
+          :disabled="Boolean(busy)"
+          @click="sendKey('Fwd')"
+        >
+          <FastForward :size="14" :stroke-width="2" />
+        </button>
+
+        <button
+          type="button"
+          class="key"
+          aria-label="Reproduzir"
+          :disabled="Boolean(busy)"
+          @click="sendKey('Play')"
+        >
+          <Play :size="14" :stroke-width="2" />
+        </button>
+        <button
+          type="button"
+          class="key"
+          title="Informações"
+          :disabled="Boolean(busy)"
+          @click="sendKey('Info')"
+        >
+          <Info :size="14" :stroke-width="2" />
+          <span>Info</span>
+        </button>
+        <button
+          type="button"
+          class="key"
+          aria-label="Pausar"
+          :disabled="Boolean(busy)"
+          @click="sendKey('Pause')"
+        >
+          <Pause :size="14" :stroke-width="2" />
         </button>
       </div>
-    </div>
-    <p v-else-if="appsError && !limited" class="media-foot">{{ appsError }}</p>
-    <p v-else-if="loading" class="media-foot">Lendo apps…</p>
+
+      <div v-if="isTv" class="volume" role="group" aria-label="Volume da TV">
+        <button type="button" class="key" :disabled="Boolean(busy)" @click="sendKey('VolumeDown')">
+          Vol −
+        </button>
+        <button type="button" class="key" :disabled="Boolean(busy)" @click="sendKey('VolumeMute')">
+          Mudo
+        </button>
+        <button type="button" class="key" :disabled="Boolean(busy)" @click="sendKey('VolumeUp')">
+          Vol +
+        </button>
+      </div>
+
+      <div v-if="apps.length" class="apps">
+        <label class="field-label" for="roku-app">Abrir app</label>
+        <div class="apps-row">
+          <select id="roku-app" v-model="selectedApp" class="app-select" :disabled="Boolean(busy)">
+            <option v-for="app in apps" :key="app.id" :value="app.id">
+              {{ app.name }}
+            </option>
+          </select>
+          <button
+            type="button"
+            class="btn primary"
+            :disabled="!selectedApp || Boolean(busy)"
+            @click="launch"
+          >
+            Abrir
+          </button>
+        </div>
+      </div>
+      <p v-else-if="appsError && !limited" class="media-foot">{{ appsError }}</p>
+      <p v-else-if="loading" class="media-foot">Lendo apps…</p>
+    </template>
 
     <footer class="media-foot">
       <span class="mono">{{ deviceAddress(device) }}</span>
-      <button type="button" class="text-action" :disabled="loading" @click="refresh">
+      <button type="button" class="text-action" :disabled="loading" @click="refresh(true)">
         <RefreshCw :size="11" :stroke-width="2" />
         Atualizar
       </button>
@@ -432,6 +494,44 @@ watch(
   color: var(--d-danger);
   background: rgba(255, 122, 122, 0.08);
   border: 1px solid rgba(255, 122, 122, 0.2);
+}
+
+.offline-state {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  text-align: center;
+  padding: 24px 18px;
+  border-radius: 12px;
+  border: 1px dashed var(--d-line-strong);
+  background: rgba(255, 255, 255, 0.02);
+  color: var(--d-muted);
+}
+
+.offline-icon {
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  margin-bottom: 2px;
+  border-radius: 999px;
+  color: var(--d-danger);
+  background: rgba(255, 122, 122, 0.08);
+  border: 1px solid rgba(255, 122, 122, 0.18);
+}
+
+.offline-state strong {
+  font-size: 12px;
+  color: var(--d-text);
+}
+
+.offline-state span {
+  max-width: 30ch;
+  font-size: 9.5px;
+  line-height: 1.5;
 }
 
 .remote {
