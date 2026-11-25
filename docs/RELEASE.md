@@ -52,7 +52,18 @@ Get-FileHash release\*.exe -Algorithm SHA256
 Get-FileHash release\linux\*.AppImage,release\linux\*.deb -Algorithm SHA256
 ```
 
-## 6. Assinatura
+## 6. Gate de publicação
+
+- Artefatos gerados localmente são **release candidate (RC)**, não release pública.
+- **Não publique release estável** enquanto houver pendência aberta que afete o escopo anunciado.
+- Antes de publicar, revise `PENDENCIAS.md` e classifique cada item como:
+  - **bloqueador** — corrigir antes de publicar;
+  - **limitação conhecida** — pode ir no release notes, com texto explícito;
+  - **roadmap** — não faz parte desta versão.
+- Publicar só depois de: fluxo completo deste documento, `PENDENCIAS.md` revisado, hashes gerados e decisão explícita do mantenedor.
+- Se for publicar antes do fim do roadmap, use **pré-release** (`0.5.0-rc.1` ou GitHub “pre-release”) e deixe as limitações no release notes.
+
+## 7. Assinatura
 
 Não há certificado configurado neste repositório. Não afirme que o build é assinado. Verifique os hashes publicados antes de instalar.
 
