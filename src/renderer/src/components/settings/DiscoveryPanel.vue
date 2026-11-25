@@ -394,14 +394,19 @@ onMounted(() => {
           <span class="result-xaddr mono">
             {{
               existingTuyaIds.has(result.id)
-                ? 'já sincronizado na aba Tuya'
-                : 'importe pela aba Tuya para obter a local key'
+                ? 'já sincronizado na aba Integrações'
+                : 'importe pela aba Integrações para obter a local key'
             }}
           </span>
         </div>
         <span v-if="existingTuyaIds.has(result.id)" class="result-added">Já sincronizado</span>
-        <button v-else type="button" class="btn sm" @click="emit('navigate', { tab: 'tuya' })">
-          Abrir Tuya
+        <button
+          v-else
+          type="button"
+          class="btn sm"
+          @click="emit('navigate', { tab: 'integrations' })"
+        >
+          Abrir integrações
         </button>
       </div>
     </div>

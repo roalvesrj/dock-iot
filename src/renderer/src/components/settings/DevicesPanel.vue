@@ -51,7 +51,6 @@ const editingDevice = shallowRef<Device | null>(null)
 const defaultCategory = shallowRef<DeviceCategory>('camera')
 const integrationOpen = ref(false)
 const integrationDevice = shallowRef<Device | null>(null)
-const integrationType = shallowRef<'api' | 'tuya'>('api')
 const deleteTarget = shallowRef<Device | null>(null)
 const deleting = shallowRef(false)
 
@@ -88,13 +87,8 @@ const filtered = computed(() => {
 })
 
 function openForm(category: DeviceCategory, device: Device | null = null): void {
-  if (
-    category === 'integration' ||
-    device?.sourceType === 'api' ||
-    device?.sourceType === 'tuya-account'
-  ) {
+  if (device?.sourceType === 'api') {
     integrationDevice.value = device
-    integrationType.value = device?.sourceType === 'tuya-account' ? 'tuya' : 'api'
     integrationOpen.value = true
     return
   }
@@ -155,9 +149,7 @@ async function removeDemos(): Promise<void> {
 function handleSaved(device: Device, created: boolean): void {
   if (
     created &&
-    (device.category === 'camera' ||
-      device.category === 'media' ||
-      device.category === 'integration')
+    (device.category === 'camera' || device.category === 'media' || device.sourceType === 'api')
   ) {
     void openDevice(device)
   }
@@ -240,13 +232,6 @@ onMounted(handleTarget)
               </template>
               <VListItemTitle class="menu-title">Smart TV</VListItemTitle>
               <VListItemSubtitle>Roku, Samsung, LG, Android TV e Apple TV</VListItemSubtitle>
-            </VListItem>
-            <VListItem @click="openForm('integration')">
-              <template #prepend>
-                <component :is="CATEGORY_ICONS.integration" :size="15" :stroke-width="1.8" />
-              </template>
-              <VListItemTitle class="menu-title">Integração</VListItemTitle>
-              <VListItemSubtitle>Conta Tuya ou API HTTP</VListItemSubtitle>
             </VListItem>
           </VList>
         </VMenu>
@@ -410,7 +395,6 @@ onMounted(handleTarget)
     <IntegrationFormDialog
       v-model="integrationOpen"
       :device="integrationDevice"
-      :default-type="integrationType"
       @saved="handleSaved"
     />
 

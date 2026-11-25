@@ -4,8 +4,7 @@ export const DEVICE_CATEGORIES = [
   'lighting',
   'climate',
   'network',
-  'media',
-  'integration'
+  'media'
 ] as const
 
 export type DeviceCategory = (typeof DEVICE_CATEGORIES)[number]
@@ -69,8 +68,7 @@ export const SOURCE_TYPES = [
   'androidtv',
   'appletv',
   'starlink',
-  'api',
-  'tuya-account'
+  'api'
 ] as const
 
 export type SourceType = (typeof SOURCE_TYPES)[number]
@@ -377,7 +375,7 @@ export type DeviceCommand =
   | { type: 'roku-launch'; appId: string }
 
 export interface SettingsTarget {
-  tab?: 'devices' | 'discovery' | 'preferences' | 'about' | 'tuya'
+  tab?: 'devices' | 'integrations' | 'discovery' | 'preferences' | 'about'
   category?: DeviceCategory
   deviceId?: string
 }

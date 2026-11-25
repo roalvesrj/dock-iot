@@ -31,7 +31,6 @@ import DemoFeed from '../components/device/DemoFeed.vue'
 import DevicePanel from '../components/device/DevicePanel.vue'
 import MediaPanel from '../components/device/MediaPanel.vue'
 import ApiPanel from '../components/device/ApiPanel.vue'
-import TuyaIntegrationPanel from '../components/device/TuyaIntegrationPanel.vue'
 import MjpegFeed from '../components/device/MjpegFeed.vue'
 import StarlinkPanel from '../components/device/StarlinkPanel.vue'
 import WebRtcFeed from '../components/device/WebRtcFeed.vue'
@@ -658,7 +657,6 @@ onBeforeUnmount(() => {
       <div v-else class="stage stage-panel">
         <StarlinkPanel v-if="device.sourceType === 'starlink'" :device="device" />
         <ApiPanel v-else-if="device.sourceType === 'api'" :device="device" />
-        <TuyaIntegrationPanel v-else-if="device.sourceType === 'tuya-account'" :device="device" />
         <MediaPanel v-else-if="device.category === 'media'" :device="device" />
         <DevicePanel v-else :device="device" />
       </div>

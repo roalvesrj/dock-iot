@@ -17,8 +17,7 @@ export const CATEGORY_ORDER: DeviceCategory[] = [
   'lighting',
   'climate',
   'network',
-  'media',
-  'integration'
+  'media'
 ]
 
 export const CATEGORY_LABELS: Record<DeviceCategory, string> = {
@@ -27,8 +26,7 @@ export const CATEGORY_LABELS: Record<DeviceCategory, string> = {
   lighting: 'Iluminação',
   climate: 'Clima',
   network: 'Rede',
-  media: 'Mídia',
-  integration: 'Integrações'
+  media: 'Mídia'
 }
 
 export const CATEGORY_SINGULAR: Record<DeviceCategory, string> = {
@@ -37,8 +35,7 @@ export const CATEGORY_SINGULAR: Record<DeviceCategory, string> = {
   lighting: 'Luz',
   climate: 'Clima',
   network: 'Rede',
-  media: 'Mídia',
-  integration: 'Integração'
+  media: 'Mídia'
 }
 
 export const SOURCE_LABELS: Record<SourceType, string> = {
@@ -53,8 +50,7 @@ export const SOURCE_LABELS: Record<SourceType, string> = {
   androidtv: 'Android TV / Cast',
   appletv: 'Apple TV / AirPlay',
   starlink: 'Starlink',
-  api: 'API HTTP',
-  'tuya-account': 'Conta Tuya'
+  api: 'API HTTP'
 }
 
 export const DEFAULT_CATEGORY_ALERTS: CategoryAlerts = {
@@ -63,8 +59,7 @@ export const DEFAULT_CATEGORY_ALERTS: CategoryAlerts = {
   lighting: { notify: false, sound: 'soft' },
   climate: { notify: false, sound: 'soft' },
   network: { notify: false, sound: 'soft' },
-  media: { notify: false, sound: 'soft' },
-  integration: { notify: false, sound: 'soft' }
+  media: { notify: false, sound: 'soft' }
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {

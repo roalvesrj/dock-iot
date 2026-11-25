@@ -26,9 +26,7 @@ import type {
   StarlinkDiscoveryResult,
   StreamSession,
   TestConnectionResult,
-  TuyaCloudStatus,
   TuyaLanDevice,
-  TuyaSyncResult,
   VideoEngineStatus,
   WindowRole
 } from '@shared/types'
@@ -485,38 +483,18 @@ export class DockiotRuntime {
     const isSmartTvSource = (SMART_TV_PROVIDERS as readonly string[]).includes(input.sourceType)
     const isStarlink = input.sourceType === 'starlink'
     const isApi = input.sourceType === 'api'
-    const isTuyaAccount = input.sourceType === 'tuya-account'
 
-    if ((isApi || isTuyaAccount) && input.category !== 'integration') {
-      throw new Error('Integrações devem usar a categoria Integrações')
-    }
-    if (input.category === 'integration' && !isApi && !isTuyaAccount) {
-      throw new Error('Escolha o tipo de integração')
-    }
-
-    if (isTuyaAccount) {
-      return {
-        normalized: {
-          ...input,
-          name,
-          category: 'integration',
-          sourceType: 'tuya-account',
-          streamUrl: null,
-          snapshotUrl: null,
-          host: null,
-          port: null,
-          username: null,
-          password: undefined,
-          clearPassword: undefined,
-          onvifXaddr: null,
-          profileToken: null,
-          metadata: {
-            location:
-              typeof input.metadata?.location === 'string' ? input.metadata.location : undefined
-          }
-        },
-        password: null
-      }
+    const integrationCategories: DeviceCategory[] = [
+      'sensor',
+      'lighting',
+      'climate',
+      'network',
+      'media'
+    ]
+    if (isApi && !integrationCategories.includes(input.category)) {
+      throw new Error(
+        'Escolha onde o card será exibido: Sensores, Iluminação, Clima, Rede ou Mídia'
+      )
     }
 
     if (isApi) {
@@ -535,7 +513,7 @@ export class DockiotRuntime {
         normalized: {
           ...input,
           name,
-          category: 'integration',
+          category: input.category,
           sourceType: 'api',
           streamUrl: null,
           snapshotUrl: null,
@@ -838,16 +816,6 @@ export class DockiotRuntime {
       const result = await this.apiIntegration.probeDevice(id)
       return { ok: result.ok, latencyMs: result.latencyMs, message: result.message }
     }
-    if (device.sourceType === 'tuya-account') {
-      const status = this.tuya.getStatus()
-      return {
-        ok: status.authenticated,
-        latencyMs: null,
-        message: status.authenticated
-          ? `Conta Tuya conectada · ${status.deviceCount} dispositivo(s)`
-          : 'Conta Tuya não conectada'
-      }
-    }
     const endpoint = endpointForInput({
       host: device.host,
       port: device.port,
@@ -891,24 +859,6 @@ export class DockiotRuntime {
       throw new Error('Integração de API não encontrada')
     }
     return this.apiIntegration.probe(resolveRequestConfig(input, device))
-  }
-
-  private tuyaAccountDevice(deviceId: string): StoredDevice {
-    const device = this.devicesRepo.get(deviceId)
-    if (!device || device.sourceType !== 'tuya-account') {
-      throw new Error('Integração da conta Tuya não encontrada')
-    }
-    return device
-  }
-
-  getTuyaAccountStatus(deviceId: string): TuyaCloudStatus {
-    this.tuyaAccountDevice(deviceId)
-    return this.tuya.getStatus()
-  }
-
-  syncTuyaAccount(deviceId: string): Promise<TuyaSyncResult> {
-    this.tuyaAccountDevice(deviceId)
-    return this.tuya.sync()
   }
 
   discoverRoku(): Promise<RokuDiscoveryResult[]> {

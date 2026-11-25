@@ -15,14 +15,14 @@ import type {
 import AppLogo from '../components/AppLogo.vue'
 import StatusDot from '../components/StatusDot.vue'
 import DevicesPanel from '../components/settings/DevicesPanel.vue'
+import IntegrationsPanel from '../components/settings/IntegrationsPanel.vue'
 import DiscoveryPanel from '../components/settings/DiscoveryPanel.vue'
 import PreferencesPanel from '../components/settings/PreferencesPanel.vue'
 import AboutPanel from '../components/settings/AboutPanel.vue'
-import TuyaPanel from '../components/settings/TuyaPanel.vue'
 
 const props = defineProps<{ bootstrap: Bootstrap }>()
 
-type Tab = 'devices' | 'discovery' | 'tuya' | 'preferences' | 'about'
+type Tab = 'devices' | 'integrations' | 'discovery' | 'preferences' | 'about'
 
 interface NavigateTarget {
   seq: number
@@ -32,8 +32,8 @@ interface NavigateTarget {
 
 const tabs = [
   { id: 'devices' as const, label: 'Dispositivos', icon: LayoutGrid },
+  { id: 'integrations' as const, label: 'Integrações', icon: Cloud },
   { id: 'discovery' as const, label: 'Descoberta', icon: ScanSearch },
-  { id: 'tuya' as const, label: 'Tuya', icon: Cloud },
   { id: 'preferences' as const, label: 'Preferências', icon: SlidersHorizontal },
   { id: 'about' as const, label: 'Sobre', icon: Info }
 ]
@@ -64,16 +64,17 @@ const pageCopy = computed(() => {
         title: 'Dispositivos',
         subtitle: 'Cadastre, teste e abra as janelas dos equipamentos da sua rede.'
       }
+    case 'integrations':
+      return {
+        title: 'Integrações',
+        subtitle:
+          'Conta Tuya e APIs HTTP no mesmo lugar; escolha em qual categoria do dock cada card aparece.'
+      }
     case 'discovery':
       return {
         title: 'Descoberta',
         subtitle:
           'Encontre Smart TVs, câmeras ONVIF, dispositivos Tuya e Starlink automaticamente na rede local.'
-      }
-    case 'tuya':
-      return {
-        title: 'Tuya',
-        subtitle: 'Autentique uma vez e sincronize o catálogo; depois a comunicação é local.'
       }
     case 'preferences':
       return {
@@ -94,10 +95,12 @@ const metaLabel = computed(() => {
   switch (tab.value) {
     case 'devices':
       return `${devices.value.length} ${devices.value.length === 1 ? 'dispositivo' : 'dispositivos'}`
+    case 'integrations': {
+      const count = devices.value.filter((device) => device.sourceType === 'api').length
+      return `${count} ${count === 1 ? 'API' : 'APIs'} + Tuya`
+    }
     case 'discovery':
       return 'Smart TV · ONVIF · Tuya · Starlink'
-    case 'tuya':
-      return 'Nuvem só para sincronizar'
     case 'preferences':
       return `v${props.bootstrap.version}`
     case 'about':
@@ -275,13 +278,13 @@ onBeforeUnmount(() => {
               @navigate="handleNavigate"
               @consumed="clearTarget"
             />
+            <IntegrationsPanel v-else-if="tab === 'integrations'" :devices="devices" />
             <DiscoveryPanel
               v-else-if="tab === 'discovery'"
               :state="discovery"
               @navigate="handleNavigate"
               @saved="afterDiscoverySaved"
             />
-            <TuyaPanel v-else-if="tab === 'tuya'" />
             <PreferencesPanel
               v-else-if="tab === 'preferences'"
               :settings="settings"

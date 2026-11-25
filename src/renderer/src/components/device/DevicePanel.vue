@@ -50,8 +50,7 @@ const PREFERRED: Record<DeviceCategory, string[]> = {
   lighting: ['power', 'brightness', 'watts'],
   climate: ['temperature', 'humidity', 'co2'],
   network: ['downloadMbps', 'clients', 'uploadMbps', 'uptimeHours'],
-  media: [],
-  integration: []
+  media: []
 }
 
 const PRIMARY_HIDDEN = new Set(['power', 'battery', 'contact', 'motion', 'smoke', 'smoke_state'])

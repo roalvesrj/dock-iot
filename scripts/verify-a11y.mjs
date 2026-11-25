@@ -95,7 +95,7 @@ try {
   if (!settings) throw new Error('Configurações não abriram')
   await sleep(1000)
 
-  for (const tab of ['devices', 'discovery', 'tuya', 'preferences', 'about']) {
+  for (const tab of ['devices', 'integrations', 'discovery', 'preferences', 'about']) {
     await settings.evaluate(async (next) => {
       await window.dockiot.settings.navigate({ tab: next })
     }, tab)
@@ -131,7 +131,7 @@ try {
     })
     const api = await window.dockiot.devices.create({
       name: 'Auditoria API',
-      category: 'integration',
+      category: 'network',
       sourceType: 'api',
       metadata: {
         api: {
@@ -144,16 +144,10 @@ try {
         }
       }
     })
-    const tuya = await window.dockiot.devices.create({
-      name: 'Auditoria Tuya',
-      category: 'integration',
-      sourceType: 'tuya-account'
-    })
     await window.dockiot.devices.open(media.id)
     await window.dockiot.devices.open(starlink.id)
     await window.dockiot.devices.open(api.id)
-    await window.dockiot.devices.open(tuya.id)
-    return { media: media.id, starlink: starlink.id, api: api.id, tuya: tuya.id }
+    return { media: media.id, starlink: starlink.id, api: api.id }
   })
 
   for (const [label, id] of Object.entries(fixtures)) {

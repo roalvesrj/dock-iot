@@ -71,12 +71,10 @@ const isStarlink = computed(() => form.sourceType === 'starlink')
 const hasStoredPassword = computed(() => Boolean(props.device?.hasPassword))
 const isUnifiLink = computed(() => form.streamUrl.toLowerCase().includes('enablesrtp'))
 
-const categoryItems = (Object.keys(CATEGORY_LABELS) as DeviceCategory[])
-  .filter((category) => category !== 'integration')
-  .map((category) => ({
-    title: categorySingular(category),
-    value: category
-  }))
+const categoryItems = (Object.keys(CATEGORY_LABELS) as DeviceCategory[]).map((category) => ({
+  title: categorySingular(category),
+  value: category
+}))
 
 const smartTvItems = [
   { title: 'Roku', value: 'roku' },

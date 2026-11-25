@@ -1,21 +1,23 @@
 <script setup lang="ts">
-import { computed, reactive, shallowRef, watch } from 'vue'
-import { Blocks, Cloud, PlugZap, RefreshCw, X } from '@lucide/vue'
+import { computed, shallowRef, watch } from 'vue'
+import { Blocks, RefreshCw, X } from '@lucide/vue'
 import type {
   ApiAuthType,
   ApiFieldFormat,
   ApiFieldPreview,
   ApiPreviewResult,
   Device,
+  DeviceCategory,
   DeviceInput
 } from '@shared/types'
+import { categorySingular } from '../../utils/device'
 import { useToast } from '../../composables/useToast'
 
 const open = defineModel<boolean>({ default: false })
 
 const props = defineProps<{
   device: Device | null
-  defaultType?: 'api' | 'tuya'
+  defaultCategory?: DeviceCategory
 }>()
 
 const emit = defineEmits<{
@@ -24,7 +26,7 @@ const emit = defineEmits<{
 
 const { push } = useToast()
 
-const kind = shallowRef<'api' | 'tuya'>('api')
+const displayCategory = shallowRef<DeviceCategory>('network')
 const name = shallowRef('')
 const location = shallowRef('')
 const url = shallowRef('')
@@ -36,18 +38,13 @@ const preview = shallowRef<ApiPreviewResult | null>(null)
 const loading = shallowRef(false)
 const saving = shallowRef(false)
 const error = shallowRef<string | null>(null)
-const selected = shallowRef<string[]>([])
+const selected = shallowRef<
+  Array<{ path: string; label: string; unit: string; format: ApiFieldFormat }>
+>([])
 const primary = shallowRef<string | null>(null)
-const labels = reactive<Record<string, string>>({})
-const units = reactive<Record<string, string>>({})
-const formats = reactive<Record<string, ApiFieldFormat>>({})
 
 const isEditing = computed(() => Boolean(props.device))
 const hasStoredSecret = computed(() => Boolean(props.device?.hasPassword))
-const typeItems = [
-  { title: 'API HTTP (JSON)', value: 'api' },
-  { title: 'Conta Tuya', value: 'tuya' }
-]
 const authItems = [
   { title: 'Sem autenticação', value: 'none' },
   { title: 'Bearer token', value: 'bearer' },
@@ -61,6 +58,12 @@ const formatItems = [
   { title: 'Data/hora', value: 'date' },
   { title: 'Sim/Não', value: 'boolean' }
 ]
+
+const DISPLAY_CATEGORIES: DeviceCategory[] = ['sensor', 'lighting', 'climate', 'network', 'media']
+const displayItems = DISPLAY_CATEGORIES.map((category) => ({
+  title: categorySingular(category),
+  value: category
+}))
 
 const existingFields = computed(() => props.device?.metadata.api?.fields ?? [])
 
@@ -94,13 +97,12 @@ function reset(): void {
   selected.value = []
   primary.value = null
   password.value = ''
-  for (const key of Object.keys(labels)) delete labels[key]
-  for (const key of Object.keys(units)) delete units[key]
-  for (const key of Object.keys(formats)) delete formats[key]
 
   const device = props.device
   if (device) {
-    kind.value = device.sourceType === 'tuya-account' ? 'tuya' : 'api'
+    displayCategory.value = DISPLAY_CATEGORIES.includes(device.category)
+      ? device.category
+      : 'network'
     name.value = device.name
     location.value = typeof device.metadata.location === 'string' ? device.metadata.location : ''
     const api = device.metadata.api
@@ -109,16 +111,24 @@ function reset(): void {
     authHeader.value = api?.authHeader ?? 'X-API-Key'
     username.value = device.username ?? ''
     for (const field of api?.fields ?? []) {
-      selected.value = [...selected.value, field.path]
-      labels[field.path] = field.label
-      units[field.path] = field.unit ?? ''
-      formats[field.path] = field.format ?? 'text'
+      selected.value = [
+        ...selected.value,
+        {
+          path: field.path,
+          label: field.label,
+          unit: field.unit ?? '',
+          format: field.format ?? 'text'
+        }
+      ]
     }
-    primary.value = selected.value[0] ?? null
+    primary.value = selected.value[0]?.path ?? null
     return
   }
 
-  kind.value = props.defaultType ?? 'api'
+  displayCategory.value =
+    props.defaultCategory && DISPLAY_CATEGORIES.includes(props.defaultCategory)
+      ? props.defaultCategory
+      : 'network'
   name.value = ''
   location.value = ''
   url.value = ''
@@ -128,7 +138,7 @@ function reset(): void {
 }
 
 watch(
-  () => [open.value, props.device, props.defaultType] as const,
+  () => [open.value, props.device, props.defaultCategory] as const,
   () => {
     if (open.value) reset()
   },
@@ -141,20 +151,25 @@ function defaultFormat(field: ApiFieldPreview): ApiFieldFormat {
   return 'text'
 }
 
+function isSelected(path: string): boolean {
+  return selected.value.some((item) => item.path === path)
+}
+
 function toggleField(field: ApiFieldPreview, event: Event): void {
   const checked = (event.target as HTMLInputElement).checked
+  const exists = selected.value.some((item) => item.path === field.path)
   if (checked) {
-    if (selected.value.includes(field.path) || selected.value.length >= 6) return
-    selected.value = [...selected.value, field.path]
-    labels[field.path] = labels[field.path] || field.label
-    units[field.path] = units[field.path] ?? ''
-    formats[field.path] = formats[field.path] ?? defaultFormat(field)
+    if (exists || selected.value.length >= 6) return
+    selected.value = [
+      ...selected.value,
+      { path: field.path, label: field.label, unit: '', format: defaultFormat(field) }
+    ]
     if (!primary.value) primary.value = field.path
     return
   }
 
-  selected.value = selected.value.filter((path) => path !== field.path)
-  if (primary.value === field.path) primary.value = selected.value[0] ?? null
+  selected.value = selected.value.filter((item) => item.path !== field.path)
+  if (primary.value === field.path) primary.value = selected.value[0]?.path ?? null
 }
 
 async function loadData(): Promise<void> {
@@ -186,8 +201,10 @@ async function loadData(): Promise<void> {
     }
     // Mantém apenas seleções que ainda existem na resposta.
     const paths = new Set(result.fields.map((field) => field.path))
-    selected.value = selected.value.filter((path) => paths.has(path))
-    if (primary.value && !paths.has(primary.value)) primary.value = selected.value[0] ?? null
+    selected.value = selected.value.filter((item) => paths.has(item.path))
+    if (primary.value && !paths.has(primary.value)) {
+      primary.value = selected.value[0]?.path ?? null
+    }
     push(`${result.fields.length} campo(s) encontrados`, 'success')
   } catch (reason) {
     error.value = reason instanceof Error ? reason.message : 'Falha ao ler a API'
@@ -202,20 +219,15 @@ async function save(): Promise<void> {
     error.value = 'Informe um nome para a integração.'
     return
   }
-  if (kind.value === 'api' && !url.value.trim()) {
+  if (!url.value.trim()) {
     error.value = 'Informe o endereço da API.'
     return
   }
-  if (kind.value === 'api' && !selected.value.length) {
+  if (!selected.value.length) {
     error.value = 'Escolha pelo menos um campo para exibir.'
     return
   }
-  if (
-    kind.value === 'api' &&
-    authType.value !== 'none' &&
-    !password.value &&
-    !hasStoredSecret.value
-  ) {
+  if (authType.value !== 'none' && !password.value && !hasStoredSecret.value) {
     error.value = 'Informe o token ou a senha da API.'
     return
   }
@@ -224,40 +236,36 @@ async function save(): Promise<void> {
   error.value = null
   try {
     const device = props.device
-    let input: DeviceInput
-    if (kind.value === 'tuya') {
-      input = {
-        name: name.value.trim(),
-        category: 'integration',
-        sourceType: 'tuya-account',
-        metadata: { location: location.value.trim() || undefined }
-      }
-    } else {
-      const ordered = primary.value
-        ? [primary.value, ...selected.value.filter((path) => path !== primary.value)]
-        : selected.value
-      input = {
-        name: name.value.trim(),
-        category: 'integration',
-        sourceType: 'api',
-        username: authType.value === 'basic' ? username.value.trim() || null : null,
-        password: authType.value === 'none' ? undefined : password.value || undefined,
-        clearPassword: authType.value === 'none' ? Boolean(device?.hasPassword) : false,
-        metadata: {
-          ...(device?.metadata ?? {}),
-          location: location.value.trim() || undefined,
-          api: {
-            url: url.value.trim(),
-            authType: authType.value,
-            authHeader: authType.value === 'header' ? authHeader.value.trim() : undefined,
-            pollSeconds: device?.metadata.api?.pollSeconds ?? 30,
-            fields: ordered.map((path) => ({
+    const ordered = primary.value
+      ? [
+          primary.value,
+          ...selected.value.map((item) => item.path).filter((path) => path !== primary.value)
+        ]
+      : selected.value.map((item) => item.path)
+    const input: DeviceInput = {
+      name: name.value.trim(),
+      category: displayCategory.value,
+      sourceType: 'api',
+      username: authType.value === 'basic' ? username.value.trim() || null : null,
+      password: authType.value === 'none' ? undefined : password.value || undefined,
+      clearPassword: authType.value === 'none' ? Boolean(device?.hasPassword) : false,
+      metadata: {
+        ...(device?.metadata ?? {}),
+        location: location.value.trim() || undefined,
+        api: {
+          url: url.value.trim(),
+          authType: authType.value,
+          authHeader: authType.value === 'header' ? authHeader.value.trim() : undefined,
+          pollSeconds: device?.metadata.api?.pollSeconds ?? 30,
+          fields: ordered.map((path) => {
+            const item = selected.value.find((entry) => entry.path === path)
+            return {
               path,
-              label: (labels[path] || path).trim(),
-              unit: units[path]?.trim() || undefined,
-              format: formats[path] ?? 'text'
-            }))
-          }
+              label: (item?.label || path).trim(),
+              unit: item?.unit.trim() || undefined,
+              format: item?.format ?? 'text'
+            }
+          })
         }
       }
     }
@@ -274,11 +282,6 @@ async function save(): Promise<void> {
     saving.value = false
   }
 }
-
-function openTuya(): void {
-  open.value = false
-  void window.dockiot.settings.navigate({ tab: 'tuya' })
-}
 </script>
 
 <template>
@@ -286,13 +289,10 @@ function openTuya(): void {
     <div class="int-dialog">
       <header class="int-head">
         <span class="int-icon" aria-hidden="true">
-          <Cloud v-if="kind === 'tuya'" :size="18" :stroke-width="1.8" />
-          <Blocks v-else :size="18" :stroke-width="1.8" />
+          <Blocks :size="18" :stroke-width="1.8" />
         </span>
         <div class="int-head-copy">
-          <h2 class="int-title">
-            {{ isEditing ? 'Editar integração' : 'Adicionar integração' }}
-          </h2>
+          <h2 class="int-title">{{ isEditing ? 'Editar API' : 'Adicionar API' }}</h2>
           <p class="int-copy">
             A leitura acontece no processo principal. Tokens ficam no cofre do sistema e nunca vão
             para a interface.
@@ -327,26 +327,18 @@ function openTuya(): void {
           </div>
         </div>
 
-        <div v-if="!isEditing" class="int-type">
-          <label class="field-label" for="integration-kind">Tipo</label>
-          <VSelect id="integration-kind" v-model="kind" :items="typeItems" :disabled="saving" />
+        <div class="int-type">
+          <label class="field-label" for="integration-category">Onde exibir</label>
+          <VSelect
+            id="integration-category"
+            v-model="displayCategory"
+            :items="displayItems"
+            :disabled="saving"
+          />
+          <p class="int-hint">O card aparece nesta categoria do dock.</p>
         </div>
 
-        <template v-if="kind === 'tuya'">
-          <div class="int-note">
-            <Cloud :size="14" :stroke-width="1.9" />
-            <span>
-              Usa a conta Tuya já conectada na aba Tuya. O card mostra o estado da conta e um
-              resumo; as luzes, sensores e o clima continuam nas categorias próprias.
-            </span>
-          </div>
-          <button type="button" class="btn sm" @click="openTuya">
-            <PlugZap :size="12" :stroke-width="2" />
-            Abrir aba Tuya
-          </button>
-        </template>
-
-        <template v-else>
+        <div class="api-form">
           <div>
             <label class="field-label" for="integration-url">Endereço da API</label>
             <VTextField
@@ -446,12 +438,12 @@ function openTuya(): void {
                 v-for="field in availableFields"
                 :key="field.path"
                 class="int-field-row"
-                :class="{ 'is-selected': selected.includes(field.path) }"
+                :class="{ 'is-selected': isSelected(field.path) }"
               >
                 <input
                   type="checkbox"
-                  :checked="selected.includes(field.path)"
-                  :disabled="saving || (!selected.includes(field.path) && selected.length >= 6)"
+                  :checked="isSelected(field.path)"
+                  :disabled="saving || (!isSelected(field.path) && selected.length >= 6)"
                   @change="toggleField(field, $event)"
                 />
                 <span class="int-field-copy">
@@ -465,32 +457,32 @@ function openTuya(): void {
 
           <div v-if="selected.length" class="int-mapping">
             <span class="field-label">Como exibir</span>
-            <div v-for="path in selected" :key="path" class="int-map-row">
+            <div v-for="item in selected" :key="item.path" class="int-map-row">
               <label class="int-primary">
                 <input
                   type="radio"
                   name="api-primary"
-                  :checked="primary === path"
-                  @change="primary = path"
+                  :checked="primary === item.path"
+                  @change="primary = item.path"
                 />
                 Principal
               </label>
               <VTextField
-                v-model="labels[path]"
+                v-model="item.label"
                 placeholder="Rótulo"
                 :disabled="saving"
                 density="compact"
                 hide-details
               />
               <VTextField
-                v-model="units[path]"
+                v-model="item.unit"
                 placeholder="Unidade"
                 :disabled="saving"
                 density="compact"
                 hide-details
               />
               <VSelect
-                v-model="formats[path]"
+                v-model="item.format"
                 :items="formatItems"
                 :disabled="saving"
                 density="compact"
@@ -502,7 +494,7 @@ function openTuya(): void {
             Leia os dados e escolha até 6 campos. O primeiro selecionado vira a métrica principal;
             você pode trocar pelo botão “Principal”.
           </p>
-        </template>
+        </div>
 
         <div v-if="error" class="int-error" role="alert">{{ error }}</div>
       </div>
@@ -512,7 +504,7 @@ function openTuya(): void {
           Cancelar
         </button>
         <button type="button" class="btn primary" :disabled="saving" @click="save">
-          {{ saving ? 'Salvando…' : isEditing ? 'Salvar alterações' : 'Adicionar integração' }}
+          {{ saving ? 'Salvando…' : isEditing ? 'Salvar alterações' : 'Adicionar API' }}
         </button>
       </footer>
     </div>
@@ -579,6 +571,12 @@ function openTuya(): void {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
+}
+
+.api-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
 }
 
 .int-type {

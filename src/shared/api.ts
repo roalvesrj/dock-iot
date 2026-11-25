@@ -58,7 +58,7 @@ export interface MaximizedPayload {
 }
 
 export interface NavigatePayload {
-  tab: 'devices' | 'discovery' | 'preferences' | 'about' | 'tuya'
+  tab: 'devices' | 'integrations' | 'discovery' | 'preferences' | 'about'
   category?: DeviceCategory
   deviceId?: string
 }
@@ -130,10 +130,6 @@ export interface DockiotApi {
   api: {
     preview: (input: ApiRequestInput) => Promise<ApiPreviewResult>
     test: (input: ApiRequestInput) => Promise<ApiPreviewResult>
-  }
-  integrations: {
-    tuyaStatus: (deviceId: string) => Promise<TuyaCloudStatus>
-    syncTuya: (deviceId: string) => Promise<TuyaSyncResult>
   }
   streams: {
     start: (deviceId: string) => Promise<StreamSession>

@@ -35,7 +35,7 @@ const SETTINGS_ROLES: RoleSet = ['settings']
 const DEVICE_ROLES: RoleSet = ['device']
 const DEVICE_OR_SETTINGS: RoleSet = ['device', 'settings']
 
-const settingsTabSchema = z.enum(['devices', 'discovery', 'tuya', 'preferences', 'about'])
+const settingsTabSchema = z.enum(['devices', 'integrations', 'discovery', 'preferences', 'about'])
 
 const settingsTargetSchema = z.object({
   tab: settingsTabSchema.optional(),
@@ -186,16 +186,6 @@ export function registerIpc(runtime: DockiotRuntime): void {
   handle('api:test', MANAGE_ROLES, (_event, _context, input) =>
     runtime.previewApi(apiRequestSchema.parse(input))
   )
-  handle('integrations:tuya-status', DEVICE_ROLES, (_event, context, input) => {
-    const { id } = deviceIdSchema.parse(input)
-    assertDeviceScope(context, id)
-    return runtime.getTuyaAccountStatus(id)
-  })
-  handle('integrations:tuya-sync', DEVICE_ROLES, (_event, context, input) => {
-    const { id } = deviceIdSchema.parse(input)
-    assertDeviceScope(context, id)
-    return runtime.syncTuyaAccount(id)
-  })
 
   handle('streams:start', DEVICE_ROLES, (_event, context, input) => {
     const parsed = deviceIdSchema.parse(input)

@@ -104,12 +104,6 @@ const api: DockiotApi = {
     preview: (input) => invoke<ApiPreviewResult>('api:preview', input),
     test: (input) => invoke<ApiPreviewResult>('api:test', input)
   },
-  integrations: {
-    tuyaStatus: (deviceId: string) =>
-      invoke<TuyaCloudStatus>('integrations:tuya-status', { id: deviceId }),
-    syncTuya: (deviceId: string) =>
-      invoke<TuyaSyncResult>('integrations:tuya-sync', { id: deviceId })
-  },
   streams: {
     start: (deviceId: string) => invoke<StreamSession>('streams:start', { id: deviceId }),
     stop: (deviceId: string) => invoke<void>('streams:stop', { id: deviceId }),

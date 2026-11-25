@@ -567,6 +567,9 @@ export class WindowManager {
   }
 
   private standardSize(device: StoredDevice): { width: number; height: number } {
+    if (device.sourceType === 'api') {
+      return { width: INTEGRATION_WIDTH, height: INTEGRATION_HEIGHT }
+    }
     if (device.category === 'camera') return this.cameraSize()
     if (device.category === 'climate') {
       return { width: CLIMATE_WIDTH, height: CLIMATE_HEIGHT }
@@ -583,9 +586,6 @@ export class WindowManager {
     }
     if (device.sourceType === 'starlink') {
       return { width: STARLINK_WIDTH, height: STARLINK_HEIGHT }
-    }
-    if (device.category === 'integration') {
-      return { width: INTEGRATION_WIDTH, height: INTEGRATION_HEIGHT }
     }
     if (device.category === 'network') {
       const hasMetrics = device.isDemo || (device.metadata.tuya?.dps ?? []).length > 0
@@ -604,9 +604,11 @@ export class WindowManager {
   }
 
   private minimumSize(device: StoredDevice): { width: number; height: number } {
+    if (device.sourceType === 'api') {
+      return { width: 300, height: 180 }
+    }
     if (device.category === 'camera') return { width: 360, height: 280 }
     if (device.sourceType === 'starlink') return { width: 300, height: 210 }
-    if (device.category === 'integration') return { width: 300, height: 180 }
     if (device.category === 'media') {
       const controllable =
         device.sourceType === 'roku' || device.metadata.smartTv?.controllable === true

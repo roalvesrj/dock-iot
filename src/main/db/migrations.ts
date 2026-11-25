@@ -44,6 +44,13 @@ const migrations: Migration[] = [
         value TEXT NOT NULL
       );
     `)
+  },
+  (db) => {
+    // A categoria "integration" foi um rascunho: integrações agora escolhem
+    // uma categoria real do dock e a configuração vive na aba Integrações.
+    db.exec("UPDATE devices SET category = 'network' WHERE category = 'integration'")
+    // O card separado de conta Tuya também foi substituído pelo box na aba.
+    db.exec("DELETE FROM devices WHERE source_type = 'tuya-account'")
   }
 ]
 

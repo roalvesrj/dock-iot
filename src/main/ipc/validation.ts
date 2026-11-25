@@ -69,8 +69,7 @@ export const settingsPatchSchema = z.object({
       lighting: z.object({ notify: z.boolean(), sound: z.enum(['off', 'soft', 'alert']) }),
       climate: z.object({ notify: z.boolean(), sound: z.enum(['off', 'soft', 'alert']) }),
       network: z.object({ notify: z.boolean(), sound: z.enum(['off', 'soft', 'alert']) }),
-      media: z.object({ notify: z.boolean(), sound: z.enum(['off', 'soft', 'alert']) }),
-      integration: z.object({ notify: z.boolean(), sound: z.enum(['off', 'soft', 'alert']) })
+      media: z.object({ notify: z.boolean(), sound: z.enum(['off', 'soft', 'alert']) })
     })
     .optional(),
   eventSoundVolume: z.number().min(0).max(1).optional()
