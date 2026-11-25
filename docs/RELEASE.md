@@ -9,7 +9,20 @@ npm run check
 npm run build
 ```
 
-## 2. Validar Linux no WSL (antes de empacotar)
+## 2. Remover a versão anterior
+
+Antes de gerar novos artefatos, limpe a versão anterior:
+
+```bash
+npm run release:clean        # Windows + Linux
+# ou:
+npm run release:clean:win
+npm run release:clean:linux
+```
+
+Isso remove instaladores, blockmaps e arquivos de hash antigos de `release/` e `release/linux/`. Os scripts `dist:win` e `dist:linux:wsl` já executam a limpeza da plataforma correspondente. O app antigo **instalado** também deve ser desinstalado pelo usuário (Configurações do Windows → Aplicativos) antes de instalar a nova versão.
+
+## 3. Validar Linux no WSL (antes de empacotar)
 
 ```bash
 npm run test:linux
@@ -20,7 +33,7 @@ npm run verify:linux
 - `verify:linux` roda também o `verify:events` com GUI/headless no WSLg.
 - **Não gere AppImage/DEB antes desta etapa.** Se o WSL não tiver Node/rsync/display, ajuste o ambiente e registre a evidência; não pule.
 
-## 3. Empacotar
+## 4. Empacotar
 
 ```bash
 npm run dist:win
@@ -32,7 +45,7 @@ Saídas:
 - Windows: `release/DockIoT-<versão>-setup.exe`, `-x64-setup.exe`, `-arm64-setup.exe`
 - Linux: `release/linux/DockIoT-<versão>-x86_64.AppImage`, `DockIoT-<versão>-amd64.deb`
 
-## 4. Smoke tests dos pacotes
+## 5. Smoke tests dos pacotes
 
 ```bash
 npm run verify:packaged
@@ -41,7 +54,7 @@ npm run verify:linux:packaged
 
 O segundo comando rebuilda e testa o pacote Linux dentro do WSL.
 
-## 5. Versão, changelog e hashes
+## 6. Versão, changelog e hashes
 
 1. `npm version <versão> --no-git-tag-version`
 2. Atualize `CHANGELOG.md`
@@ -52,7 +65,7 @@ Get-FileHash release\*.exe -Algorithm SHA256
 Get-FileHash release\linux\*.AppImage,release\linux\*.deb -Algorithm SHA256
 ```
 
-## 6. Gate de publicação
+## 7. Gate de publicação
 
 - Artefatos gerados localmente são **release candidate (RC)**, não release pública.
 - **Não publique release estável** enquanto houver pendência aberta que afete o escopo anunciado.
@@ -63,7 +76,7 @@ Get-FileHash release\linux\*.AppImage,release\linux\*.deb -Algorithm SHA256
 - Publicar só depois de: fluxo completo deste documento, `PENDENCIAS.md` revisado, hashes gerados e decisão explícita do mantenedor.
 - Se for publicar antes do fim do roadmap, use **pré-release** (`0.5.0-rc.1` ou GitHub “pre-release”) e deixe as limitações no release notes.
 
-## 7. Assinatura
+## 8. Assinatura
 
 Não há certificado configurado neste repositório. Não afirme que o build é assinado. Verifique os hashes publicados antes de instalar.
 

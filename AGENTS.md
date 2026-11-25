@@ -141,13 +141,15 @@ Antes de considerar uma tarefa concluída:
 - Antes de release:
   1. `npm run check`;
   2. `npm run build`;
-  3. **validar Linux no WSL antes de empacotar**: `npm run test:linux` e `npm run verify:linux`;
-  4. `npm run dist:win`;
-  5. `npm run dist:linux:wsl`;
-  6. `npm run verify:packaged` e `npm run verify:linux:packaged`;
-  7. atualizar versão e `CHANGELOG.md`;
-  8. publicar hashes SHA-256 dos instaladores.
+  3. **remover a versão anterior**: `npm run release:clean` (ou `release:clean:win`/`release:clean:linux`) e desinstalar o app antigo do sistema;
+  4. **validar Linux no WSL antes de empacotar**: `npm run test:linux` e `npm run verify:linux`;
+  5. `npm run dist:win`;
+  6. `npm run dist:linux:wsl`;
+  7. `npm run verify:packaged` e `npm run verify:linux:packaged`;
+  8. atualizar versão e `CHANGELOG.md`;
+  9. publicar hashes SHA-256 dos instaladores.
 - **Nunca** gere AppImage/DEB antes da validação no WSL. Se o WSL não tiver Node/rsync ou display, instale/ajuste o ambiente e registre a evidência; não pule a etapa.
+- `release/` não deve acumular versões: remova instaladores e blockmaps antigos antes de gerar. O app antigo instalado também deve ser desinstalado antes de instalar a nova versão.
 - Assinatura de código exige certificado do mantenedor; não afirme que o build é assinado se não for.
 
 ## 10. Comandos úteis
@@ -164,10 +166,11 @@ Antes de considerar uma tarefa concluída:
 | `npm run verify:windows` | dock, janelas, pin, tamanhos |
 | `npm run verify:events` | eventos, som e notificação |
 | `npm run verify:packaged` | smoke test do pacote Windows |
-| `npm run dist:win` | instaladores Windows x64/arm64 |
+| `npm run dist:win` | limpa a versão anterior e gera instaladores Windows x64/arm64 |
 | `npm run test:linux` | testes no WSL/Linux (obrigatório antes do pacote Linux) |
 | `npm run verify:linux` | testes + verificação GUI no WSL/Linux |
-| `npm run dist:linux:wsl` | AppImage/DEB via WSL (somente após validar no WSL) |
+| `npm run dist:linux:wsl` | limpa a versão anterior, valida e gera AppImage/DEB via WSL (somente após validar no WSL) |
+| `npm run release:clean` | remove instaladores/blockmaps/hashes antigos de `release/` |
 
 ## 11. Princípios
 
