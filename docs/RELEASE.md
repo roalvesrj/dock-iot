@@ -1,0 +1,66 @@
+# Release do DockIoT
+
+Processo obrigatório para gerar instaladores. Não pule a etapa do WSL.
+
+## 1. Qualidade
+
+```bash
+npm run check
+npm run build
+```
+
+## 2. Validar Linux no WSL (antes de empacotar)
+
+```bash
+npm run test:linux
+npm run verify:linux
+```
+
+- `test:linux` sincroniza o projeto para `~/.cache/dockiot-linux`, instala dependências com Node 24 do nvm e roda testes + build no Linux.
+- `verify:linux` roda também o `verify:events` com GUI/headless no WSLg.
+- **Não gere AppImage/DEB antes desta etapa.** Se o WSL não tiver Node/rsync/display, ajuste o ambiente e registre a evidência; não pule.
+
+## 3. Empacotar
+
+```bash
+npm run dist:win
+npm run dist:linux:wsl
+```
+
+Saídas:
+
+- Windows: `release/DockIoT-<versão>-setup.exe`, `-x64-setup.exe`, `-arm64-setup.exe`
+- Linux: `release/linux/DockIoT-<versão>-x86_64.AppImage`, `DockIoT-<versão>-amd64.deb`
+
+## 4. Smoke tests dos pacotes
+
+```bash
+npm run verify:packaged
+npm run verify:linux:packaged
+```
+
+O segundo comando rebuilda e testa o pacote Linux dentro do WSL.
+
+## 5. Versão, changelog e hashes
+
+1. `npm version <versão> --no-git-tag-version`
+2. Atualize `CHANGELOG.md`
+3. Gere SHA-256 dos instaladores e publique junto do release:
+
+```powershell
+Get-FileHash release\*.exe -Algorithm SHA256
+Get-FileHash release\linux\*.AppImage,release\linux\*.deb -Algorithm SHA256
+```
+
+## 6. Assinatura
+
+Não há certificado configurado neste repositório. Não afirme que o build é assinado. Verifique os hashes publicados antes de instalar.
+
+## Evidência 0.5.0 — 25/11/2026
+
+- `npm run check`: 94 testes.
+- `npm run test:linux`: OK (Node 24.22.0 no WSL).
+- `npm run verify:linux`: OK (GUI/eventos no WSLg).
+- `npm run dist:linux:wsl`: AppImage + DEB 0.5.0 gerados.
+- `npm run verify:packaged`: OK.
+- `npm run verify:linux:packaged`: OK.

@@ -23,6 +23,7 @@ Todas as mudanças relevantes deste projeto são registradas aqui.
 
 - 94 testes, incluindo JSON Pointer, inferência de campos, coerção, headers de autenticação, validação de URL e bloqueio de link-local.
 - `verify:a11y` cobre também a aba Integrações e o painel de API.
+- Linux validado no WSL (`test:linux`, `verify:linux`) antes do AppImage/DEB; `verify:packaged` e `verify:linux:packaged` OK.
 - Design e limitações em `docs/INTEGRATIONS.md`.
 
 ## [0.4.0] — 2026-11-20
