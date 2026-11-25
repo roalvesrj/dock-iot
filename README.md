@@ -21,14 +21,14 @@ Um dock flutuante para os dispositivos da sua rede. Câmeras IP primeiro; sensor
 - **Alertas por categoria**: notificação do sistema e som (Desligado/Suave/Alerta) independentes para Câmeras, Sensores, Iluminação, Clima e Rede, com volume global.
 - **Tuya local**: autorização por QR do app Smart Life/Tuya, sincronização sob demanda de catálogo, local keys, schemas e node IDs; depois o controle é local (3.1–3.5), inclusive subdispositivos Zigbee atrás do hub. Luzes e tomadas têm acionamento por canal; a nuvem só é usada ao autorizar/sincronizar e o status fica visível na aba Tuya.
 - **Categoria Mídia**: agrupa Smart TVs hoje e Amazon Echo no futuro. A descoberta cobre Roku, Samsung, LG, Android TV e Apple TV; o Roku tem controle remoto completo via ECP e as demais marcas são identificadas, cadastradas e monitoradas, com controle remoto por marca entrando nas próximas etapas.
-- **Categoria Integrações**: reúne a **conta Tuya** (estado, contagem, sync e diagnóstico) e integrações **API HTTP/JSON** com autenticação opcional, leitura no main, preview dos campos e card configurável. Luzes, sensores e clima continuam nas categorias próprias.
+- **Aba Integrações** substitui a aba Tuya: reúne a **conta Tuya** (box com estado, contagem, sync e diagnóstico) e integrações **API HTTP/JSON**. Você escolhe em qual categoria do dock o card de cada API aparece; luzes, sensores e clima continuam nas categorias próprias.
 - **Cartões compactos**: sensores de porta/janela usam uma janela pequena com estado (Aberto/Fechado) e bateria em porcentagem com barra fina colorida por nível.
 - **Câmeras IP** com três modos de exibição:
   - `demo` — imagens de demonstração com HUD e timestamp;
   - `RTSP/ONVIF` — convertido localmente para WebRTC pelo go2rtc;
   - `MJPEG` — reprodução direta em `<img>`.
 - **Descoberta unificada** por WS-Discovery (ONVIF), ECP/SSDP/mDNS (Smart TVs), UDP Tuya e gRPC-Web Starlink, com leitura de perfis ONVIF e cadastro rápido de Smart TVs e Starlink.
-- **Aba Descoberta** dispara as buscas em paralelo; Smart TVs aparecem com marca/modelo e os dispositivos Tuya com IP e ID, levando para a aba Tuya para sincronizar as local keys.
+- **Aba Descoberta** dispara as buscas em paralelo; Smart TVs aparecem com marca/modelo e os dispositivos Tuya com IP e ID, levando para a aba Integrações para sincronizar as local keys.
 - **Motor de vídeo** `go2rtc` gerenciado pelo app: detecta binário, baixa sob demanda, inicia em portas privadas (`127.0.0.1`), reinicia e registra logs.
 - **SQLite nativo** via `node:sqlite` (sem módulo nativo para recompilar) para dispositivos, layouts e preferências.
 - **Credenciais** cifradas com `safeStorage` do sistema operacional quando disponível; nunca são expostas ao renderer.
@@ -199,11 +199,11 @@ O cartão **Comunicação Tuya** mostra:
 - **local**: quantos dispositivos Tuya estão respondendo localmente;
 - último horário de sincronização.
 
-A nuvem é usada **somente** ao autenticar/sincronizar; não há polling da nuvem em segundo plano. Depois da sincronização, sessão e local keys ficam criptografadas no cofre local quando o sistema oferece um keyring; sem keyring, elas valem apenas para a execução atual e a aba Tuya mostra um aviso. A DockIoT lê/controla os dispositivos por TCP 6668 com os protocolos 3.1 a 3.5. Dispositivos atrás de um hub usam a local key do hub + `node_id` do filho.
+A nuvem é usada **somente** ao autenticar/sincronizar; não há polling da nuvem em segundo plano. Depois da sincronização, sessão e local keys ficam criptografadas no cofre local quando o sistema oferece um keyring; sem keyring, elas valem apenas para a execução atual e a aba **Integrações** (box Tuya) mostra um aviso. A DockIoT lê/controla os dispositivos por TCP 6668 com os protocolos 3.1 a 3.5. Dispositivos atrás de um hub usam a local key do hub + `node_id` do filho.
 
 Durante a sincronização a DockIoT também faz uma descoberta UDP na rede local (`tuyapi`, portas 6666/6667) para trocar o IP público informado pela nuvem pelo IP de LAN de cada dispositivo e confirmar a **versão do protocolo** (3.3/3.4/3.5). Filhos Zigbee herdam o IP e a versão do hub. Dispositivos que não aparecem na rede local ficam como **somente nuvem** e não entram no polling local.
 
-Luzes e tomadas expõem um botão de power por canal (`switch`, `switch_2`, `switch_3`…), com o nome do canal abaixo do símbolo. Sensores de contato mostram **Aberto/Fechado** em um chip; sensores de temperatura/umidade mostram dois cartões lado a lado com valor e gráfico na cor da métrica. A bateria fica como uma pílula no cabeçalho (porcentagem + barra fina: verde ≥ 50%, âmbar ≥ 20%, vermelho abaixo). As janelas são compactas (contato 280×168, clima 380×240, luz 360×200, hub 260×140), sem scroll, e podem ser pinadas como as câmeras — ao pinar, o cabeçalho interno some e o status vira uma **bolinha colorida antes do título**, com tooltip. **Cada card grava o próprio tamanho e posição**, separadamente para o modo normal e o pinado; abrir a categoria não reposiciona nem redimensiona janelas já existentes. A aba Tuya traz um **Diagnóstico de comunicação** com todos os dispositivos que não estão online, incluindo câmeras, e o motivo de cada um.
+Luzes e tomadas expõem um botão de power por canal (`switch`, `switch_2`, `switch_3`…), com o nome do canal abaixo do símbolo. Sensores de contato mostram **Aberto/Fechado** em um chip; sensores de temperatura/umidade mostram dois cartões lado a lado com valor e gráfico na cor da métrica. A bateria fica como uma pílula no cabeçalho (porcentagem + barra fina: verde ≥ 50%, âmbar ≥ 20%, vermelho abaixo). As janelas são compactas (contato 280×168, clima 380×240, luz 360×200, hub 260×140), sem scroll, e podem ser pinadas como as câmeras — ao pinar, o cabeçalho interno some e o status vira uma **bolinha colorida antes do título**, com tooltip. **Cada card grava o próprio tamanho e posição**, separadamente para o modo normal e o pinado; abrir a categoria não reposiciona nem redimensiona janelas já existentes. A aba **Integrações → Tuya** traz um **Diagnóstico de comunicação** com todos os dispositivos que não estão online, incluindo câmeras, e o motivo de cada um.
 
 Se a chave local estiver ausente ou o dispositivo não responder, ele continua listado na categoria correta, com o status local indicando a falha. Nenhum dado de nuvem é enviado de volta.
 
@@ -249,10 +249,12 @@ Logs de descoberta, polling, pareamento e comandos ficam em `userData/logs/docki
 
 ### Integrações: conta Tuya e API HTTP
 
-A categoria **Integrações** reúne as fontes de dados do dock:
+A aba **Configurações → Integrações** substitui a antiga aba Tuya e reúne as fontes de dados do dock; **não é uma categoria do dock**:
 
-- **Conta Tuya**: um card com estado da conta, dispositivos importados, online local, última sincronização e botão para sincronizar. As luzes, sensores e o clima importados continuam em **Iluminação**, **Sensores** e **Clima**, com os painéis específicos.
-- **API HTTP**: cadastre um endpoint JSON, escolha a autenticação (nenhuma, Bearer, Basic ou API key em header), teste a leitura e selecione até 6 campos. O dock mostra a resposta como card: a primeira métrica em destaque, as demais em grade, com unidade, formato, status e última atualização.
+- **Tuya**: um box com o painel de comunicação existente — login por QR, sincronização, contadores, diagnóstico e desconexão. As luzes, sensores e o clima importados continuam em **Iluminação**, **Sensores** e **Clima**.
+- **API HTTP**: cadastre um endpoint JSON, escolha a autenticação (nenhuma, Bearer, Basic ou API key em header), teste a leitura e selecione até 6 campos.
+
+Ao criar ou editar uma API, você escolhe **onde exibir** o card: **Sensores, Iluminação, Clima, Rede ou Mídia**. O dock continua com as seis categorias funcionais.
 
 A leitura acontece no processo principal. Tokens ficam no cofre do sistema e nunca são enviados ao renderer. A URL não pode conter usuário/senha nem `token`, `key`, `password` e afins na query. Respostas são limitadas a 2 MB, redirecionamentos não são seguidos e hosts link-local/metadados são bloqueados. HTTP com credenciais é aceito apenas em rede local; hosts públicos exigem HTTPS.
 
@@ -404,7 +406,7 @@ node -v
 - **Smart TVs**: o Roku tem controle remoto e lista de apps completos (exige **Network access = Default**). Samsung, LG, Android TV e Apple TV são identificadas e cadastradas com status, mas o controle remoto por marca ainda não está disponível nesta versão. Echo entra no roadmap.
 - **Starlink**: integração local somente leitura (status, throughput, latência, obstrução, uptime e alertas). Reboot/stow/configuração não são expostos. O IP de fábrica é `192.168.100.1`; redes roteadas exigem cadastro manual do IPv4 em **Rede → Starlink**.
 - **Integrações de API**: MVP somente leitura (`GET` + JSON), sem OAuth2, paginação, múltiplas requisições ou ações de escrita. A URL é visível no renderer (sem segredos); DNS rebinding ainda não é mitigado.
-- **Conta Tuya em Integrações**: o card é um resumo da conta; a importação e o diagnóstico continuam na aba Tuya.
+- **Tuya em Integrações**: o box da aba Integrações é o mesmo painel de comunicação (login/sync/diagnóstico); as luzes/sensores/clima continuam nas categorias funcionais.
 - **Eventos nativos** dependem de Dahua/Intelbras HTTP ou ONVIF PullPoint; câmeras que só oferecem API proprietária (por exemplo, UniFi Protect sem credenciais) usam detecção local por vídeo, que só roda enquanto a janela da câmera estiver aberta.
 - **Links compartilhados do UniFi Protect** não expõem eventos por este app; a detecção local é o fallback. O stream continua funcionando normalmente.
 - **Modo pinado** ajusta a janela à proporção da câmera para manter o quadro inteiro, sem barras e sem corte. O tamanho base continua sendo definido em Preferências → Tamanho das janelas de câmera.

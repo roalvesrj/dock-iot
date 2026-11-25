@@ -334,12 +334,12 @@ Como não há hardware de todas as marcas de TV para testar, o `DiagnosticsLogge
 
 ## Integrações
 
-A categoria **Integrações** modela fontes, não dispositivos finais:
+A **aba Integrações** (Configurações) substitui a aba Tuya e modela fontes, não dispositivos finais. O usuário escolhe em qual categoria do dock o card de cada API aparece (Sensores, Iluminação, Clima, Rede ou Mídia); `category` guarda essa escolha e `sourceType` identifica o painel.
 
-- `tuya-account`: card da conta Tuya. O `TuyaIntegrationPanel` consulta `integrations:tuya-status` (escopo de dispositivo) e assina `tuya:status`; `integrations:tuya-sync` dispara a mesma sincronização da aba Tuya, restrita ao dispositivo. As luzes/sensores/clima continuam com `sourceType: 'tuya'` nas categorias funcionais.
+- **Tuya**: a aba embute o `TuyaPanel` em um box, com login por QR, sincronização, contadores, diagnóstico e desconexão. As luzes/sensores/clima continuam com `sourceType: 'tuya'` nas categorias funcionais. Não existe card separado de conta Tuya.
 - `api`: `ApiIntegrationService` faz polling GET de um JSON, resolve campos por JSON Pointer e publica `api0`…`api5` em `DeviceTelemetry`. O `IntegrationFormDialog` testa a URL e mostra até 40 folhas para o usuário escolher até 6; `ApiPanel` renderiza a principal e as secundárias.
 
-O runtime valida `metadata.api` (`url`, `authType`, `fields`) e deriva `host`/`port` da URL. Segredos usam `passwordEnc`/`safeStorage`; o renderer recebe apenas `hasPassword`. O serviço aplica timeout de 10 s, limite de 2 MB, `redirect: 'manual'`, bloqueio de link-local/metadados e exige HTTPS para credenciais em host público. O monitor TCP é ignorado para `api` e `tuya-account`; o status vem dos serviços dedicados.
+O runtime valida `metadata.api` (`url`, `authType`, `fields`), exige uma categoria de exibição válida e deriva `host`/`port` da URL. Segredos usam `passwordEnc`/`safeStorage`; o renderer recebe apenas `hasPassword`. O serviço aplica timeout de 10 s, limite de 2 MB, `redirect: 'manual'`, bloqueio de link-local/metadados e exige HTTPS para credenciais em host público. O monitor TCP é ignorado para `api`; o status vem do `ApiIntegrationService`.
 
 Detalhes de contrato e segurança em `docs/INTEGRATIONS.md`.
 
@@ -349,7 +349,7 @@ Detalhes de contrato e segurança em `docs/INTEGRATIONS.md`.
 - Dispositivos reais: conexão TCP no host/porta derivados de `host`/`port` ou da URL do stream (554 para RTSP, 80 para HTTP).
 - Dispositivos Tuya são excluídos da sonda TCP: o status vem do `TuyaLocalService`, porque filhos Zigbee compartilham o IP do hub e a sonda não valida a local key.
 - Dispositivos Roku também são excluídos: o `RokuService` usa ECP HTTP e fornece status, latência e telemetria.
-- `api` e `tuya-account` são excluídos: o `ApiIntegrationService` e o status da conta Tuya controlam o card.
+- `api` é excluído: o `ApiIntegrationService` controla o card.
 - Samsung, LG, Android TV e Apple TV usam a sonda TCP normal na porta descoberta (8001/3000/8008/7000).
 - Resultado: `online`, `latencyMs`, `lastSeenAt`, `error`, `streamState` controlado pelo renderer e `eventsState`/`eventsSource`/`eventsError` vindos do `CameraEventService`.
 - O intervalo vem das preferências (10–60 s). Alterações reagendam o monitor.

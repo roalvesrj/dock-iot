@@ -30,7 +30,7 @@ Confirmamos o recebimento em até 5 dias úteis e combinamos um prazo de correç
 - Sessão e local keys do Tuya são criptografadas com `safeStorage`. Se o keyring do sistema não estiver disponível, o DockIoT **não grava** segredos em texto puro: a sessão vale apenas para a execução atual e a UI avisa.
 - A sincronização Tuya só remove dispositivos quando todas as casas foram lidas com sucesso e a lista não veio vazia; resposta parcial preserva o catálogo e as local keys.
 - Integrações de API rodam no main: tokens ficam no cofre, a URL é validada e não aceita credenciais nem chaves sensíveis na query. Hosts link-local/metadados são bloqueados, redirecionamentos não são seguidos, a resposta é limitada a 2 MB e HTTP com autenticação só é aceito em host privado (host público exige HTTPS).
-- O card da conta Tuya lê apenas status/contadores por canal com escopo de dispositivo; QR code e sessão não são expostos.
+- O box da Tuya na aba Integrações usa os mesmos canais `tuya:*` da antiga aba; QR code e sessão não são expostos fora do painel.
 - O go2rtc é baixado de versão fixa, com host validado, limite de tamanho e SHA-256 conferido contra `resources/go2rtc-assets.json`. Os logs são redigidos (URLs com credenciais, `Authorization`/`Proxy-Authorization` de qualquer esquema e chaves sensíveis na query) e gravados com permissão `0600` quando o sistema suporta.
 - Starlink é somente leitura e a resposta gRPC-Web tem limite de tamanho, frames e campos protobuf.
 - SQLite usa prepared statements e o schema é versionado por migrações.

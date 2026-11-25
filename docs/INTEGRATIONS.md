@@ -1,16 +1,16 @@
 # Integrações — conta Tuya e API HTTP
 
 **Status:** MVP implementado em 25/11/2026.  
-**Categoria:** `integration` (“Integrações”), com cards próprios.
+**Onde fica:** aba interna **Configurações → Integrações**. O card de cada fonte é exibido na categoria escolhida do dock.
 
 ## 1. Decisão de produto
 
-A categoria **Integrações** reúne **fontes**, não os dispositivos finais:
+**Integrações não é uma categoria do dock.** É uma aba interna que substitui a antiga aba Tuya:
 
-- **Conta Tuya**: card único com estado da conta, quantidade de dispositivos, online local, última sincronização e atalho para a aba Tuya.
-- **API HTTP**: cada endpoint configurado vira um card com os campos escolhidos pelo usuário.
+- **Tuya**: um box com o painel de comunicação já existente (login por QR, sincronização, contadores, diagnóstico e desconexão). As luzes, sensores e climas importados continuam nas categorias funcionais.
+- **APIs HTTP**: cada endpoint configurado vira um card com os campos escolhidos.
 
-Lâmpadas, sensores e climas importados da Tuya continuam em **Iluminação**, **Sensores** e **Clima**. Isso preserva os painéis específicos (power/brilho, contato/bateria, temperatura/umidade) e a organização do dock por função.
+Ao criar/editar uma API, o usuário escolhe **onde exibir** o card: **Sensores, Iluminação, Clima, Rede ou Mídia**.
 
 ## 2. API HTTP (MVP)
 
@@ -27,7 +27,8 @@ Lâmpadas, sensores e climas importados da Tuya continuam em **Iluminação**, *
 1. **Conexão**: URL, autenticação e “Testar e ler dados”.
 2. **Dados**: o main busca a resposta, limita o tamanho e devolve até 40 folhas JSON com caminho, tipo e amostra.
 3. **Campos**: o usuário escolhe até 6 caminhos, define rótulo, unidade, formato e qual é o principal.
-4. **Card**: métrica principal em destaque, demais em grade, status, última atualização e erro.
+4. **Onde exibir**: escolhe Sensores, Iluminação, Clima, Rede ou Mídia.
+5. **Card**: métrica principal em destaque, demais em grade, status, última atualização e erro.
 
 O mapeamento usa **JSON Pointer** (`/data/temperature`, `/readings/0/value`) e conversão declarativa (`text`, `number`, `percent`, `date`, `boolean`). Não há `eval`, fórmula ou script.
 
@@ -67,13 +68,12 @@ Telemetria: cada campo vira `api0`…`api5` em `DeviceTelemetry.values`; o paine
 
 Limitação conhecida: a URL é validada por resolução DNS antes do `fetch`, mas o `fetch` resolve novamente. DNS rebinding não está mitigado nesta versão; ver `PENDENCIAS.md`.
 
-## 4. Conta Tuya
+## 4. Tuya
 
-- `sourceType: 'tuya-account'`, `category: 'integration'`.
-- O painel lê `integrations:tuya-status` (escopo de dispositivo) e assina `tuya:status`.
-- “Sincronizar agora” usa `integrations:tuya-sync`, também restrito ao dispositivo.
-- A sincronização continua sendo a mesma da aba Tuya: nuvem apenas para autenticar/importar; controle local via `TuyaLocalService`.
-- O card não exibe QR code nem sessão; apenas estado e contadores.
+- A aba **Integrações** embute o `TuyaPanel` existente em um box, com login por QR, sincronização, contadores, diagnóstico e desconexão.
+- A sincronização continua sendo a mesma: nuvem apenas para autenticar/importar; controle local via `TuyaLocalService`.
+- As luzes/sensores/clima importados continuam com `sourceType: 'tuya'` nas categorias funcionais.
+- Não existe mais um card separado de “conta Tuya” nem a aba Tuya no menu.
 
 ## 5. Arquivos principais
 
@@ -83,7 +83,8 @@ Limitação conhecida: a URL é validada por resolução DNS antes do `fetch`, m
 | Serviço | `src/main/services/apiIntegration.ts` |
 | Runtime | `src/main/runtime.ts` (`normalizeInput`, `previewApi`, `getTuyaAccountStatus`) |
 | IPC | `src/main/ipc/index.ts`, `src/main/ipc/validation.ts`, `src/preload/index.ts` |
-| UI | `IntegrationFormDialog.vue`, `ApiPanel.vue`, `TuyaIntegrationPanel.vue` |
+| UI | `IntegrationFormDialog.vue`, `ApiPanel.vue`, `IntegrationsPanel.vue` |
+| Configurações | `SettingsView.vue` (aba `integrations`) e `TuyaPanel.vue` embutido |
 | Janelas | `src/main/windows.ts` (360×260 / mínimo 300×180) |
 | Testes | `src/main/services/apiIntegration.test.ts` |
 

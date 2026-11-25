@@ -2,7 +2,7 @@
 
 Itens identificados nas revisões que **não** foram executados nesta rodada. Cada um traz o motivo e o critério para ser retomado.
 
-Atualizado em 25/11/2026 após as integrações de API e conta Tuya.
+Atualizado em 25/11/2026 após a aba Integrações (Tuya + APIs).
 
 ## Produto e protocolos
 
