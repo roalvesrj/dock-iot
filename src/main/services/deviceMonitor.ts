@@ -170,6 +170,7 @@ export class DeviceMonitor {
     }
     if (device.sourceType === 'tuya' || device.sourceType === 'roku') return
     if (device.sourceType === 'starlink') return
+    if (device.sourceType === 'api' || device.sourceType === 'tuya-account') return
     void this.probe(device)
   }
 
@@ -202,6 +203,8 @@ export class DeviceMonitor {
         if (device.sourceType === 'roku') continue
         // Starlink usa gRPC-Web local e o StarlinkService.
         if (device.sourceType === 'starlink') continue
+        // API HTTP e conta Tuya têm status próprio.
+        if (device.sourceType === 'api' || device.sourceType === 'tuya-account') continue
 
         const endpoint = endpointFor(device)
         if (!endpoint) {

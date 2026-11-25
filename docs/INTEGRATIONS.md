@@ -1,0 +1,97 @@
+# Integrações — conta Tuya e API HTTP
+
+**Status:** MVP implementado em 25/11/2026.  
+**Categoria:** `integration` (“Integrações”), com cards próprios.
+
+## 1. Decisão de produto
+
+A categoria **Integrações** reúne **fontes**, não os dispositivos finais:
+
+- **Conta Tuya**: card único com estado da conta, quantidade de dispositivos, online local, última sincronização e atalho para a aba Tuya.
+- **API HTTP**: cada endpoint configurado vira um card com os campos escolhidos pelo usuário.
+
+Lâmpadas, sensores e climas importados da Tuya continuam em **Iluminação**, **Sensores** e **Clima**. Isso preserva os painéis específicos (power/brilho, contato/bateria, temperatura/umidade) e a organização do dock por função.
+
+## 2. API HTTP (MVP)
+
+### Configuração
+
+- `GET` apenas; resposta JSON.
+- Autenticação: nenhuma, Bearer, Basic ou API key em header.
+- O segredo vai para `passwordEnc` via `safeStorage`; o renderer recebe apenas `hasPassword`.
+- URL fica em `metadata.api.url`, sem usuário/senha e sem chaves sensíveis na query.
+- Intervalo de polling: 10–300 s (padrão 30 s), com backoff em falhas.
+
+### Fluxo na interface
+
+1. **Conexão**: URL, autenticação e “Testar e ler dados”.
+2. **Dados**: o main busca a resposta, limita o tamanho e devolve até 40 folhas JSON com caminho, tipo e amostra.
+3. **Campos**: o usuário escolhe até 6 caminhos, define rótulo, unidade, formato e qual é o principal.
+4. **Card**: métrica principal em destaque, demais em grade, status, última atualização e erro.
+
+O mapeamento usa **JSON Pointer** (`/data/temperature`, `/readings/0/value`) e conversão declarativa (`text`, `number`, `percent`, `date`, `boolean`). Não há `eval`, fórmula ou script.
+
+### Contrato
+
+```ts
+type ApiAuthType = 'none' | 'bearer' | 'basic' | 'header'
+
+interface ApiFieldMapping {
+  path: string
+  label: string
+  unit?: string
+  format?: 'text' | 'number' | 'percent' | 'date' | 'boolean'
+}
+
+interface ApiIntegrationMetadata {
+  url: string
+  authType: ApiAuthType
+  authHeader?: string
+  pollSeconds?: number
+  fields: ApiFieldMapping[]
+}
+```
+
+Telemetria: cada campo vira `api0`…`api5` em `DeviceTelemetry.values`; o painel usa a ordem de `metadata.api.fields`.
+
+## 3. Segurança
+
+- Toda requisição acontece no processo principal; o renderer nunca vê token nem headers.
+- URL valida `http(s)`, rejeita credenciais embutidas e chaves sensíveis na query.
+- Hosts são resolvidos e checados: link-local (`169.254.0.0/16`, `fe80::/10`), broadcast/multicast e `0.0.0.0` são bloqueados.
+- HTTP com autenticação só é aceito em host privado; host público exige HTTPS.
+- Redirecionamentos não são seguidos.
+- Corpo limitado a 2 MB, timeout de 10 s, até 40 campos no preview.
+- Trocar o host de uma integração exige reenviar o token; o segredo antigo não é enviado ao novo destino.
+- Logs usam apenas o nome do dispositivo e a mensagem de erro, sem URL/headers/token.
+
+Limitação conhecida: a URL é validada por resolução DNS antes do `fetch`, mas o `fetch` resolve novamente. DNS rebinding não está mitigado nesta versão; ver `PENDENCIAS.md`.
+
+## 4. Conta Tuya
+
+- `sourceType: 'tuya-account'`, `category: 'integration'`.
+- O painel lê `integrations:tuya-status` (escopo de dispositivo) e assina `tuya:status`.
+- “Sincronizar agora” usa `integrations:tuya-sync`, também restrito ao dispositivo.
+- A sincronização continua sendo a mesma da aba Tuya: nuvem apenas para autenticar/importar; controle local via `TuyaLocalService`.
+- O card não exibe QR code nem sessão; apenas estado e contadores.
+
+## 5. Arquivos principais
+
+| Camada | Arquivo |
+| --- | --- |
+| Contrato | `src/shared/types.ts`, `src/shared/api.ts`, `src/shared/constants.ts` |
+| Serviço | `src/main/services/apiIntegration.ts` |
+| Runtime | `src/main/runtime.ts` (`normalizeInput`, `previewApi`, `getTuyaAccountStatus`) |
+| IPC | `src/main/ipc/index.ts`, `src/main/ipc/validation.ts`, `src/preload/index.ts` |
+| UI | `IntegrationFormDialog.vue`, `ApiPanel.vue`, `TuyaIntegrationPanel.vue` |
+| Janelas | `src/main/windows.ts` (360×260 / mínimo 300×180) |
+| Testes | `src/main/services/apiIntegration.test.ts` |
+
+## 6. Próximas fases
+
+- POST com corpo JSON e ações (write) com confirmação.
+- Múltiplas requisições por integração e campos derivados.
+- OAuth2/refresh token, paginação e rate limit explícito.
+- Histórico/gráficos e templates para APIs conhecidas.
+- Mitigação de DNS rebinding e allowlist opcional de hosts.
+- Testes de componente com Vue Test Utils.

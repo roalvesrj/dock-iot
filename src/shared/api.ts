@@ -1,4 +1,6 @@
 import type {
+  ApiPreviewResult,
+  ApiRequestInput,
   AppSettings,
   Bootstrap,
   CameraEventPayload,
@@ -124,6 +126,14 @@ export interface DockiotApi {
   starlink: {
     discover: () => Promise<StarlinkDiscoveryResult | null>
     openDiagnostics: (deviceId: string) => Promise<void>
+  }
+  api: {
+    preview: (input: ApiRequestInput) => Promise<ApiPreviewResult>
+    test: (input: ApiRequestInput) => Promise<ApiPreviewResult>
+  }
+  integrations: {
+    tuyaStatus: (deviceId: string) => Promise<TuyaCloudStatus>
+    syncTuya: (deviceId: string) => Promise<TuyaSyncResult>
   }
   streams: {
     start: (deviceId: string) => Promise<StreamSession>

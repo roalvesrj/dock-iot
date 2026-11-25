@@ -3,6 +3,7 @@ import { z } from 'zod'
 import type { WindowRole } from '@shared/types'
 import type { DockiotRuntime } from '../runtime'
 import {
+  apiRequestSchema,
   categorySchema,
   deviceCommandSchema,
   deviceIdSchema,
@@ -178,6 +179,22 @@ export function registerIpc(runtime: DockiotRuntime): void {
     const { id } = deviceIdSchema.parse(input)
     assertDeviceScope(context, id)
     return runtime.openStarlinkDiagnostics(id)
+  })
+  handle('api:preview', MANAGE_ROLES, (_event, _context, input) =>
+    runtime.previewApi(apiRequestSchema.parse(input))
+  )
+  handle('api:test', MANAGE_ROLES, (_event, _context, input) =>
+    runtime.previewApi(apiRequestSchema.parse(input))
+  )
+  handle('integrations:tuya-status', DEVICE_ROLES, (_event, context, input) => {
+    const { id } = deviceIdSchema.parse(input)
+    assertDeviceScope(context, id)
+    return runtime.getTuyaAccountStatus(id)
+  })
+  handle('integrations:tuya-sync', DEVICE_ROLES, (_event, context, input) => {
+    const { id } = deviceIdSchema.parse(input)
+    assertDeviceScope(context, id)
+    return runtime.syncTuyaAccount(id)
   })
 
   handle('streams:start', DEVICE_ROLES, (_event, context, input) => {

@@ -17,7 +17,8 @@ export const CATEGORY_ORDER: DeviceCategory[] = [
   'lighting',
   'climate',
   'network',
-  'media'
+  'media',
+  'integration'
 ]
 
 export const CATEGORY_LABELS: Record<DeviceCategory, string> = {
@@ -26,7 +27,8 @@ export const CATEGORY_LABELS: Record<DeviceCategory, string> = {
   lighting: 'Iluminação',
   climate: 'Clima',
   network: 'Rede',
-  media: 'Mídia'
+  media: 'Mídia',
+  integration: 'Integrações'
 }
 
 export const CATEGORY_SINGULAR: Record<DeviceCategory, string> = {
@@ -35,7 +37,8 @@ export const CATEGORY_SINGULAR: Record<DeviceCategory, string> = {
   lighting: 'Luz',
   climate: 'Clima',
   network: 'Rede',
-  media: 'Mídia'
+  media: 'Mídia',
+  integration: 'Integração'
 }
 
 export const SOURCE_LABELS: Record<SourceType, string> = {
@@ -49,7 +52,9 @@ export const SOURCE_LABELS: Record<SourceType, string> = {
   lg: 'LG webOS',
   androidtv: 'Android TV / Cast',
   appletv: 'Apple TV / AirPlay',
-  starlink: 'Starlink'
+  starlink: 'Starlink',
+  api: 'API HTTP',
+  'tuya-account': 'Conta Tuya'
 }
 
 export const DEFAULT_CATEGORY_ALERTS: CategoryAlerts = {
@@ -58,7 +63,8 @@ export const DEFAULT_CATEGORY_ALERTS: CategoryAlerts = {
   lighting: { notify: false, sound: 'soft' },
   climate: { notify: false, sound: 'soft' },
   network: { notify: false, sound: 'soft' },
-  media: { notify: false, sound: 'soft' }
+  media: { notify: false, sound: 'soft' },
+  integration: { notify: false, sound: 'soft' }
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -110,6 +116,9 @@ export const ROKU_ECP_PORT = 8060
 
 export const STARLINK_HOST = '192.168.100.1'
 export const STARLINK_GRPC_PORT = 9201
+
+export const INTEGRATION_WIDTH = 360
+export const INTEGRATION_HEIGHT = 260
 
 export const SMART_TV_PORTS: Record<SmartTvProvider, number> = {
   roku: 8060,

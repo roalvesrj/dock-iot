@@ -4,7 +4,8 @@ export const DEVICE_CATEGORIES = [
   'lighting',
   'climate',
   'network',
-  'media'
+  'media',
+  'integration'
 ] as const
 
 export type DeviceCategory = (typeof DEVICE_CATEGORIES)[number]
@@ -67,7 +68,9 @@ export const SOURCE_TYPES = [
   'lg',
   'androidtv',
   'appletv',
-  'starlink'
+  'starlink',
+  'api',
+  'tuya-account'
 ] as const
 
 export type SourceType = (typeof SOURCE_TYPES)[number]
@@ -212,6 +215,50 @@ export interface StarlinkDiscoveryResult {
   info: StarlinkStatus
 }
 
+export type ApiAuthType = 'none' | 'bearer' | 'basic' | 'header'
+
+export type ApiFieldFormat = 'text' | 'number' | 'percent' | 'date' | 'boolean'
+
+export interface ApiFieldMapping {
+  /** JSON Pointer, por exemplo `/data/temperature`. */
+  path: string
+  label: string
+  unit?: string
+  format?: ApiFieldFormat
+}
+
+export interface ApiIntegrationMetadata {
+  url: string
+  authType: ApiAuthType
+  authHeader?: string
+  pollSeconds?: number
+  fields: ApiFieldMapping[]
+}
+
+export interface ApiFieldPreview {
+  path: string
+  label: string
+  type: 'string' | 'number' | 'boolean' | 'null' | 'object' | 'array'
+  sample: string
+}
+
+export interface ApiPreviewResult {
+  ok: boolean
+  message: string
+  status: number | null
+  latencyMs: number | null
+  fields: ApiFieldPreview[]
+}
+
+export interface ApiRequestInput {
+  deviceId?: string
+  url?: string
+  authType?: ApiAuthType
+  authHeader?: string | null
+  username?: string | null
+  password?: string | null
+}
+
 export type DemoVariant = 'entrada' | 'jardim' | 'sala' | 'sensor' | 'light' | 'climate' | 'network'
 
 export type CameraEventType =
@@ -262,6 +309,7 @@ export interface DeviceMetadata {
   roku?: RokuMetadata
   smartTv?: SmartTvMetadata
   starlink?: StarlinkMetadata
+  api?: ApiIntegrationMetadata
   [key: string]: unknown
 }
 

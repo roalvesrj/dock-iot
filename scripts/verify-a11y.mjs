@@ -129,9 +129,31 @@ try {
       host: '192.168.100.1',
       port: 9201
     })
+    const api = await window.dockiot.devices.create({
+      name: 'Auditoria API',
+      category: 'integration',
+      sourceType: 'api',
+      metadata: {
+        api: {
+          url: 'http://127.0.0.1:1/status',
+          authType: 'none',
+          fields: [
+            { path: '/value', label: 'Valor', format: 'number' },
+            { path: '/state', label: 'Estado', format: 'text' }
+          ]
+        }
+      }
+    })
+    const tuya = await window.dockiot.devices.create({
+      name: 'Auditoria Tuya',
+      category: 'integration',
+      sourceType: 'tuya-account'
+    })
     await window.dockiot.devices.open(media.id)
     await window.dockiot.devices.open(starlink.id)
-    return { media: media.id, starlink: starlink.id }
+    await window.dockiot.devices.open(api.id)
+    await window.dockiot.devices.open(tuya.id)
+    return { media: media.id, starlink: starlink.id, api: api.id, tuya: tuya.id }
   })
 
   for (const [label, id] of Object.entries(fixtures)) {

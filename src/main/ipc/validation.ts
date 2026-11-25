@@ -13,7 +13,7 @@ export const deviceInputSchema = z.object({
   host: nullableText(255),
   port: z.number().int().min(1).max(65535).nullable().optional(),
   username: nullableText(128),
-  password: z.string().max(256).nullable().optional(),
+  password: z.string().max(4096).nullable().optional(),
   clearPassword: z.boolean().optional(),
   onvifXaddr: nullableText(512),
   profileToken: nullableText(128),
@@ -69,7 +69,8 @@ export const settingsPatchSchema = z.object({
       lighting: z.object({ notify: z.boolean(), sound: z.enum(['off', 'soft', 'alert']) }),
       climate: z.object({ notify: z.boolean(), sound: z.enum(['off', 'soft', 'alert']) }),
       network: z.object({ notify: z.boolean(), sound: z.enum(['off', 'soft', 'alert']) }),
-      media: z.object({ notify: z.boolean(), sound: z.enum(['off', 'soft', 'alert']) })
+      media: z.object({ notify: z.boolean(), sound: z.enum(['off', 'soft', 'alert']) }),
+      integration: z.object({ notify: z.boolean(), sound: z.enum(['off', 'soft', 'alert']) })
     })
     .optional(),
   eventSoundVolume: z.number().min(0).max(1).optional()
@@ -110,6 +111,23 @@ export const testInputSchema = z.object({
   port: z.number().int().min(1).max(65535).nullable().optional(),
   streamUrl: z.string().trim().max(2048).nullable().optional()
 })
+
+const httpUrlSchema = z
+  .string()
+  .trim()
+  .max(2048)
+  .refine((value) => /^https?:\/\//i.test(value), 'Use http:// ou https://')
+
+export const apiRequestSchema = z
+  .object({
+    deviceId: idSchema.optional(),
+    url: httpUrlSchema.optional(),
+    authType: z.enum(['none', 'bearer', 'basic', 'header']).optional(),
+    authHeader: z.string().trim().max(80).nullable().optional(),
+    username: z.string().max(128).nullable().optional(),
+    password: z.string().max(4096).nullable().optional()
+  })
+  .refine((value) => Boolean(value.deviceId || value.url), 'Informe o endereço da API')
 
 export const rokuProbeSchema = z.object({
   host: z.string().trim().min(1).max(255),

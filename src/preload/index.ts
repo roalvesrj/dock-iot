@@ -1,6 +1,7 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import type { DockiotApi, Unsubscribe } from '@shared/api'
 import type {
+  ApiPreviewResult,
   AppSettings,
   Device,
   DeviceCategory,
@@ -98,6 +99,16 @@ const api: DockiotApi = {
     discover: () => invoke<StarlinkDiscoveryResult | null>('starlink:discover'),
     openDiagnostics: (deviceId: string) =>
       invoke<void>('starlink:open-diagnostics', { id: deviceId })
+  },
+  api: {
+    preview: (input) => invoke<ApiPreviewResult>('api:preview', input),
+    test: (input) => invoke<ApiPreviewResult>('api:test', input)
+  },
+  integrations: {
+    tuyaStatus: (deviceId: string) =>
+      invoke<TuyaCloudStatus>('integrations:tuya-status', { id: deviceId }),
+    syncTuya: (deviceId: string) =>
+      invoke<TuyaSyncResult>('integrations:tuya-sync', { id: deviceId })
   },
   streams: {
     start: (deviceId: string) => invoke<StreamSession>('streams:start', { id: deviceId }),

@@ -1,7 +1,12 @@
 import { join } from 'node:path'
 import { BrowserWindow, screen, shell, webContents } from 'electron'
 import type { AppSettings, DeviceCategory, Rect, SettingsTarget, WindowRole } from '@shared/types'
-import { CAMERA_WINDOW_SIZES, MAX_DEVICE_WINDOWS } from '@shared/constants'
+import {
+  CAMERA_WINDOW_SIZES,
+  INTEGRATION_HEIGHT,
+  INTEGRATION_WIDTH,
+  MAX_DEVICE_WINDOWS
+} from '@shared/constants'
 import type { StoredDevice } from './db/devices'
 import type { SettingsRepository } from './db/settings'
 import type { WindowLayoutsRepository } from './db/windowLayouts'
@@ -579,6 +584,9 @@ export class WindowManager {
     if (device.sourceType === 'starlink') {
       return { width: STARLINK_WIDTH, height: STARLINK_HEIGHT }
     }
+    if (device.category === 'integration') {
+      return { width: INTEGRATION_WIDTH, height: INTEGRATION_HEIGHT }
+    }
     if (device.category === 'network') {
       const hasMetrics = device.isDemo || (device.metadata.tuya?.dps ?? []).length > 0
       return hasMetrics
@@ -598,6 +606,7 @@ export class WindowManager {
   private minimumSize(device: StoredDevice): { width: number; height: number } {
     if (device.category === 'camera') return { width: 360, height: 280 }
     if (device.sourceType === 'starlink') return { width: 300, height: 210 }
+    if (device.category === 'integration') return { width: 300, height: 180 }
     if (device.category === 'media') {
       const controllable =
         device.sourceType === 'roku' || device.metadata.smartTv?.controllable === true

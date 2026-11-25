@@ -2,6 +2,8 @@ import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { app, dialog, globalShortcut, Notification, shell, type BrowserWindow } from 'electron'
 import type {
+  ApiPreviewResult,
+  ApiRequestInput,
   AppPaths,
   AppSettings,
   Bootstrap,
@@ -24,7 +26,9 @@ import type {
   StarlinkDiscoveryResult,
   StreamSession,
   TestConnectionResult,
+  TuyaCloudStatus,
   TuyaLanDevice,
+  TuyaSyncResult,
   VideoEngineStatus,
   WindowRole
 } from '@shared/types'
@@ -42,6 +46,11 @@ import { Go2rtcService } from './services/go2rtc'
 import { TuyaCloudService } from './services/tuyaCloud'
 import { TuyaLocalService } from './services/tuyaLocal'
 import { findLanDevice, isPrivateHost } from './services/tuyaNet'
+import {
+  ApiIntegrationService,
+  parseApiMetadata,
+  resolveRequestConfig
+} from './services/apiIntegration'
 import { applyAutostart } from './services/autostart'
 import { decryptSecret, encryptSecret } from './services/secrets'
 import { createDiagnosticsLogger } from './services/logger'
@@ -140,6 +149,7 @@ export class DockiotRuntime {
   readonly roku: RokuService
   readonly smartTv: SmartTvDiscoveryService
   readonly starlink: StarlinkService
+  readonly apiIntegration: ApiIntegrationService
   readonly windows: WindowManager
 
   constructor(private readonly options: RuntimeOptions) {
@@ -232,6 +242,15 @@ export class DockiotRuntime {
       onLog: (level, message) => this.logger[level](message)
     })
 
+    this.apiIntegration = new ApiIntegrationService({
+      devices: this.devicesRepo,
+      onStatus: (deviceId, online, error, latencyMs) =>
+        this.monitor.setLocalStatus(deviceId, online, error, latencyMs),
+      onTelemetry: (deviceId, telemetry) => this.monitor.setTelemetry(deviceId, telemetry),
+      onLog: (level, message) => this.logger[level](message),
+      appVersion: this.options.version
+    })
+
     this.windows = new WindowManager({
       preloadPath: options.preloadPath,
       iconPath: options.iconPath,
@@ -255,6 +274,7 @@ export class DockiotRuntime {
     this.tuyaLocal.start()
     this.roku.start()
     this.starlink.start()
+    this.apiIntegration.start()
 
     if (this.settings.restoreOpenWindows) this.restoreOpenWindows()
   }
@@ -464,6 +484,73 @@ export class DockiotRuntime {
 
     const isSmartTvSource = (SMART_TV_PROVIDERS as readonly string[]).includes(input.sourceType)
     const isStarlink = input.sourceType === 'starlink'
+    const isApi = input.sourceType === 'api'
+    const isTuyaAccount = input.sourceType === 'tuya-account'
+
+    if ((isApi || isTuyaAccount) && input.category !== 'integration') {
+      throw new Error('Integrações devem usar a categoria Integrações')
+    }
+    if (input.category === 'integration' && !isApi && !isTuyaAccount) {
+      throw new Error('Escolha o tipo de integração')
+    }
+
+    if (isTuyaAccount) {
+      return {
+        normalized: {
+          ...input,
+          name,
+          category: 'integration',
+          sourceType: 'tuya-account',
+          streamUrl: null,
+          snapshotUrl: null,
+          host: null,
+          port: null,
+          username: null,
+          password: undefined,
+          clearPassword: undefined,
+          onvifXaddr: null,
+          profileToken: null,
+          metadata: {
+            location:
+              typeof input.metadata?.location === 'string' ? input.metadata.location : undefined
+          }
+        },
+        password: null
+      }
+    }
+
+    if (isApi) {
+      const api = parseApiMetadata(input.metadata?.api)
+      const url = new URL(api.url)
+      const password =
+        api.authType === 'none'
+          ? null
+          : input.clearPassword
+            ? null
+            : input.password && input.password.length > 0
+              ? input.password
+              : undefined
+
+      return {
+        normalized: {
+          ...input,
+          name,
+          category: 'integration',
+          sourceType: 'api',
+          streamUrl: null,
+          snapshotUrl: null,
+          host: url.hostname,
+          port: url.port ? Number(url.port) : url.protocol === 'https:' ? 443 : 80,
+          username: api.authType === 'basic' ? input.username?.trim() || null : null,
+          password: undefined,
+          clearPassword: undefined,
+          onvifXaddr: null,
+          profileToken: null,
+          metadata: { ...input.metadata, api }
+        },
+        password
+      }
+    }
 
     if (
       input.category !== 'camera' &&
@@ -573,12 +660,19 @@ export class DockiotRuntime {
 
   createDevice(input: DeviceInput): Device {
     const { normalized, password } = this.normalizeInput(input)
+    if (normalized.sourceType === 'api') {
+      const authType = normalized.metadata?.api?.authType ?? 'none'
+      if (authType !== 'none' && !password) {
+        throw new Error('Informe o token ou a senha da API')
+      }
+    }
     const stored = this.devicesRepo.create(normalized, encryptSecret(password ?? null))
     this.monitor.sync()
     this.events.sync()
     this.tuyaLocal.sync()
     this.roku.sync()
     this.starlink.sync()
+    this.apiIntegration.sync()
     this.broadcastDevices()
     return this.toPublicDevice(stored)
   }
@@ -588,6 +682,21 @@ export class DockiotRuntime {
     if (!current) throw new Error('Dispositivo não encontrado')
 
     const { normalized, password } = this.normalizeInput(input)
+    const nextAuthType =
+      normalized.sourceType === 'api' ? (normalized.metadata?.api?.authType ?? 'none') : null
+    if (nextAuthType && nextAuthType !== 'none') {
+      if (password === null) throw new Error('Informe o token ou a senha da API')
+      if (password === undefined && !current.passwordEnc) {
+        throw new Error('Informe o token ou a senha da API')
+      }
+    }
+
+    const currentHost = current.metadata?.api ? new URL(current.metadata.api.url).host : null
+    const nextHost = normalized.metadata?.api ? new URL(normalized.metadata.api.url).host : null
+    if (currentHost && nextHost && currentHost !== nextHost && password === undefined) {
+      throw new Error('Informe o token novamente ao mudar o endereço da API')
+    }
+
     const encoded = password === undefined ? undefined : encryptSecret(password)
     const updated = this.devicesRepo.update(id, normalized, encoded)
     if (!updated) throw new Error('Dispositivo não encontrado')
@@ -597,6 +706,7 @@ export class DockiotRuntime {
     this.tuyaLocal.sync()
     this.roku.sync()
     this.starlink.sync()
+    this.apiIntegration.sync()
     this.broadcastDevices()
     return this.toPublicDevice(updated)
   }
@@ -612,6 +722,7 @@ export class DockiotRuntime {
     this.tuyaLocal.sync()
     this.roku.sync()
     this.starlink.sync()
+    this.apiIntegration.sync()
     this.broadcastDevices()
   }
 
@@ -627,6 +738,7 @@ export class DockiotRuntime {
     this.tuyaLocal.sync()
     this.roku.sync()
     this.starlink.sync()
+    this.apiIntegration.sync()
     this.broadcastDevices()
     return removed
   }
@@ -643,6 +755,7 @@ export class DockiotRuntime {
     this.tuyaLocal.sync()
     this.roku.sync()
     this.starlink.sync()
+    this.apiIntegration.sync()
     this.broadcastDevices()
     return inserted
   }
@@ -721,6 +834,20 @@ export class DockiotRuntime {
       const result = await this.starlink.probeDevice(id)
       return { ok: result.ok, latencyMs: result.latencyMs, message: result.message }
     }
+    if (device.sourceType === 'api') {
+      const result = await this.apiIntegration.probeDevice(id)
+      return { ok: result.ok, latencyMs: result.latencyMs, message: result.message }
+    }
+    if (device.sourceType === 'tuya-account') {
+      const status = this.tuya.getStatus()
+      return {
+        ok: status.authenticated,
+        latencyMs: null,
+        message: status.authenticated
+          ? `Conta Tuya conectada · ${status.deviceCount} dispositivo(s)`
+          : 'Conta Tuya não conectada'
+      }
+    }
     const endpoint = endpointForInput({
       host: device.host,
       port: device.port,
@@ -756,6 +883,32 @@ export class DockiotRuntime {
 
   probeRoku(input: { host: string; port?: number | null }): Promise<RokuProbeResult> {
     return this.roku.probeHost(input.host.trim(), input.port ?? ROKU_ECP_PORT)
+  }
+
+  previewApi(input: ApiRequestInput): Promise<ApiPreviewResult> {
+    const device = input.deviceId ? this.devicesRepo.get(input.deviceId) : null
+    if (input.deviceId && (!device || device.sourceType !== 'api')) {
+      throw new Error('Integração de API não encontrada')
+    }
+    return this.apiIntegration.probe(resolveRequestConfig(input, device))
+  }
+
+  private tuyaAccountDevice(deviceId: string): StoredDevice {
+    const device = this.devicesRepo.get(deviceId)
+    if (!device || device.sourceType !== 'tuya-account') {
+      throw new Error('Integração da conta Tuya não encontrada')
+    }
+    return device
+  }
+
+  getTuyaAccountStatus(deviceId: string): TuyaCloudStatus {
+    this.tuyaAccountDevice(deviceId)
+    return this.tuya.getStatus()
+  }
+
+  syncTuyaAccount(deviceId: string): Promise<TuyaSyncResult> {
+    this.tuyaAccountDevice(deviceId)
+    return this.tuya.sync()
   }
 
   discoverRoku(): Promise<RokuDiscoveryResult[]> {
@@ -1106,6 +1259,7 @@ export class DockiotRuntime {
     this.tuyaLocal.stop()
     this.roku.stop()
     this.starlink.stop()
+    this.apiIntegration.stop()
     globalShortcut.unregisterAll()
     this.engine.stop()
     closeDatabase()

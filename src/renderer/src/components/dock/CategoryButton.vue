@@ -20,7 +20,8 @@ const ACCENTS: Record<DeviceCategory, string> = {
   lighting: '#f4b94f',
   climate: '#7fb7ff',
   network: '#5ad9a4',
-  media: '#ff8a5c'
+  media: '#ff8a5c',
+  integration: '#c3a6ff'
 }
 
 const icon = computed(() => CATEGORY_ICONS[props.category])
