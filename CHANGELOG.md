@@ -2,6 +2,28 @@
 
 Todas as mudanças relevantes deste projeto são registradas aqui.
 
+## [Não lançado] — Integrações
+
+### Novidades
+
+- Categoria **Integrações** no dock, com cards de fonte em vez de dispositivos finais.
+- **Card da conta Tuya**: estado, dispositivos, online local, última sync, cofre e sincronização sob demanda; luzes/sensores/clima continuam nas categorias funcionais.
+- **API HTTP/JSON**: URL, autenticação none/Bearer/Basic/API key, preview dos campos no main, escolha de até 6 caminhos JSON Pointer, rótulo/unidade/formato e métrica principal.
+- Card de API com status, métricas, última atualização e erro; polling de 10–300 s com backoff.
+
+### Segurança
+
+- Tokens de API no `safeStorage`, sem exposição ao renderer.
+- URL sem credenciais nem chaves sensíveis na query; hosts link-local/metadados bloqueados; redirecionamentos não seguidos; resposta limitada a 2 MB.
+- HTTP com autenticação restrito a host privado; host público exige HTTPS.
+- Troca de host exige reenviar o token.
+
+### Qualidade
+
+- 94 testes, incluindo JSON Pointer, inferência de campos, coerção, headers de autenticação, validação de URL e bloqueio de link-local.
+- `verify:a11y` cobre também os painéis de API e conta Tuya.
+- Design e limitações em `docs/INTEGRATIONS.md`.
+
 ## [Não lançado] — 0.4.0
 
 ### Novidades

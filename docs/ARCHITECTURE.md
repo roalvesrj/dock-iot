@@ -332,12 +332,24 @@ Campos usados: device info/estado, throughput down/up, latência, drop rate, obs
 
 Como não há hardware de todas as marcas de TV para testar, o `DiagnosticsLogger` grava `userData/logs/dockiot.log` com eventos de descoberta, polling e comandos (credenciais redigidas). O usuário pode abrir a pasta em **Configurações → Sobre → Logs**.
 
+## Integrações
+
+A categoria **Integrações** modela fontes, não dispositivos finais:
+
+- `tuya-account`: card da conta Tuya. O `TuyaIntegrationPanel` consulta `integrations:tuya-status` (escopo de dispositivo) e assina `tuya:status`; `integrations:tuya-sync` dispara a mesma sincronização da aba Tuya, restrita ao dispositivo. As luzes/sensores/clima continuam com `sourceType: 'tuya'` nas categorias funcionais.
+- `api`: `ApiIntegrationService` faz polling GET de um JSON, resolve campos por JSON Pointer e publica `api0`…`api5` em `DeviceTelemetry`. O `IntegrationFormDialog` testa a URL e mostra até 40 folhas para o usuário escolher até 6; `ApiPanel` renderiza a principal e as secundárias.
+
+O runtime valida `metadata.api` (`url`, `authType`, `fields`) e deriva `host`/`port` da URL. Segredos usam `passwordEnc`/`safeStorage`; o renderer recebe apenas `hasPassword`. O serviço aplica timeout de 10 s, limite de 2 MB, `redirect: 'manual'`, bloqueio de link-local/metadados e exige HTTPS para credenciais em host público. O monitor TCP é ignorado para `api` e `tuya-account`; o status vem dos serviços dedicados.
+
+Detalhes de contrato e segurança em `docs/INTEGRATIONS.md`.
+
 ## Monitoramento
 
 - Demos: online sempre, latência simulada, telemetria gerada a cada ciclo.
 - Dispositivos reais: conexão TCP no host/porta derivados de `host`/`port` ou da URL do stream (554 para RTSP, 80 para HTTP).
 - Dispositivos Tuya são excluídos da sonda TCP: o status vem do `TuyaLocalService`, porque filhos Zigbee compartilham o IP do hub e a sonda não valida a local key.
 - Dispositivos Roku também são excluídos: o `RokuService` usa ECP HTTP e fornece status, latência e telemetria.
+- `api` e `tuya-account` são excluídos: o `ApiIntegrationService` e o status da conta Tuya controlam o card.
 - Samsung, LG, Android TV e Apple TV usam a sonda TCP normal na porta descoberta (8001/3000/8008/7000).
 - Resultado: `online`, `latencyMs`, `lastSeenAt`, `error`, `streamState` controlado pelo renderer e `eventsState`/`eventsSource`/`eventsError` vindos do `CameraEventService`.
 - O intervalo vem das preferências (10–60 s). Alterações reagendam o monitor.

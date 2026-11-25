@@ -324,7 +324,7 @@ Instaladores sem assinatura (`electron-builder` reporta “no code signing certi
 | REL-01 assinatura/hashes | documentado; hashes a publicar por release |
 | DOC-01/02/03 | aplicado: README corrigido, `SECURITY.md`, `CHANGELOG.md` |
 
-Verificação final na época: `typecheck`, `lint`, `format:check`, 58 testes (hoje 85), build, `verify:windows`, `verify:events` e `verify:a11y` (sem violações sérias/críticas).
+Verificação final na época: `typecheck`, `lint`, `format:check`, 58 testes (hoje 94), build, `verify:windows`, `verify:events` e `verify:a11y` (sem violações sérias/críticas).
 
 `npm audit` remanescente: cadeia de desenvolvimento do `electron-builder` (`@electron/universal`/`minimatch`, moderada), sem correção não-major disponível.
 

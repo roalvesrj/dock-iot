@@ -21,6 +21,7 @@ Um dock flutuante para os dispositivos da sua rede. Câmeras IP primeiro; sensor
 - **Alertas por categoria**: notificação do sistema e som (Desligado/Suave/Alerta) independentes para Câmeras, Sensores, Iluminação, Clima e Rede, com volume global.
 - **Tuya local**: autorização por QR do app Smart Life/Tuya, sincronização sob demanda de catálogo, local keys, schemas e node IDs; depois o controle é local (3.1–3.5), inclusive subdispositivos Zigbee atrás do hub. Luzes e tomadas têm acionamento por canal; a nuvem só é usada ao autorizar/sincronizar e o status fica visível na aba Tuya.
 - **Categoria Mídia**: agrupa Smart TVs hoje e Amazon Echo no futuro. A descoberta cobre Roku, Samsung, LG, Android TV e Apple TV; o Roku tem controle remoto completo via ECP e as demais marcas são identificadas, cadastradas e monitoradas, com controle remoto por marca entrando nas próximas etapas.
+- **Categoria Integrações**: reúne a **conta Tuya** (estado, contagem, sync e diagnóstico) e integrações **API HTTP/JSON** com autenticação opcional, leitura no main, preview dos campos e card configurável. Luzes, sensores e clima continuam nas categorias próprias.
 - **Cartões compactos**: sensores de porta/janela usam uma janela pequena com estado (Aberto/Fechado) e bateria em porcentagem com barra fina colorida por nível.
 - **Câmeras IP** com três modos de exibição:
   - `demo` — imagens de demonstração com HUD e timestamp;
@@ -246,6 +247,17 @@ Os campos seguem o modelo usado pela integração oficial do Home Assistant (`st
 
 Logs de descoberta, polling, pareamento e comandos ficam em `userData/logs/dockiot.log` (credenciais redigidas); abra a pasta em **Configurações → Sobre → Logs**.
 
+### Integrações: conta Tuya e API HTTP
+
+A categoria **Integrações** reúne as fontes de dados do dock:
+
+- **Conta Tuya**: um card com estado da conta, dispositivos importados, online local, última sincronização e botão para sincronizar. As luzes, sensores e o clima importados continuam em **Iluminação**, **Sensores** e **Clima**, com os painéis específicos.
+- **API HTTP**: cadastre um endpoint JSON, escolha a autenticação (nenhuma, Bearer, Basic ou API key em header), teste a leitura e selecione até 6 campos. O dock mostra a resposta como card: a primeira métrica em destaque, as demais em grade, com unidade, formato, status e última atualização.
+
+A leitura acontece no processo principal. Tokens ficam no cofre do sistema e nunca são enviados ao renderer. A URL não pode conter usuário/senha nem `token`, `key`, `password` e afins na query. Respostas são limitadas a 2 MB, redirecionamentos não são seguidos e hosts link-local/metadados são bloqueados. HTTP com credenciais é aceito apenas em rede local; hosts públicos exigem HTTPS.
+
+O mapeamento usa JSON Pointer (`/data/temperature`, `/readings/0/value`) e formatos declarativos (`texto`, `número`, `porcentagem`, `data`, `sim/não`). Não há script/fórmula executável. Detalhes e limitações em `docs/INTEGRATIONS.md`.
+
 ## Atalhos e comportamento de janela
 
 | Ação | Como |
@@ -319,7 +331,7 @@ scripts/                 # verificações E2E, capturas e pipeline Linux/WSL
 | `npm run dev` | electron-vite em modo desenvolvimento |
 | `npm run build` | typecheck completo + build de produção em `out/` |
 | `npm start` | abre o build de produção |
-| `npm test` | Vitest (85 testes) |
+| `npm test` | Vitest (94 testes) |
 | `npm run typecheck` | `tsc` no main/preload e `vue-tsc` no renderer |
 | `npm run lint` | ESLint (TypeScript + Vue) |
 | `npm run format` | Prettier em `src`, `scripts` e configs |
@@ -391,6 +403,8 @@ node -v
 - **Sem gravação, PTZ ou áudio bidirecional** nesta versão.
 - **Smart TVs**: o Roku tem controle remoto e lista de apps completos (exige **Network access = Default**). Samsung, LG, Android TV e Apple TV são identificadas e cadastradas com status, mas o controle remoto por marca ainda não está disponível nesta versão. Echo entra no roadmap.
 - **Starlink**: integração local somente leitura (status, throughput, latência, obstrução, uptime e alertas). Reboot/stow/configuração não são expostos. O IP de fábrica é `192.168.100.1`; redes roteadas exigem cadastro manual do IPv4 em **Rede → Starlink**.
+- **Integrações de API**: MVP somente leitura (`GET` + JSON), sem OAuth2, paginação, múltiplas requisições ou ações de escrita. A URL é visível no renderer (sem segredos); DNS rebinding ainda não é mitigado.
+- **Conta Tuya em Integrações**: o card é um resumo da conta; a importação e o diagnóstico continuam na aba Tuya.
 - **Eventos nativos** dependem de Dahua/Intelbras HTTP ou ONVIF PullPoint; câmeras que só oferecem API proprietária (por exemplo, UniFi Protect sem credenciais) usam detecção local por vídeo, que só roda enquanto a janela da câmera estiver aberta.
 - **Links compartilhados do UniFi Protect** não expõem eventos por este app; a detecção local é o fallback. O stream continua funcionando normalmente.
 - **Modo pinado** ajusta a janela à proporção da câmera para manter o quadro inteiro, sem barras e sem corte. O tamanho base continua sendo definido em Preferências → Tamanho das janelas de câmera.

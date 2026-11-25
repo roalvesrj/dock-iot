@@ -2,7 +2,7 @@
 
 Itens identificados nas revisões que **não** foram executados nesta rodada. Cada um traz o motivo e o critério para ser retomado.
 
-Atualizado em 20/11/2026 após as correções do review 0.4.0.
+Atualizado em 25/11/2026 após as integrações de API e conta Tuya.
 
 ## Produto e protocolos
 
@@ -17,6 +17,11 @@ Atualizado em 20/11/2026 após as correções do review 0.4.0.
 | PEN-07 | Tratar DIAL que não é TV (soundbars, consoles, impressoras) | O DIAL é usado como pista de Android TV/Google Cast; agora o fabricante corrige Samsung/LG, mas dispositivos genéricos ainda podem aparecer como “Google Cast/DIAL”. | Filtrar por `deviceType`/modelo e esconder o que não for TV, ou rotular claramente como “dispositivo de mídia”. |
 | PEN-08 | Teste de conexão para câmeras com host público/DDNS | `devices:test-input` agora recusa host fora da rede local (defesa contra SSRF). Câmeras em DDNS ainda podem ser cadastradas, mas o botão “Testar conexão” não funciona. | Decidir a política: liberar apenas hosts já cadastrados ou um modo explícito “testar endereço externo”. |
 | PEN-09 | Ampliar leitura da Starlink (histórico maior, SNR, estado de software) | Fora do escopo read-only desta versão; campos já decodificados não são exibidos. | Avaliar junto com a integração do Home Assistant e expor só o que tiver semântica confirmada. |
+| PEN-20 | API HTTP com `POST`, corpo JSON e ações de escrita | O MVP é somente leitura; ações exigem confirmação, validação de resposta e UI de comando. | Definir contrato de ação, confirmação explícita e testes de efeito colateral. |
+| PEN-21 | OAuth2/refresh token, paginação e múltiplas requisições por integração | Aumenta muito a superfície de configuração e armazenamento de segredos. | Começar por OAuth2 client credentials e uma segunda chamada opcional. |
+| PEN-22 | Mitigar DNS rebinding na API HTTP | Hoje a URL é resolvida antes do `fetch`, mas o `fetch` resolve de novo. | Resolver uma vez e conectar por IP com validação/SNI, ou usar um agente HTTP próprio. |
+| PEN-23 | Templates de API conhecidas (clima, energia, Proxmox, Home Assistant) | O MVP é genérico; templates reduzem o atrito de mapeamento. | Criar catálogo declarativo de URL + campos, sem credenciais embutidas. |
+| PEN-24 | Histórico/gráficos para campos de API | O card atual mostra o último valor; `DeviceTelemetry` não guarda série histórica. | Definir retenção local e componente de gráfico, reutilizando o padrão do clima. |
 
 ## Arquitetura e manutenção
 
