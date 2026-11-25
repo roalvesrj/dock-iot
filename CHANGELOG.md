@@ -2,7 +2,7 @@
 
 Todas as mudanças relevantes deste projeto são registradas aqui.
 
-## [Não lançado] — Integrações
+## [0.5.0] — 2026-11-25
 
 ### Novidades
 
@@ -25,7 +25,7 @@ Todas as mudanças relevantes deste projeto são registradas aqui.
 - `verify:a11y` cobre também a aba Integrações e o painel de API.
 - Design e limitações em `docs/INTEGRATIONS.md`.
 
-## [Não lançado] — 0.4.0
+## [0.4.0] — 2026-11-20
 
 ### Novidades
 
@@ -66,7 +66,7 @@ Todas as mudanças relevantes deste projeto são registradas aqui.
 - Novos testes de redação de logs, preservação/reconciliação do sync Tuya e configuração de cofre.
 - `SECURITY.md` e este changelog.
 
-## [Não lançado] — correções do review 0.4.0
+## [0.5.0] — correções do review 0.4.0
 
 ### Segurança
 

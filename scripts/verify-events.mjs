@@ -97,7 +97,8 @@ try {
         sensor: { notify: false, sound: 'off' },
         lighting: { notify: false, sound: 'off' },
         climate: { notify: false, sound: 'off' },
-        network: { notify: false, sound: 'off' }
+        network: { notify: false, sound: 'off' },
+        media: { notify: false, sound: 'off' }
       },
       eventSoundVolume: 0.7
     })
