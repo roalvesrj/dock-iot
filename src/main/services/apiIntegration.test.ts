@@ -118,4 +118,34 @@ describe('JSON Pointer e mapeamento', () => {
       })
     ).toThrow(/campo/)
   })
+
+  it('aceita tipo de card e papéis de clima/chuva', () => {
+    const metadata = parseApiMetadata({
+      url: 'https://example.com/status',
+      authType: 'none',
+      cardType: 'rain',
+      fields: [
+        { path: '/total', label: 'Total', role: 'rainTotal', format: 'number' },
+        { path: '/rate', label: 'Taxa', role: 'rainRate', format: 'number' }
+      ]
+    })
+    expect(metadata.cardType).toBe('rain')
+    expect(metadata.fields[0]?.role).toBe('rainTotal')
+
+    expect(() =>
+      parseApiMetadata({
+        url: 'https://example.com',
+        authType: 'none',
+        cardType: 'invalid',
+        fields: [{ path: '/x', label: 'X' }]
+      })
+    ).toThrow(/card/)
+    expect(() =>
+      parseApiMetadata({
+        url: 'https://example.com',
+        authType: 'none',
+        fields: [{ path: '/x', label: 'X', role: 'invalid' }]
+      })
+    ).toThrow(/papel/i)
+  })
 })

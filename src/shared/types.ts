@@ -217,12 +217,33 @@ export type ApiAuthType = 'none' | 'bearer' | 'basic' | 'header'
 
 export type ApiFieldFormat = 'text' | 'number' | 'percent' | 'date' | 'boolean'
 
+export const API_CARD_TYPES = ['generic', 'climate', 'rain'] as const
+
+export type ApiCardType = (typeof API_CARD_TYPES)[number]
+
+export const API_CARD_ROLES = [
+  'primary',
+  'secondary',
+  'temperature',
+  'humidity',
+  'pressure',
+  'rainTotal',
+  'rainRate',
+  'rainYesterday',
+  'rain7d',
+  'rain30d'
+] as const
+
+export type ApiCardRole = (typeof API_CARD_ROLES)[number]
+
 export interface ApiFieldMapping {
   /** JSON Pointer, por exemplo `/data/temperature`. */
   path: string
   label: string
   unit?: string
   format?: ApiFieldFormat
+  /** Papel do campo no card (principal, temperatura, chuva etc.). */
+  role?: ApiCardRole
 }
 
 export interface ApiIntegrationMetadata {
@@ -230,6 +251,7 @@ export interface ApiIntegrationMetadata {
   authType: ApiAuthType
   authHeader?: string
   pollSeconds?: number
+  cardType?: ApiCardType
   fields: ApiFieldMapping[]
 }
 

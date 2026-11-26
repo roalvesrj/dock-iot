@@ -252,13 +252,19 @@ Logs de descoberta, polling, pareamento e comandos ficam em `userData/logs/docki
 A aba **Configurações → Integrações** substitui a antiga aba Tuya e reúne as fontes de dados do dock; **não é uma categoria do dock**:
 
 - **Tuya**: um box com o painel de comunicação existente — login por QR, sincronização, contadores, diagnóstico e desconexão. As luzes, sensores e o clima importados continuam em **Iluminação**, **Sensores** e **Clima**.
-- **API HTTP**: cadastre um endpoint JSON, escolha a autenticação (nenhuma, Bearer, Basic ou API key em header), teste a leitura e selecione até 6 campos.
+- **API HTTP**: cadastre um endpoint JSON, escolha a autenticação (nenhuma, Bearer, Basic ou API key em header), teste a leitura e selecione os campos com busca e filtro de métricas.
 
-Ao criar ou editar uma API, você escolhe **onde exibir** o card: **Sensores, Iluminação, Clima, Rede ou Mídia**. O dock continua com as seis categorias funcionais.
+Ao criar ou editar uma API, você escolhe **onde exibir** o card: **Sensores, Iluminação, Clima, Rede ou Mídia**, e o **tipo de card**:
+
+- **Genérico** — principal + secundários;
+- **Clima** — temperatura/umidade em destaque, pressão e demais campos em grade;
+- **Chuva** — total, taxa, ontem, 7 dias e 30 dias (até 5 campos, com `mm`/`mm/h` automáticos).
+
+O dock continua com as seis categorias funcionais.
 
 A leitura acontece no processo principal. Tokens ficam no cofre do sistema e nunca são enviados ao renderer. A URL não pode conter usuário/senha nem `token`, `key`, `password` e afins na query. Respostas são limitadas a 2 MB, redirecionamentos não são seguidos e hosts link-local/metadados são bloqueados. HTTP com credenciais é aceito apenas em rede local; hosts públicos exigem HTTPS.
 
-O mapeamento usa JSON Pointer (`/data/temperature`, `/readings/0/value`) e formatos declarativos (`texto`, `número`, `porcentagem`, `data`, `sim/não`). Não há script/fórmula executável. Detalhes e limitações em `docs/INTEGRATIONS.md`.
+O mapeamento usa JSON Pointer (`/data/temperature`, `/readings/0/value`) e formatos declarativos (`texto`, `número`, `porcentagem`, `data`, `sim/não`). A busca de campos aceita nome ou caminho; “Só números e Sim/Não” esconde textos e timestamps. Não há script/fórmula executável. Detalhes e limitações em `docs/INTEGRATIONS.md`.
 
 ## Atalhos e comportamento de janela
 
@@ -333,7 +339,7 @@ scripts/                 # verificações E2E, capturas e pipeline Linux/WSL
 | `npm run dev` | electron-vite em modo desenvolvimento |
 | `npm run build` | typecheck completo + build de produção em `out/` |
 | `npm start` | abre o build de produção |
-| `npm test` | Vitest (94 testes) |
+| `npm test` | Vitest (95 testes) |
 | `npm run typecheck` | `tsc` no main/preload e `vue-tsc` no renderer |
 | `npm run lint` | ESLint (TypeScript + Vue) |
 | `npm run format` | Prettier em `src`, `scripts` e configs |

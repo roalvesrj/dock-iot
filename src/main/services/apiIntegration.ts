@@ -1,7 +1,10 @@
 import { lookup } from 'node:dns/promises'
 import { isIP } from 'node:net'
+import { API_CARD_ROLES, API_CARD_TYPES } from '@shared/types'
 import type {
   ApiAuthType,
+  ApiCardRole,
+  ApiCardType,
   ApiFieldFormat,
   ApiFieldPreview,
   ApiIntegrationMetadata,
@@ -532,6 +535,11 @@ export function parseApiMetadata(input: unknown): ApiIntegrationMetadata {
   if (!fields.length) throw new Error('Escolha pelo menos um campo para exibir')
   if (fields.length > 6) throw new Error('Escolha no máximo 6 campos')
 
+  const cardType = value.cardType
+  if (cardType !== undefined && !API_CARD_TYPES.includes(cardType as ApiCardType)) {
+    throw new Error('Tipo de card inválido')
+  }
+
   const parsedFields = fields.map((field) => {
     if (!field || typeof field !== 'object') throw new Error('Campo de API inválido')
     const entry = field as Record<string, unknown>
@@ -550,11 +558,16 @@ export function parseApiMetadata(input: unknown): ApiIntegrationMetadata {
     ) {
       throw new Error('Formato de campo inválido')
     }
+    const role = entry.role
+    if (role !== undefined && !API_CARD_ROLES.includes(role as ApiCardRole)) {
+      throw new Error('Papel de campo inválido')
+    }
     return {
       path,
       label: label.slice(0, 40),
       unit: typeof entry.unit === 'string' ? entry.unit.trim().slice(0, 12) : undefined,
-      format: format as ApiFieldFormat | undefined
+      format: format as ApiFieldFormat | undefined,
+      role: role as ApiCardRole | undefined
     }
   })
 
@@ -570,6 +583,7 @@ export function parseApiMetadata(input: unknown): ApiIntegrationMetadata {
       pollSeconds: typeof value.pollSeconds === 'number' ? value.pollSeconds : undefined,
       fields: parsedFields
     }),
+    cardType: cardType as ApiCardType | undefined,
     fields: parsedFields
   }
 }

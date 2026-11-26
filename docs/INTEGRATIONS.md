@@ -21,14 +21,16 @@ Ao criar/editar uma API, o usuário escolhe **onde exibir** o card: **Sensores, 
 - O segredo vai para `passwordEnc` via `safeStorage`; o renderer recebe apenas `hasPassword`.
 - URL fica em `metadata.api.url`, sem usuário/senha e sem chaves sensíveis na query.
 - Intervalo de polling: 10–300 s (padrão 30 s), com backoff em falhas.
+- Tipos de card: **Genérico**, **Clima** e **Chuva**.
 
 ### Fluxo na interface
 
 1. **Conexão**: URL, autenticação e “Testar e ler dados”.
 2. **Dados**: o main busca a resposta, limita o tamanho e devolve até 40 folhas JSON com caminho, tipo e amostra.
-3. **Campos**: o usuário escolhe até 6 caminhos, define rótulo, unidade, formato e qual é o principal.
-4. **Onde exibir**: escolhe Sensores, Iluminação, Clima, Rede ou Mídia.
-5. **Card**: métrica principal em destaque, demais em grade, status, última atualização e erro.
+3. **Campos**: busca por nome/caminho, filtro “só números e Sim/Não” e lista compacta. O usuário escolhe até 6 caminhos (5 no card de chuva), define rótulo, unidade, formato e o papel de cada um.
+4. **Tipo de card**: Genérico (principal + secundários), Clima (temperatura/umidade/pressão) ou Chuva (total, taxa, ontem, 7 dias, 30 dias).
+5. **Onde exibir**: escolhe Sensores, Iluminação, Clima, Rede ou Mídia.
+6. **Card**: o painel renderiza conforme o tipo e os papéis; status, última atualização e erro são comuns.
 
 O mapeamento usa **JSON Pointer** (`/data/temperature`, `/readings/0/value`) e conversão declarativa (`text`, `number`, `percent`, `date`, `boolean`). Não há `eval`, fórmula ou script.
 
@@ -36,12 +38,18 @@ O mapeamento usa **JSON Pointer** (`/data/temperature`, `/readings/0/value`) e c
 
 ```ts
 type ApiAuthType = 'none' | 'bearer' | 'basic' | 'header'
+type ApiCardType = 'generic' | 'climate' | 'rain'
+type ApiCardRole =
+  | 'primary' | 'secondary'
+  | 'temperature' | 'humidity' | 'pressure'
+  | 'rainTotal' | 'rainRate' | 'rainYesterday' | 'rain7d' | 'rain30d'
 
 interface ApiFieldMapping {
   path: string
   label: string
   unit?: string
   format?: 'text' | 'number' | 'percent' | 'date' | 'boolean'
+  role?: ApiCardRole
 }
 
 interface ApiIntegrationMetadata {
@@ -49,11 +57,23 @@ interface ApiIntegrationMetadata {
   authType: ApiAuthType
   authHeader?: string
   pollSeconds?: number
+  cardType?: ApiCardType
   fields: ApiFieldMapping[]
 }
 ```
 
-Telemetria: cada campo vira `api0`…`api5` em `DeviceTelemetry.values`; o painel usa a ordem de `metadata.api.fields`.
+Telemetria: cada campo vira `api0`…`api5` em `DeviceTelemetry.values`; o painel associa cada índice ao papel em `metadata.api.fields`.
+
+### Tipos de card
+
+- **Genérico**: um campo com papel `primary` em destaque; `secondary` em grade.
+- **Clima**: `temperature` e `humidity` em destaque; `pressure` e demais campos em grade.
+- **Chuva** (até 5 campos):
+  - `rainTotal`: total acumulado (padrão `mm`);
+  - `rainRate`: taxa atual (padrão `mm/h`);
+  - `rainYesterday`, `rain7d`, `rain30d`: acumulados nos três períodos (padrão `mm`).
+- Campos de chuva usam duas casas decimais; se a unidade não for informada, o painel aplica `mm`/`mm/h` pelo papel.
+- O gráfico de 14 dias da imagem de referência ainda não está implementado; o card mostra os acumulados. Histórico/gráfico está em `PENDENCIAS.md`.
 
 ## 3. Segurança
 

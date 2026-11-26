@@ -3,6 +3,8 @@ import { computed, nextTick, ref, shallowRef, watch } from 'vue'
 import { Blocks, RefreshCw, X } from '@lucide/vue'
 import type {
   ApiAuthType,
+  ApiCardRole,
+  ApiCardType,
   ApiFieldFormat,
   ApiFieldPreview,
   ApiPreviewResult,
@@ -14,6 +16,14 @@ import { categorySingular } from '../../utils/device'
 import { useToast } from '../../composables/useToast'
 
 const open = defineModel<boolean>({ default: false })
+
+interface SelectedField {
+  path: string
+  label: string
+  unit: string
+  format: ApiFieldFormat
+  role: ApiCardRole
+}
 
 const props = defineProps<{
   device: Device | null
@@ -27,6 +37,9 @@ const emit = defineEmits<{
 const { push } = useToast()
 
 const displayCategory = shallowRef<DeviceCategory>('network')
+const cardType = shallowRef<ApiCardType>('generic')
+const fieldSearch = shallowRef('')
+const onlyMetrics = shallowRef(false)
 const name = shallowRef('')
 const location = shallowRef('')
 const url = shallowRef('')
@@ -38,10 +51,7 @@ const preview = shallowRef<ApiPreviewResult | null>(null)
 const loading = shallowRef(false)
 const saving = shallowRef(false)
 const error = shallowRef<string | null>(null)
-const selected = shallowRef<
-  Array<{ path: string; label: string; unit: string; format: ApiFieldFormat }>
->([])
-const primary = shallowRef<string | null>(null)
+const selected = shallowRef<SelectedField[]>([])
 const fieldsSection = ref<HTMLElement | null>(null)
 
 const isEditing = computed(() => Boolean(props.device))
@@ -59,6 +69,49 @@ const formatItems = [
   { title: 'Data/hora', value: 'date' },
   { title: 'Sim/Não', value: 'boolean' }
 ]
+const cardTypeItems = [
+  { title: 'Genérico', value: 'generic' },
+  { title: 'Clima', value: 'climate' },
+  { title: 'Chuva', value: 'rain' }
+]
+
+const ROLE_SEQUENCES: Record<ApiCardType, ApiCardRole[]> = {
+  generic: ['primary', 'secondary'],
+  climate: ['temperature', 'humidity', 'pressure', 'secondary'],
+  rain: ['rainTotal', 'rainRate', 'rainYesterday', 'rain7d', 'rain30d', 'secondary']
+}
+
+const ROLE_LABELS: Record<ApiCardRole, string> = {
+  primary: 'Principal',
+  secondary: 'Secundário',
+  temperature: 'Temperatura',
+  humidity: 'Umidade',
+  pressure: 'Pressão',
+  rainTotal: 'Chuva total',
+  rainRate: 'Taxa de chuva',
+  rainYesterday: 'Chuva ontem',
+  rain7d: 'Chuva 7 dias',
+  rain30d: 'Chuva 30 dias'
+}
+
+const roleOptions = computed(() =>
+  ROLE_SEQUENCES[cardType.value]
+    .filter((role, index, list) => list.indexOf(role) === index)
+    .map((role) => ({ title: ROLE_LABELS[role], value: role }))
+)
+
+const maxFields = computed(() => (cardType.value === 'rain' ? 5 : 6))
+
+const cardTypeHint = computed(() => {
+  switch (cardType.value) {
+    case 'rain':
+      return 'Use os papéis Total, Taxa, Ontem, 7 dias e 30 dias para montar o card de chuva.'
+    case 'climate':
+      return 'Temperatura e umidade ficam em destaque; pressão e demais campos aparecem abaixo.'
+    default:
+      return 'Uma métrica principal e as demais em grade.'
+  }
+})
 
 const DISPLAY_CATEGORIES: DeviceCategory[] = ['sensor', 'lighting', 'climate', 'network', 'media']
 const displayItems = DISPLAY_CATEGORIES.map((category) => ({
@@ -92,11 +145,64 @@ const passwordPlaceholder = computed(() =>
   hasStoredSecret.value ? 'Token salvo — deixe em branco para manter' : 'Token ou senha'
 )
 
+const filteredFields = computed(() => {
+  const query = fieldSearch.value.trim().toLowerCase()
+  const rank = (field: ApiFieldPreview): number =>
+    field.type === 'number' || field.type === 'boolean' ? 0 : field.type === 'string' ? 1 : 2
+  return availableFields.value
+    .filter((field) => !onlyMetrics.value || field.type === 'number' || field.type === 'boolean')
+    .filter(
+      (field) =>
+        !query ||
+        field.label.toLowerCase().includes(query) ||
+        field.path.toLowerCase().includes(query)
+    )
+    .sort((a, b) => rank(a) - rank(b))
+})
+
+function fieldTypeLabel(type: ApiFieldPreview['type']): string {
+  switch (type) {
+    case 'number':
+      return 'Número'
+    case 'boolean':
+      return 'Sim/Não'
+    case 'string':
+      return 'Texto'
+    case 'null':
+      return 'Nulo'
+    default:
+      return 'Objeto'
+  }
+}
+
+function unitForRole(role: ApiCardRole, current = ''): string {
+  if (current) return current
+  if (role === 'rainRate') return 'mm/h'
+  if (role.startsWith('rain')) return 'mm'
+  return ''
+}
+
+function assignDefaultRoles(): void {
+  const sequence = ROLE_SEQUENCES[cardType.value]
+  selected.value = selected.value.map((item, index) => {
+    const role = sequence[index] ?? 'secondary'
+    return { ...item, role, unit: unitForRole(role, item.unit) }
+  })
+}
+
+function handleCardTypeChange(value: unknown): void {
+  const next = value as ApiCardType
+  if (!ROLE_SEQUENCES[next]) return
+  cardType.value = next
+  assignDefaultRoles()
+}
+
 function reset(): void {
   error.value = null
   preview.value = null
   selected.value = []
-  primary.value = null
+  fieldSearch.value = ''
+  onlyMetrics.value = false
   password.value = ''
 
   const device = props.device
@@ -107,22 +213,25 @@ function reset(): void {
     name.value = device.name
     location.value = typeof device.metadata.location === 'string' ? device.metadata.location : ''
     const api = device.metadata.api
+    cardType.value = api?.cardType ?? 'generic'
     url.value = api?.url ?? ''
     authType.value = api?.authType ?? 'none'
     authHeader.value = api?.authHeader ?? 'X-API-Key'
     username.value = device.username ?? ''
-    for (const field of api?.fields ?? []) {
+    const sequence = ROLE_SEQUENCES[cardType.value]
+    for (const [index, field] of (api?.fields ?? []).entries()) {
+      const role = field.role ?? sequence[index] ?? 'secondary'
       selected.value = [
         ...selected.value,
         {
           path: field.path,
           label: field.label,
-          unit: field.unit ?? '',
-          format: field.format ?? 'text'
+          unit: unitForRole(role, field.unit ?? ''),
+          format: field.format ?? 'text',
+          role
         }
       ]
     }
-    primary.value = selected.value[0]?.path ?? null
     return
   }
 
@@ -130,6 +239,7 @@ function reset(): void {
     props.defaultCategory && DISPLAY_CATEGORIES.includes(props.defaultCategory)
       ? props.defaultCategory
       : 'network'
+  cardType.value = 'generic'
   name.value = ''
   location.value = ''
   url.value = ''
@@ -156,21 +266,38 @@ function isSelected(path: string): boolean {
   return selected.value.some((item) => item.path === path)
 }
 
+async function scrollToFields(): Promise<void> {
+  await nextTick()
+  const section = fieldsSection.value
+  const body = section?.closest('.int-body') as HTMLElement | null
+  if (!section || !body) return
+  const bodyRect = body.getBoundingClientRect()
+  const sectionRect = section.getBoundingClientRect()
+  body.scrollTop += sectionRect.top - bodyRect.top - 8
+}
+
 function toggleField(field: ApiFieldPreview, event: Event): void {
   const checked = (event.target as HTMLInputElement).checked
   const exists = selected.value.some((item) => item.path === field.path)
   if (checked) {
-    if (exists || selected.value.length >= 6) return
+    if (exists || selected.value.length >= maxFields.value) return
+    const sequence = ROLE_SEQUENCES[cardType.value]
+    const used = new Set(selected.value.map((item) => item.role))
+    const role = sequence.find((entry) => entry !== 'secondary' && !used.has(entry)) ?? 'secondary'
     selected.value = [
       ...selected.value,
-      { path: field.path, label: field.label, unit: '', format: defaultFormat(field) }
+      {
+        path: field.path,
+        label: field.label,
+        unit: unitForRole(role),
+        format: defaultFormat(field),
+        role
+      }
     ]
-    if (!primary.value) primary.value = field.path
     return
   }
 
   selected.value = selected.value.filter((item) => item.path !== field.path)
-  if (primary.value === field.path) primary.value = selected.value[0]?.path ?? null
 }
 
 async function loadData(): Promise<void> {
@@ -203,11 +330,7 @@ async function loadData(): Promise<void> {
     // Mantém apenas seleções que ainda existem na resposta.
     const paths = new Set(result.fields.map((field) => field.path))
     selected.value = selected.value.filter((item) => paths.has(item.path))
-    if (primary.value && !paths.has(primary.value)) {
-      primary.value = selected.value[0]?.path ?? null
-    }
-    await nextTick()
-    fieldsSection.value?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+    await scrollToFields()
     push(`${result.fields.length} campo(s) encontrados`, 'success')
   } catch (reason) {
     error.value = reason instanceof Error ? reason.message : 'Falha ao ler a API'
@@ -228,8 +351,7 @@ async function save(): Promise<void> {
   }
   if (!selected.value.length) {
     error.value = 'Escolha pelo menos um campo para exibir.'
-    await nextTick()
-    fieldsSection.value?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+    await scrollToFields()
     return
   }
   if (authType.value !== 'none' && !password.value && !hasStoredSecret.value) {
@@ -241,12 +363,6 @@ async function save(): Promise<void> {
   error.value = null
   try {
     const device = props.device
-    const ordered = primary.value
-      ? [
-          primary.value,
-          ...selected.value.map((item) => item.path).filter((path) => path !== primary.value)
-        ]
-      : selected.value.map((item) => item.path)
     const input: DeviceInput = {
       name: name.value.trim(),
       category: displayCategory.value,
@@ -262,15 +378,14 @@ async function save(): Promise<void> {
           authType: authType.value,
           authHeader: authType.value === 'header' ? authHeader.value.trim() : undefined,
           pollSeconds: device?.metadata.api?.pollSeconds ?? 30,
-          fields: ordered.map((path) => {
-            const item = selected.value.find((entry) => entry.path === path)
-            return {
-              path,
-              label: (item?.label || path).trim(),
-              unit: item?.unit.trim() || undefined,
-              format: item?.format ?? 'text'
-            }
-          })
+          cardType: cardType.value,
+          fields: selected.value.map((item) => ({
+            path: item.path,
+            label: item.label.trim() || item.path,
+            unit: item.unit.trim() || undefined,
+            format: item.format,
+            role: item.role
+          }))
         }
       }
     }
@@ -341,6 +456,18 @@ async function save(): Promise<void> {
             :disabled="saving"
           />
           <p class="int-hint">O card aparece nesta categoria do dock.</p>
+        </div>
+
+        <div class="int-type">
+          <label class="field-label" for="integration-card-type">Tipo de card</label>
+          <VSelect
+            id="integration-card-type"
+            :model-value="cardType"
+            :items="cardTypeItems"
+            :disabled="saving"
+            @update:model-value="handleCardTypeChange"
+          />
+          <p class="int-hint">{{ cardTypeHint }}</p>
         </div>
 
         <div class="api-form">
@@ -432,18 +559,32 @@ async function save(): Promise<void> {
               {{ preview.message }}
             </span>
             <span v-if="preview?.ok && !selected.length" class="int-hint">
-              Escolha até 6 campos abaixo.
+              Escolha até {{ maxFields }} campos abaixo.
             </span>
           </div>
 
           <div v-if="availableFields.length" ref="fieldsSection" class="int-fields">
             <div class="int-fields-head">
               <span class="field-label">Campos encontrados</span>
-              <span class="int-count">{{ selected.length }}/6 selecionados</span>
+              <span class="int-count">{{ selected.length }}/{{ maxFields }} selecionados</span>
+            </div>
+            <div class="int-fields-tools">
+              <VTextField
+                v-model="fieldSearch"
+                placeholder="Buscar por nome ou caminho"
+                aria-label="Buscar campo"
+                density="compact"
+                hide-details
+                :disabled="saving"
+              />
+              <label class="int-metrics-toggle">
+                <input v-model="onlyMetrics" type="checkbox" :disabled="saving" />
+                Só números e Sim/Não
+              </label>
             </div>
             <div class="int-field-list" role="group" aria-label="Campos da API">
               <label
-                v-for="field in availableFields"
+                v-for="field in filteredFields"
                 :key="field.path"
                 class="int-field-row"
                 :class="{ 'is-selected': isSelected(field.path) }"
@@ -451,56 +592,63 @@ async function save(): Promise<void> {
                 <input
                   type="checkbox"
                   :checked="isSelected(field.path)"
-                  :disabled="saving || (!isSelected(field.path) && selected.length >= 6)"
+                  :disabled="saving || (!isSelected(field.path) && selected.length >= maxFields)"
                   @change="toggleField(field, $event)"
                 />
                 <span class="int-field-copy">
                   <span class="int-field-name">{{ field.label }}</span>
                   <span class="int-field-path mono">{{ field.path }}</span>
-                  <span class="int-field-sample mono">{{ field.type }} · {{ field.sample }}</span>
                 </span>
+                <span class="int-field-type">{{ fieldTypeLabel(field.type) }}</span>
+                <span class="int-field-sample mono">{{ field.sample }}</span>
               </label>
+              <p v-if="filteredFields.length === 0" class="int-empty-fields">
+                Nenhum campo corresponde ao filtro.
+              </p>
             </div>
           </div>
 
           <div v-if="selected.length" class="int-mapping">
             <span class="field-label">Como exibir</span>
-            <div v-for="item in selected" :key="item.path" class="int-map-row">
-              <label class="int-primary">
-                <input
-                  type="radio"
-                  name="api-primary"
-                  :checked="primary === item.path"
-                  @change="primary = item.path"
+            <div v-for="item in selected" :key="item.path" class="int-map-card">
+              <span class="int-map-path mono">{{ item.path }}</span>
+              <div class="int-map-row">
+                <VSelect
+                  v-model="item.role"
+                  :items="roleOptions"
+                  :disabled="saving"
+                  density="compact"
+                  hide-details
+                  aria-label="Papel no card"
                 />
-                Principal
-              </label>
-              <VTextField
-                v-model="item.label"
-                placeholder="Rótulo"
-                :disabled="saving"
-                density="compact"
-                hide-details
-              />
-              <VTextField
-                v-model="item.unit"
-                placeholder="Unidade"
-                :disabled="saving"
-                density="compact"
-                hide-details
-              />
-              <VSelect
-                v-model="item.format"
-                :items="formatItems"
-                :disabled="saving"
-                density="compact"
-                hide-details
-              />
+                <VTextField
+                  v-model="item.label"
+                  placeholder="Rótulo"
+                  :disabled="saving"
+                  density="compact"
+                  hide-details
+                />
+                <VTextField
+                  v-model="item.unit"
+                  placeholder="Unidade"
+                  :disabled="saving"
+                  density="compact"
+                  hide-details
+                />
+                <VSelect
+                  v-model="item.format"
+                  :items="formatItems"
+                  :disabled="saving"
+                  density="compact"
+                  hide-details
+                  aria-label="Formato"
+                />
+              </div>
             </div>
           </div>
           <p v-else class="int-hint">
-            Leia os dados e escolha até 6 campos. O primeiro selecionado vira a métrica principal;
-            você pode trocar pelo botão “Principal”.
+            Leia os dados e escolha até {{ maxFields }} campos. O papel define onde cada valor
+            aparece no card.
           </p>
         </div>
       </div>
@@ -572,6 +720,8 @@ async function save(): Promise<void> {
   padding: 14px 18px;
   overflow-y: auto;
   display: flex;
+  flex: 1;
+  min-height: 0;
   flex-direction: column;
   gap: 12px;
 }
@@ -649,12 +799,34 @@ async function save(): Promise<void> {
   color: var(--d-faint);
 }
 
+.int-fields-tools {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+}
+
+.int-metrics-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 24px;
+  font-size: 10.5px;
+  color: var(--d-muted);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.int-metrics-toggle input {
+  accent-color: var(--d-accent);
+}
+
 .int-field-list {
-  max-height: 210px;
+  max-height: 320px;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 2px;
   padding: 4px;
   border-radius: 9px;
   border: 1px solid var(--d-line);
@@ -662,13 +834,14 @@ async function save(): Promise<void> {
 }
 
 .int-field-row {
-  display: flex;
-  align-items: flex-start;
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) auto minmax(40px, 110px);
+  align-items: center;
   gap: 8px;
-  padding: 6px 7px;
+  padding: 5px 7px;
   border-radius: 7px;
   cursor: pointer;
-  min-height: 24px;
+  min-height: 34px;
 }
 
 .int-field-row:hover,
@@ -677,7 +850,7 @@ async function save(): Promise<void> {
 }
 
 .int-field-row input {
-  margin-top: 2px;
+  margin: 0;
   accent-color: var(--d-accent);
 }
 
@@ -685,17 +858,20 @@ async function save(): Promise<void> {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  gap: 0;
+  line-height: 1.3;
 }
 
 .int-field-name {
-  font-size: 11.5px;
+  font-size: 11px;
   font-weight: 600;
   color: var(--d-text-soft);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.int-field-path,
-.int-field-sample {
+.int-field-path {
   font-size: 9.5px;
   color: var(--d-faint);
   overflow: hidden;
@@ -703,31 +879,60 @@ async function save(): Promise<void> {
   white-space: nowrap;
 }
 
+.int-field-type {
+  font-size: 9px;
+  padding: 1px 5px;
+  border-radius: 999px;
+  border: 1px solid var(--d-line);
+  color: var(--d-faint);
+  white-space: nowrap;
+}
+
+.int-field-sample {
+  font-size: 9.5px;
+  color: var(--d-faint);
+  text-align: right;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.int-empty-fields {
+  padding: 10px;
+  font-size: 10.5px;
+  color: var(--d-faint);
+  text-align: center;
+}
+
 .int-mapping {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
+}
+
+.int-map-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 7px 8px;
+  border-radius: 9px;
+  border: 1px solid var(--d-line);
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.int-map-path {
+  font-size: 9.5px;
+  color: var(--d-faint);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .int-map-row {
   display: grid;
-  grid-template-columns: 92px minmax(0, 1.2fr) 90px 120px;
+  grid-template-columns: 132px minmax(0, 1fr) 78px 104px;
   gap: 6px;
   align-items: center;
-}
-
-.int-primary {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  min-height: 24px;
-  font-size: 10.5px;
-  color: var(--d-muted);
-  cursor: pointer;
-}
-
-.int-primary input {
-  accent-color: var(--d-accent);
 }
 
 .int-error {
