@@ -2,6 +2,14 @@
 
 Todas as mudanças relevantes deste projeto são registradas aqui.
 
+## [0.6.1] — 2026-11-25
+
+### Correções
+
+- O **tipo de card** agora é definido na etapa de campos retornados, junto da lista, e não antes da leitura.
+- O DockIoT sugere automaticamente **Chuva** para campos de chuva, **Clima** para temperatura/umidade e **Personalizado** para os demais.
+- “Genérico” foi renomeado para **Personalizado**; a escolha manual do tipo ou de um papel desliga a sugestão automática.
+
 ## [0.6.0] — 2026-11-25
 
 ### Novidades

@@ -80,6 +80,13 @@ Get-FileHash release\linux\*.AppImage,release\linux\*.deb -Algorithm SHA256
 
 Não há certificado configurado neste repositório. Não afirme que o build é assinado. Verifique os hashes publicados antes de instalar.
 
+## Evidência 0.6.1 — 25/11/2026
+
+- Tipo de card movido para a etapa de campos e sugestão automática por caminhos.
+- `npm run check`: 95 testes.
+- `test:linux`/`verify:linux`: OK no WSL.
+- `dist:win`/`dist:linux:wsl` + `verify:packaged`/`verify:linux:packaged`: OK.
+
 ## Evidência 0.6.0 — 25/11/2026
 
 - Novos tipos de card Genérico/Clima/Chuva e busca/filtro de campos.
