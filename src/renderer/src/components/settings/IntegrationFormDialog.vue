@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, shallowRef, watch } from 'vue'
+import { computed, nextTick, ref, shallowRef, watch } from 'vue'
 import { Blocks, RefreshCw, X } from '@lucide/vue'
 import type {
   ApiAuthType,
@@ -42,6 +42,7 @@ const selected = shallowRef<
   Array<{ path: string; label: string; unit: string; format: ApiFieldFormat }>
 >([])
 const primary = shallowRef<string | null>(null)
+const fieldsSection = ref<HTMLElement | null>(null)
 
 const isEditing = computed(() => Boolean(props.device))
 const hasStoredSecret = computed(() => Boolean(props.device?.hasPassword))
@@ -205,6 +206,8 @@ async function loadData(): Promise<void> {
     if (primary.value && !paths.has(primary.value)) {
       primary.value = selected.value[0]?.path ?? null
     }
+    await nextTick()
+    fieldsSection.value?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
     push(`${result.fields.length} campo(s) encontrados`, 'success')
   } catch (reason) {
     error.value = reason instanceof Error ? reason.message : 'Falha ao ler a API'
@@ -225,6 +228,8 @@ async function save(): Promise<void> {
   }
   if (!selected.value.length) {
     error.value = 'Escolha pelo menos um campo para exibir.'
+    await nextTick()
+    fieldsSection.value?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
     return
   }
   if (authType.value !== 'none' && !password.value && !hasStoredSecret.value) {
@@ -426,9 +431,12 @@ async function save(): Promise<void> {
             <span v-if="preview?.ok" class="int-ok" role="status">
               {{ preview.message }}
             </span>
+            <span v-if="preview?.ok && !selected.length" class="int-hint">
+              Escolha até 6 campos abaixo.
+            </span>
           </div>
 
-          <div v-if="availableFields.length" class="int-fields">
+          <div v-if="availableFields.length" ref="fieldsSection" class="int-fields">
             <div class="int-fields-head">
               <span class="field-label">Campos encontrados</span>
               <span class="int-count">{{ selected.length }}/6 selecionados</span>
@@ -495,17 +503,18 @@ async function save(): Promise<void> {
             você pode trocar pelo botão “Principal”.
           </p>
         </div>
-
-        <div v-if="error" class="int-error" role="alert">{{ error }}</div>
       </div>
 
       <footer class="int-foot">
-        <button type="button" class="btn ghost" :disabled="saving" @click="open = false">
-          Cancelar
-        </button>
-        <button type="button" class="btn primary" :disabled="saving" @click="save">
-          {{ saving ? 'Salvando…' : isEditing ? 'Salvar alterações' : 'Adicionar API' }}
-        </button>
+        <div v-if="error" class="int-error" role="alert">{{ error }}</div>
+        <div class="int-foot-actions">
+          <button type="button" class="btn ghost" :disabled="saving" @click="open = false">
+            Cancelar
+          </button>
+          <button type="button" class="btn primary" :disabled="saving" @click="save">
+            {{ saving ? 'Salvando…' : isEditing ? 'Salvar alterações' : 'Adicionar API' }}
+          </button>
+        </div>
       </footer>
     </div>
   </VDialog>
@@ -732,9 +741,15 @@ async function save(): Promise<void> {
 
 .int-foot {
   display: flex;
-  justify-content: flex-end;
-  gap: 8px;
+  flex-direction: column;
+  gap: 10px;
   padding: 12px 18px 16px;
   border-top: 1px solid var(--d-line);
+}
+
+.int-foot-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
 }
 </style>
