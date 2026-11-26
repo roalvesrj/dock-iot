@@ -264,6 +264,8 @@ O dock continua com as seis categorias funcionais.
 
 A leitura acontece no processo principal. Tokens ficam no cofre do sistema e nunca são enviados ao renderer. A URL não pode conter usuário/senha nem `token`, `key`, `password` e afins na query. Respostas são limitadas a 2 MB, redirecionamentos não são seguidos e hosts link-local/metadados são bloqueados. HTTP com credenciais é aceito apenas em rede local; hosts públicos exigem HTTPS.
 
+Ao editar um card, o DockIoT relê a API com o token salvo e mostra todos os campos disponíveis para adicionar/remover. Cada card aceita até 6 campos (5 na chuva); para exibir mais, use **Criar outro card com esta API** e divida os campos — não há limite de cards por API.
+
 O mapeamento usa JSON Pointer (`/data/temperature`, `/readings/0/value`) e formatos declarativos (`texto`, `número`, `porcentagem`, `data`, `sim/não`). A busca de campos aceita nome ou caminho; “Só números e Sim/Não” esconde textos e timestamps. Não há script/fórmula executável. Detalhes e limitações em `docs/INTEGRATIONS.md`.
 
 ## Atalhos e comportamento de janela

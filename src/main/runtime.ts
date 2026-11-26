@@ -689,6 +689,32 @@ export class DockiotRuntime {
     return this.toPublicDevice(updated)
   }
 
+  duplicateApiDevice(id: string): Device {
+    const current = this.devicesRepo.get(id)
+    if (!current) throw new Error('Dispositivo não encontrado')
+    if (current.sourceType !== 'api') {
+      throw new Error('Somente cards de API podem ser duplicados')
+    }
+    const input: DeviceInput = {
+      name: `${current.name} (cópia)`,
+      category: current.category,
+      sourceType: 'api',
+      streamUrl: null,
+      snapshotUrl: null,
+      host: current.host,
+      port: current.port,
+      username: current.username,
+      onvifXaddr: null,
+      profileToken: null,
+      metadata: structuredClone(current.metadata)
+    }
+    // Reaproveita o segredo já cifrado; o renderer nunca vê o token.
+    const stored = this.devicesRepo.create(input, current.passwordEnc)
+    this.apiIntegration.sync()
+    this.broadcastDevices()
+    return this.toPublicDevice(stored)
+  }
+
   removeDevice(id: string): void {
     this.windows.closeDevice(id)
     this.windows.forgetDevice(id)

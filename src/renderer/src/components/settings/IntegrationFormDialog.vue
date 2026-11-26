@@ -255,6 +255,8 @@ function reset(): void {
         }
       ]
     }
+    // Ao editar, busca a API de novo para mostrar todos os campos disponíveis.
+    if (api) void loadData()
     return
   }
 

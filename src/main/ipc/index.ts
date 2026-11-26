@@ -89,6 +89,10 @@ export function registerIpc(runtime: DockiotRuntime): void {
     const parsed = deviceUpdateSchema.parse(input)
     return runtime.updateDevice(parsed.id, parsed)
   })
+  handle('devices:duplicate', MANAGE_ROLES, (_event, _context, input) => {
+    const { id } = deviceIdSchema.parse(input)
+    return runtime.duplicateApiDevice(id)
+  })
   handle('devices:remove', MANAGE_ROLES, (_event, _context, input) => {
     const { id } = deviceIdSchema.parse(input)
     runtime.removeDevice(id)

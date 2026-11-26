@@ -71,6 +71,7 @@ export interface DockiotApi {
     list: () => Promise<Device[]>
     create: (input: DeviceInput) => Promise<Device>
     update: (input: DeviceUpdate) => Promise<Device>
+    duplicate: (id: string) => Promise<Device>
     remove: (id: string) => Promise<void>
     open: (id: string) => Promise<void>
     close: (id: string) => Promise<void>

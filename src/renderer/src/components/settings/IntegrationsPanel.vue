@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, shallowRef } from 'vue'
-import { Blocks, ExternalLink, Pencil, Plus, Trash2 } from '@lucide/vue'
+import { Blocks, Copy, ExternalLink, Pencil, Plus, Trash2 } from '@lucide/vue'
 import type { Device, DeviceCategory } from '@shared/types'
 import { categoryLabel, statusText } from '../../utils/device'
 import { useToast } from '../../composables/useToast'
@@ -16,6 +16,7 @@ const editing = shallowRef<Device | null>(null)
 const defaultCategory = shallowRef<DeviceCategory>('network')
 const deleteTarget = shallowRef<Device | null>(null)
 const deleting = shallowRef(false)
+const duplicating = shallowRef<string | null>(null)
 
 const integrations = computed(() => props.devices.filter((device) => device.sourceType === 'api'))
 
@@ -45,6 +46,20 @@ async function openCard(device: Device): Promise<void> {
     await window.dockiot.devices.open(device.id)
   } catch (error) {
     push(error instanceof Error ? error.message : 'Não foi possível abrir o card', 'error')
+  }
+}
+
+async function duplicate(device: Device): Promise<void> {
+  if (duplicating.value) return
+  duplicating.value = device.id
+  try {
+    const copy = await window.dockiot.devices.duplicate(device.id)
+    push(`${copy.name} criado; ajuste os campos`, 'success')
+    openForm(copy)
+  } catch (error) {
+    push(error instanceof Error ? error.message : 'Não foi possível duplicar o card', 'error')
+  } finally {
+    duplicating.value = null
   }
 }
 
@@ -136,6 +151,16 @@ async function confirmDelete(): Promise<void> {
               @click="openForm(device)"
             >
               <Pencil :size="14" :stroke-width="1.9" />
+            </button>
+            <button
+              type="button"
+              class="icon-action"
+              title="Criar outro card com esta API"
+              aria-label="Criar outro card com esta API"
+              :disabled="duplicating === device.id"
+              @click="duplicate(device)"
+            >
+              <Copy :size="14" :stroke-width="1.9" />
             </button>
             <button
               type="button"

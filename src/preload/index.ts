@@ -44,6 +44,7 @@ const api: DockiotApi = {
     list: () => invoke<Device[]>('devices:list'),
     create: (input: DeviceInput) => invoke<Device>('devices:create', input),
     update: (input: DeviceUpdate) => invoke<Device>('devices:update', input),
+    duplicate: (id: string) => invoke<Device>('devices:duplicate', { id }),
     remove: (id: string) => invoke<void>('devices:remove', { id }),
     open: (id: string) => invoke<void>('devices:open', { id }),
     close: (id: string) => invoke<void>('devices:close', { id }),

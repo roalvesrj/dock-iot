@@ -75,6 +75,12 @@ Telemetria: cada campo vira `api0`…`api5` em `DeviceTelemetry.values`; o paine
 - Campos de chuva usam duas casas decimais; se a unidade não for informada, o painel aplica `mm`/`mm/h` pelo papel.
 - O gráfico de 14 dias da imagem de referência ainda não está implementado; o card mostra os acumulados. Histórico/gráfico está em `PENDENCIAS.md`.
 
+### Edição e múltiplos cards
+
+- Ao abrir **Editar API**, o DockIoT relê a API usando o token salvo e mostra **todos os campos disponíveis**; os já usados aparecem marcados e você pode adicionar/remover até o limite do tipo.
+- A ação **Criar outro card com esta API** (ícone de cópia na lista) duplica URL, autenticação, segredo, categoria e campos. O novo card abre em edição para você escolher outro conjunto de campos ou outro tipo.
+- Cada card aceita até 6 campos (5 no card de chuva). Para exibir mais campos da mesma API, crie outro card e divida os campos entre eles; não há limite de cards por API.
+
 ## 3. Segurança
 
 - Toda requisição acontece no processo principal; o renderer nunca vê token nem headers.
