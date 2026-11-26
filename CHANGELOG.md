@@ -2,6 +2,20 @@
 
 Todas as mudanças relevantes deste projeto são registradas aqui.
 
+## [0.6.0] — 2026-11-25
+
+### Novidades
+
+- **Tipos de card** para APIs: Genérico, Clima e Chuva.
+- Card de **Chuva** com total, taxa, ontem, 7 dias e 30 dias; units `mm`/`mm/h` automáticas.
+- Card de **Clima** com temperatura/umidade em destaque e pressão/secundários em grade.
+- Lista de campos com **busca por nome/caminho**, filtro “Só números e Sim/Não”, ordenação de métricas primeiro e layout compacto.
+- Papéis por campo (`primary`, `temperature`, `rainTotal` etc.) no diálogo de configuração.
+
+### Qualidade
+
+- 95 testes, incluindo validação de tipo de card e papéis.
+
 ## [0.5.1] — 2026-11-25
 
 ### Correções
