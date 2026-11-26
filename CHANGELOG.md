@@ -2,6 +2,14 @@
 
 Todas as mudanças relevantes deste projeto são registradas aqui.
 
+## [0.7.0] — 2026-11-25
+
+### Novidades
+
+- **Editar card** relê a API com o token salvo e mostra todos os campos disponíveis para adicionar/remover.
+- Ação **Criar outro card com esta API** duplica URL, autenticação, segredo, categoria e campos, abrindo o novo card em edição.
+- Vários cards podem apontar para a mesma API, sem limite; cada um escolhe seu conjunto de campos/tipo até o limite do layout.
+
 ## [0.6.1] — 2026-11-25
 
 ### Correções
