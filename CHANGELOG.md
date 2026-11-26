@@ -2,6 +2,13 @@
 
 Todas as mudanças relevantes deste projeto são registradas aqui.
 
+## [0.5.1] — 2026-11-25
+
+### Correções
+
+- Após **Testar e ler dados**, o diálogo rola até os campos encontrados, deixando claro que é preciso selecionar até 6.
+- O erro de validação (“Escolha pelo menos um campo”) agora aparece no rodapé do diálogo, sempre visível, em vez de ficar abaixo da área rolável.
+
 ## [0.5.0] — 2026-11-25
 
 ### Novidades

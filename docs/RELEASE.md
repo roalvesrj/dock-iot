@@ -80,6 +80,14 @@ Get-FileHash release\linux\*.AppImage,release\linux\*.deb -Algorithm SHA256
 
 Não há certificado configurado neste repositório. Não afirme que o build é assinado. Verifique os hashes publicados antes de instalar.
 
+## Evidência 0.5.1 — 25/11/2026
+
+- Correção de UX: campos aparecem e erro de validação fica visível.
+- `npm run check`: 94 testes.
+- `npm run test:linux` e `npm run verify:linux`: OK no WSL (Node 24.22.0 / WSLg).
+- `npm run dist:win` e `npm run dist:linux:wsl`: instaladores 0.5.1 gerados.
+- `npm run verify:packaged` e `npm run verify:linux:packaged`: OK.
+
 ## Evidência 0.5.0 — 25/11/2026
 
 - `npm run check`: 94 testes.
