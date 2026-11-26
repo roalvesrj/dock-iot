@@ -21,14 +21,14 @@ Ao criar/editar uma API, o usuário escolhe **onde exibir** o card: **Sensores, 
 - O segredo vai para `passwordEnc` via `safeStorage`; o renderer recebe apenas `hasPassword`.
 - URL fica em `metadata.api.url`, sem usuário/senha e sem chaves sensíveis na query.
 - Intervalo de polling: 10–300 s (padrão 30 s), com backoff em falhas.
-- Tipos de card: **Genérico**, **Clima** e **Chuva**.
+- Tipos de card: **Personalizado**, **Clima** e **Chuva**. O tipo é sugerido pelos campos retornados e o seletor aparece junto da lista de campos.
 
 ### Fluxo na interface
 
 1. **Conexão**: URL, autenticação e “Testar e ler dados”.
 2. **Dados**: o main busca a resposta, limita o tamanho e devolve até 40 folhas JSON com caminho, tipo e amostra.
 3. **Campos**: busca por nome/caminho, filtro “só números e Sim/Não” e lista compacta. O usuário escolhe até 6 caminhos (5 no card de chuva), define rótulo, unidade, formato e o papel de cada um.
-4. **Tipo de card**: Genérico (principal + secundários), Clima (temperatura/umidade/pressão) ou Chuva (total, taxa, ontem, 7 dias, 30 dias).
+4. **Tipo de card**: aparece junto dos campos retornados; o DockIoT sugere Personalizado, Clima ou Chuva. Em Clima, temperatura/umidade ficam em destaque; em Chuva, total/taxa/ontem/7 dias/30 dias.
 5. **Onde exibir**: escolhe Sensores, Iluminação, Clima, Rede ou Mídia.
 6. **Card**: o painel renderiza conforme o tipo e os papéis; status, última atualização e erro são comuns.
 
@@ -66,7 +66,7 @@ Telemetria: cada campo vira `api0`…`api5` em `DeviceTelemetry.values`; o paine
 
 ### Tipos de card
 
-- **Genérico**: um campo com papel `primary` em destaque; `secondary` em grade.
+- **Personalizado**: um campo com papel `primary` em destaque; `secondary` em grade.
 - **Clima**: `temperature` e `humidity` em destaque; `pressure` e demais campos em grade.
 - **Chuva** (até 5 campos):
   - `rainTotal`: total acumulado (padrão `mm`);

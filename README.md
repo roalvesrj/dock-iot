@@ -254,9 +254,9 @@ A aba **Configurações → Integrações** substitui a antiga aba Tuya e reúne
 - **Tuya**: um box com o painel de comunicação existente — login por QR, sincronização, contadores, diagnóstico e desconexão. As luzes, sensores e o clima importados continuam em **Iluminação**, **Sensores** e **Clima**.
 - **API HTTP**: cadastre um endpoint JSON, escolha a autenticação (nenhuma, Bearer, Basic ou API key em header), teste a leitura e selecione os campos com busca e filtro de métricas.
 
-Ao criar ou editar uma API, você escolhe **onde exibir** o card: **Sensores, Iluminação, Clima, Rede ou Mídia**, e o **tipo de card**:
+Ao criar ou editar uma API, você escolhe **onde exibir** o card: **Sensores, Iluminação, Clima, Rede ou Mídia**. Depois de ler os dados, o DockIoT **sugere o tipo de card** pelos campos retornados e mostra o seletor junto da lista de campos. Você pode trocar:
 
-- **Genérico** — principal + secundários;
+- **Personalizado** — principal + secundários;
 - **Clima** — temperatura/umidade em destaque, pressão e demais campos em grade;
 - **Chuva** — total, taxa, ontem, 7 dias e 30 dias (até 5 campos, com `mm`/`mm/h` automáticos).
 

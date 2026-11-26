@@ -38,6 +38,7 @@ const { push } = useToast()
 
 const displayCategory = shallowRef<DeviceCategory>('network')
 const cardType = shallowRef<ApiCardType>('generic')
+const cardTypeTouched = ref(false)
 const fieldSearch = shallowRef('')
 const onlyMetrics = shallowRef(false)
 const name = shallowRef('')
@@ -70,7 +71,7 @@ const formatItems = [
   { title: 'Sim/Não', value: 'boolean' }
 ]
 const cardTypeItems = [
-  { title: 'Genérico', value: 'generic' },
+  { title: 'Personalizado', value: 'generic' },
   { title: 'Clima', value: 'climate' },
   { title: 'Chuva', value: 'rain' }
 ]
@@ -105,11 +106,11 @@ const maxFields = computed(() => (cardType.value === 'rain' ? 5 : 6))
 const cardTypeHint = computed(() => {
   switch (cardType.value) {
     case 'rain':
-      return 'Use os papéis Total, Taxa, Ontem, 7 dias e 30 dias para montar o card de chuva.'
+      return 'Sugerido pelos campos de chuva. Use os papéis Total, Taxa, Ontem, 7 dias e 30 dias.'
     case 'climate':
-      return 'Temperatura e umidade ficam em destaque; pressão e demais campos aparecem abaixo.'
+      return 'Sugerido pelos campos de clima. Temperatura/umidade em destaque; pressão abaixo.'
     default:
-      return 'Uma métrica principal e as demais em grade.'
+      return 'Layout personalizado: uma métrica principal e as demais em grade.'
   }
 })
 
@@ -193,7 +194,28 @@ function assignDefaultRoles(): void {
 function handleCardTypeChange(value: unknown): void {
   const next = value as ApiCardType
   if (!ROLE_SEQUENCES[next]) return
+  cardTypeTouched.value = true
   cardType.value = next
+  assignDefaultRoles()
+}
+
+function suggestCardType(fields: Array<{ path: string; label: string }>): ApiCardType {
+  const text = fields
+    .map((field) => `${field.path} ${field.label}`)
+    .join(' ')
+    .toLowerCase()
+  if (/(chuva|rain|precip|pluvio|\bmm\b)/.test(text)) return 'rain'
+  if (/(temperatura|temperature|umidade|humidity|pressao|pressure|clima)/.test(text)) {
+    return 'climate'
+  }
+  return 'generic'
+}
+
+function applySuggestedCardType(fields: Array<{ path: string; label: string }>): void {
+  if (cardTypeTouched.value || fields.length === 0) return
+  const suggested = suggestCardType(fields)
+  if (suggested === cardType.value) return
+  cardType.value = suggested
   assignDefaultRoles()
 }
 
@@ -214,6 +236,7 @@ function reset(): void {
     location.value = typeof device.metadata.location === 'string' ? device.metadata.location : ''
     const api = device.metadata.api
     cardType.value = api?.cardType ?? 'generic'
+    cardTypeTouched.value = Boolean(api?.cardType)
     url.value = api?.url ?? ''
     authType.value = api?.authType ?? 'none'
     authHeader.value = api?.authHeader ?? 'X-API-Key'
@@ -240,6 +263,7 @@ function reset(): void {
       ? props.defaultCategory
       : 'network'
   cardType.value = 'generic'
+  cardTypeTouched.value = false
   name.value = ''
   location.value = ''
   url.value = ''
@@ -294,10 +318,12 @@ function toggleField(field: ApiFieldPreview, event: Event): void {
         role
       }
     ]
+    applySuggestedCardType(selected.value.map((item) => ({ path: item.path, label: item.label })))
     return
   }
 
   selected.value = selected.value.filter((item) => item.path !== field.path)
+  applySuggestedCardType(selected.value.map((item) => ({ path: item.path, label: item.label })))
 }
 
 async function loadData(): Promise<void> {
@@ -330,6 +356,7 @@ async function loadData(): Promise<void> {
     // Mantém apenas seleções que ainda existem na resposta.
     const paths = new Set(result.fields.map((field) => field.path))
     selected.value = selected.value.filter((item) => paths.has(item.path))
+    applySuggestedCardType(result.fields)
     await scrollToFields()
     push(`${result.fields.length} campo(s) encontrados`, 'success')
   } catch (reason) {
@@ -458,18 +485,6 @@ async function save(): Promise<void> {
           <p class="int-hint">O card aparece nesta categoria do dock.</p>
         </div>
 
-        <div class="int-type">
-          <label class="field-label" for="integration-card-type">Tipo de card</label>
-          <VSelect
-            id="integration-card-type"
-            :model-value="cardType"
-            :items="cardTypeItems"
-            :disabled="saving"
-            @update:model-value="handleCardTypeChange"
-          />
-          <p class="int-hint">{{ cardTypeHint }}</p>
-        </div>
-
         <div class="api-form">
           <div>
             <label class="field-label" for="integration-url">Endereço da API</label>
@@ -568,6 +583,19 @@ async function save(): Promise<void> {
               <span class="field-label">Campos encontrados</span>
               <span class="int-count">{{ selected.length }}/{{ maxFields }} selecionados</span>
             </div>
+            <div class="int-card-type">
+              <div class="int-type">
+                <label class="field-label" for="integration-card-type">Tipo de card</label>
+                <VSelect
+                  id="integration-card-type"
+                  :model-value="cardType"
+                  :items="cardTypeItems"
+                  :disabled="saving"
+                  @update:model-value="handleCardTypeChange"
+                />
+              </div>
+              <p class="int-hint">{{ cardTypeHint }}</p>
+            </div>
             <div class="int-fields-tools">
               <VTextField
                 v-model="fieldSearch"
@@ -620,6 +648,7 @@ async function save(): Promise<void> {
                   density="compact"
                   hide-details
                   aria-label="Papel no card"
+                  @update:model-value="cardTypeTouched = true"
                 />
                 <VTextField
                   v-model="item.label"
@@ -740,6 +769,26 @@ async function save(): Promise<void> {
 
 .int-type {
   max-width: 260px;
+}
+
+.int-card-type {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 8px 9px;
+  border-radius: 9px;
+  border: 1px solid var(--d-line);
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.int-card-type .int-type {
+  flex: none;
+  width: 220px;
+}
+
+.int-card-type .int-hint {
+  flex: 1;
+  margin-top: 2px;
 }
 
 .field-label {
