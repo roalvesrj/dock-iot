@@ -36,7 +36,8 @@ Um dock flutuante para os dispositivos da sua rede. Câmeras IP primeiro; sensor
 - **Tema Midnight** (padrão) e **Graphite**, tipografia Instrument Sans + IBM Plex Mono.
 - **Integração com o desktop**: bandeja, atalho global (`Alt+Shift+D`), iniciar com o sistema (Windows/macOS/Linux), ocultar o dock sem encerrar o app.
 - **Configurações completas**: cadastro/edição/teste/exclusão, descoberta ONVIF, preferências do dock, dados e diagnóstico do motor.
-- **Build para Windows, macOS e Linux** com electron-builder.
+- **Atualizações pelo GitHub**: verifica a release mais recente por SO/arquitetura, destaca a novidade no dock e mostra notas + download/instalação no Sobre. Downloads usam HTTPS, hosts do GitHub, limite de tamanho e SHA-256 obrigatório.
+- **Build para Windows, macOS e Linux** com electron-builder; release automática na `main` com instaladores, notas e checksums.
 - **Testes unitários** para banco, parsing ONVIF/eventos, WS-Discovery, Digest HTTP e normalização de URLs.
 - **Pipeline RTSP → go2rtc → WebRTC → `<video>` validado** com um stream RTSP sintético H.264 local (`npm run verify:stream`), incluindo a rota de transcodificação **Forçar H.264**. O caminho MJPEG também foi verificado com um servidor multipart local.
 - **Alertas de evento validados** por `npm run verify:events` (borda, pílula, dock, hold e preferências) e assinatura Dahua real conferida em câmeras Intelbras de teste durante o desenvolvimento.

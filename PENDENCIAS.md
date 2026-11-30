@@ -2,7 +2,7 @@
 
 Itens identificados nas revisões que **não** foram executados nesta rodada. Cada um traz o motivo e o critério para ser retomado.
 
-Atualizado em 25/11/2026 após a aba Integrações (Tuya + APIs).
+Atualizado em 30/11/2026 após o review 0.8.0 (atualizações pelo GitHub).
 
 ## Produto e protocolos
 
@@ -38,10 +38,12 @@ Atualizado em 25/11/2026 após a aba Integrações (Tuya + APIs).
 | ID | Pendência | Por que ficou | Como retomar |
 | --- | --- | --- | --- |
 | PEN-15 | Assinatura/notarização dos instaladores | Depende de certificado e infraestrutura do mantenedor; o repositório não tem chave. | Configurar certificado no `electron-builder` e documentar o processo. |
-| PEN-16 | Rodar `verify:a11y`, `verify:windows` e `verify:packaged` no CI | Exigem Windows com GUI e build empacotado; o job atual roda só checks headless. | Adicionar job Windows com `xvfb`/runner gráfico e artefato de build. |
+| PEN-16 | Rodar `verify:packaged` no CI | `verify:a11y`, `verify:windows` e `verify:update` já rodam no job Windows do CI; o smoke do pacote ainda exige baixar o artefato e depende de instalador empacotado. | Adicionar job que baixa o artefato do release job e roda `verify:packaged`. |
 | PEN-17 | Verificar/atualizar os SHA-256 do go2rtc `v1.9.15` contra upstream | O checksum foi conferido no fluxo de download, mas não foi rebaixado/verificado manualmente nesta rodada. | Baixar os três assets oficiais, comparar hashes e atualizar `resources/go2rtc-assets.json` se necessário. |
 | PEN-18 | Revisar licença de `bonjour-service` antes de distribuição pública | Dependência nova de descoberta mDNS; a política de licenças do projeto não foi formalizada. | Conferir licença MIT/ISC e registrar em `docs/` se necessário. |
 | PEN-19 | Resolver advisories moderados da cadeia dev do `electron-builder` | Sem correção não-major; não afetam o runtime empacotado. `npm audit --omit=dev` está limpo. | Reavaliar a cada bump do `electron-builder`; não forçar major sem validação de empacotamento. |
+| PEN-25 | Teste E2E real do download/checksum/instalação | `verify:update` cobre API, dock, modal e acessibilidade, mas o download real de instalador em CI exigiria release de teste e abertura de executável (UAC/SmartScreen). | Publicar uma release de teste e validar download + SHA-256 + abertura em Windows e Linux/WSL, sem automatizar a execução do instalador. |
+| PEN-26 | Acompanhar hosts de CDN do GitHub no update | A allowlist cobre `github.com`, `objects.githubusercontent.com` e `release-assets.githubusercontent.com`; se o GitHub mudar o host de redirecionamento, o download falha fechado. | Monitorar falhas de update nas primeiras releases e ajustar a allowlist com validação de host final. |
 
 ## Observações
 

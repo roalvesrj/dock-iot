@@ -387,6 +387,16 @@ Detalhes de contrato e segurança em `docs/INTEGRATIONS.md`.
 | Eventos em cascata Dahua → ONVIF → vídeo | funciona com câmeras que expõem API, ONVIF ou nenhum dos dois | fallback por vídeo depende da janela aberta |
 | SQLite local | operação offline e consultas simples | sem sincronização multi-dispositivo |
 
+## Atualizações
+
+`UpdateService` consulta `GET /repos/roalvesrj/dock-iot/releases/latest` (ou `DOCKIOT_UPDATE_API_URL` em testes), compara a tag com `app.getVersion()` e escolhe o instalador por `process.platform`/`process.arch`:
+
+- Windows: setup `.exe` x64/arm64;
+- Linux: `.deb` ou `.AppImage` (preferindo AppImage quando `APPIMAGE` está definido);
+- macOS: `.dmg` (fallback `.zip`).
+
+O status é enviado para `dock`/`settings` por `updates:status-changed`. O dock mostra um pill quando há versão nova; `updates.open` abre Configurações → Sobre com o modal de novidades. O download roda no main, exige HTTPS em hosts do GitHub, limita o tamanho, exige `SHA256SUMS.txt` e confere o SHA-256 antes de abrir o instalador com `shell.openPath`/`spawn`. Em desenvolvimento o polling automático fica desligado; o botão “Verificar” continua funcional.
+
 ## O que ainda não está aqui
 
 - Gravação em disco, timeline e retenção.
@@ -394,6 +404,6 @@ Detalhes de contrato e segurança em `docs/INTEGRATIONS.md`.
 - Eventos proprietários do UniFi Protect (a integração atual usa detecção por vídeo quando não há credenciais/API).
 - Detecção local por vídeo em segundo plano, sem a janela da câmera aberta.
 - Adaptadores reais para MQTT, Zigbee, Home Assistant, HTTP de sensores etc.
-- Atualizações automáticas e assinatura de código.
+- Assinatura/notarização de código.
 - i18n. A interface está em pt-BR.
 - Testes E2E de vídeo com uma câmera física. O pipeline completo (RTSP sintético H.264 → go2rtc → WHEP → `<video>`) foi validado com `npm run verify:stream`; o script usa ffmpeg para publicar um `testsrc2` em um go2rtc externo e confere `readyState`/`currentTime` no renderer. As assinaturas de eventos Dahua foram validadas em câmeras Intelbras reais, mas sem capturar um movimento real nas janelas de teste.

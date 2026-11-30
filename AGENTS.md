@@ -70,6 +70,7 @@ Regras:
 - Links externos: somente `http(s)` via `shell.openExternal`; nunca `file:` ou `javascript:`.
 - Logs não podem conter `user:pass@`, `Authorization` ou tokens. Use `redactSecrets`.
 - go2rtc: versão fixa, SHA-256 em `resources/go2rtc-assets.json`, host de download permitido e limite de tamanho. Não volte para `releases/latest`.
+- Atualizações: download só em HTTPS de hosts do GitHub, limite de tamanho, `SHA256SUMS.txt` obrigatório e verificação SHA-256 **antes** de abrir o instalador. Sem integridade verificável, falhe fechado. Remova download parcial/órfão ao falhar e valide o host final após redirecionamentos.
 - Dependências: rode `npm audit` antes de release; não introduza pacote sem necessidade. `adm-zip` deve permanecer `>= 0.6.1`.
 - Não commite `.env`, bancos, logs, chaves ou dumps.
 
