@@ -25,6 +25,14 @@ import { isPrivateHost, type LanDevice } from './tuyaNet'
 const CLIENT_ID = 'HA_3y9q4ak7g4ephrvke'
 const SCHEMA = 'haauthorize'
 const QR_HOST = 'https://apigw.iotbing.com'
+const TUYA_ENDPOINT_SUFFIXES = [
+  'iotbing.com',
+  'tuyaeu.com',
+  'tuyaus.com',
+  'tuyacn.com',
+  'tuyain.com',
+  'tuya.com'
+]
 const SESSION_KEY = 'tuya.session'
 const LAST_SYNC_KEY = 'tuya.lastSyncAt'
 
@@ -150,6 +158,23 @@ async function fetchTuya(url: string, init?: RequestInit): Promise<Response> {
   } catch {
     throw new Error('Não foi possível falar com a nuvem Tuya. Verifique a conexão.')
   }
+}
+
+export function normalizeTuyaEndpoint(raw: string): string {
+  let url: URL
+  try {
+    url = new URL(raw.trim())
+  } catch {
+    throw new Error('A Tuya retornou um endpoint inválido')
+  }
+  if (url.protocol !== 'https:') {
+    throw new Error('O endpoint da Tuya precisa usar https://')
+  }
+  const host = url.hostname.toLowerCase()
+  if (!TUYA_ENDPOINT_SUFFIXES.some((suffix) => host === suffix || host.endsWith(`.${suffix}`))) {
+    throw new Error('O endpoint da Tuya não pertence a um domínio permitido')
+  }
+  return url.origin
 }
 
 function randomString(length: number): string {
@@ -362,8 +387,7 @@ export class TuyaCloudService {
         throw new Error('Login concluído sem token de acesso')
       }
 
-      const endpoint = String(result.endpoint ?? result.end_point ?? '')
-      if (!endpoint) throw new Error('A Tuya não retornou o endpoint da conta')
+      const endpoint = normalizeTuyaEndpoint(String(result.endpoint ?? result.end_point ?? ''))
 
       this.session = {
         userCode,
@@ -694,7 +718,8 @@ export class TuyaCloudService {
     headers['X-sign'] = signString(hashKey, encryptedParams, encryptedBody, headers)
 
     const query = encryptedParams ? `?encdata=${encodeQuery(encryptedParams)}` : ''
-    const response = await fetchTuya(`${this.session.endpoint}${path}${query}`, {
+    const endpoint = normalizeTuyaEndpoint(this.session.endpoint)
+    const response = await fetchTuya(`${endpoint}${path}${query}`, {
       method,
       headers: {
         ...headers,
@@ -770,7 +795,8 @@ export class TuyaCloudService {
       'X-token': this.session.token.accessToken
     }
     headers['X-sign'] = signString(hashKey, '', '', headers)
-    const response = await fetchTuya(`${this.session.endpoint}${path}`, {
+    const endpoint = normalizeTuyaEndpoint(this.session.endpoint)
+    const response = await fetchTuya(`${endpoint}${path}`, {
       method,
       headers,
       signal: AbortSignal.timeout(15_000)

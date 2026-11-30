@@ -21,12 +21,6 @@ export function categorySingular(category: DeviceCategory): string {
   return CATEGORY_SINGULAR[category]
 }
 
-export function statusKind(status: DeviceStatus): 'online' | 'offline' | 'pending' | 'error' {
-  if (status.online === true) return 'online'
-  if (status.online === false) return 'offline'
-  return 'pending'
-}
-
 export function statusText(status: DeviceStatus): string {
   if (status.online === true) {
     if (status.streamState === 'live') return 'Ao vivo'

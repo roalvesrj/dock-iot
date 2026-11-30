@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { Bell, Cloud, CloudOff, QrCode, RefreshCw, ShieldCheck, Unplug } from '@lucide/vue'
 import type { Device, TuyaCloudStatus } from '@shared/types'
-import { SOURCE_LABELS } from '@shared/constants'
+import { SOURCE_LABELS, SOURCE_TYPE } from '@shared/constants'
 import { useToast } from '../../composables/useToast'
 import StatusDot from '../StatusDot.vue'
 
@@ -57,8 +57,8 @@ const diagnostics = computed(() =>
   allDevices.value
     .filter(
       (device) =>
-        device.status.online !== true ||
-        (device.sourceType === 'tuya' && device.metadata.tuya?.supportLocal === false)
+        device.sourceType === SOURCE_TYPE.TUYA &&
+        (device.status.online !== true || device.metadata.tuya?.supportLocal === false)
     )
     .map((device) => ({ device, reason: reasonFor(device) }))
     .sort((a, b) => {
@@ -567,7 +567,7 @@ onBeforeUnmount(() => {
   gap: 2px;
   align-items: flex-end;
   flex: none;
-  font-size: 8.5px;
+  font-size: 9.5px;
   color: var(--d-faint);
 }
 
@@ -584,7 +584,7 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 5px;
   margin-left: auto;
-  font-size: 8.5px;
+  font-size: 9.5px;
   color: var(--d-faint);
 }
 
@@ -663,7 +663,7 @@ onBeforeUnmount(() => {
 }
 
 .tuya-step-hint {
-  font-size: 8.5px;
+  font-size: 9.5px;
   color: var(--d-faint);
 }
 
@@ -684,7 +684,7 @@ onBeforeUnmount(() => {
   margin-top: 16px;
   padding-top: 12px;
   border-top: 1px solid var(--d-line);
-  font-size: 8.5px;
+  font-size: 9.5px;
   line-height: 1.4;
   color: var(--d-faint);
 }
@@ -736,7 +736,7 @@ onBeforeUnmount(() => {
 
 .field-hint {
   margin: 6px 0 0;
-  font-size: 9px;
+  font-size: 10px;
   line-height: 1.4;
   color: var(--d-faint);
 }
@@ -762,7 +762,8 @@ onBeforeUnmount(() => {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  font-size: 10px;
+  min-height: 24px;
+  font-size: 10.5px;
   color: var(--d-text-soft);
   cursor: pointer;
   list-style: none;
@@ -773,7 +774,7 @@ onBeforeUnmount(() => {
 }
 
 .tuya-diag summary .mono {
-  font-size: 8.5px;
+  font-size: 9.5px;
   color: var(--d-faint);
 }
 
@@ -794,7 +795,7 @@ onBeforeUnmount(() => {
   grid-template-columns: 8px minmax(0, 1fr) auto;
   align-items: center;
   gap: 6px;
-  font-size: 9px;
+  font-size: 10px;
 }
 
 .diag-name {
@@ -813,7 +814,7 @@ onBeforeUnmount(() => {
 .diag-state {
   grid-column: 2 / -1;
   color: var(--d-faint);
-  font-size: 8.5px;
+  font-size: 9.5px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

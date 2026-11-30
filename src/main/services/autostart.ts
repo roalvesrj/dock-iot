@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { app } from 'electron'
@@ -42,9 +42,4 @@ export function applyAutostart(enabled: boolean): void {
   } catch (error) {
     console.warn('[DockIoT] Não foi possível ajustar a inicialização automática:', error)
   }
-}
-
-export function installedForAutostart(): boolean {
-  if (process.platform === 'linux') return existsSync(linuxAutostartFile())
-  return app.getLoginItemSettings().openAtLogin
 }

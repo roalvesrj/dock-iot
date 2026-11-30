@@ -88,7 +88,7 @@ async function confirmDelete(): Promise<void> {
     <section class="src-box api-box" aria-label="APIs HTTP">
       <header class="box-head">
         <div>
-          <h4 class="box-title">APIs HTTP</h4>
+          <h3 class="box-title">APIs HTTP</h3>
           <p class="box-copy">
             Leia um endpoint JSON e escolha até 6 campos para o card. O token fica no cofre do
             sistema.
@@ -104,7 +104,7 @@ async function confirmDelete(): Promise<void> {
         <span class="int-empty-icon" aria-hidden="true">
           <Blocks :size="22" :stroke-width="1.7" />
         </span>
-        <h4 class="int-empty-title">Nenhuma API configurada</h4>
+        <h3 class="int-empty-title">Nenhuma API configurada</h3>
         <p class="int-empty-copy">
           Adicione um endpoint HTTP para transformar a resposta JSON em um card do dock.
         </p>

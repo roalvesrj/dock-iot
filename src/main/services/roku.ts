@@ -12,10 +12,12 @@ import type {
   RokuProbeResult
 } from '@shared/types'
 import type { DevicesRepository, StoredDevice } from '../db/devices'
+import { readBodyLimited } from './http'
 import { isPrivateHost } from './tuyaNet'
 
 const POLL_INTERVAL_MS = 6000
 const REQUEST_TIMEOUT_MS = 3000
+const MAX_RESPONSE_BYTES = 512 * 1024
 
 const parser = new XMLParser({
   ignoreAttributes: false,
@@ -445,8 +447,19 @@ export class RokuService {
       redirect: 'error',
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
     })
-    if (response.status === 403) throw new RokuLimitedModeError()
-    if (!response.ok) throw new Error(`O Roku respondeu ${response.status}`)
-    return response.text()
+    if (response.status === 403) {
+      await response.body?.cancel().catch(() => undefined)
+      throw new RokuLimitedModeError()
+    }
+    if (!response.ok) {
+      await response.body?.cancel().catch(() => undefined)
+      throw new Error(`O Roku respondeu ${response.status}`)
+    }
+    const body = await readBodyLimited(
+      response,
+      MAX_RESPONSE_BYTES,
+      'Resposta do Roku acima do limite'
+    )
+    return body.toString('utf8')
   }
 }

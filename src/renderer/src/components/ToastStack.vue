@@ -100,10 +100,10 @@ const { toasts, dismiss } = useToast()
 .toast-close {
   display: grid;
   place-items: center;
-  width: 20px;
-  height: 20px;
+  width: 26px;
+  height: 26px;
   border: 0;
-  border-radius: 6px;
+  border-radius: 7px;
   background: transparent;
   color: var(--d-faint);
   cursor: pointer;

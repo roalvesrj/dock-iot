@@ -23,6 +23,7 @@ function normalizeXaddr(xaddr: string): string {
 
 export class OnvifEventSource {
   private stopped = false
+  private controller = new AbortController()
   private subscriptionUrl: string | null = null
   private subscriptionCreatedAt = 0
   private failures = 0
@@ -31,6 +32,7 @@ export class OnvifEventSource {
 
   async start(): Promise<boolean> {
     this.stopped = false
+    this.controller = new AbortController()
     try {
       const eventsUrl = await this.resolveEventService()
       if (!eventsUrl) return false
@@ -47,6 +49,7 @@ export class OnvifEventSource {
 
   stop(): void {
     this.stopped = true
+    this.controller.abort()
     this.subscriptionUrl = null
   }
 
@@ -55,7 +58,8 @@ export class OnvifEventSource {
       normalizeXaddr(this.options.xaddr),
       GET_CAPABILITIES_ACTION,
       '<tds:GetCapabilities><tds:Category>All</tds:Category></tds:GetCapabilities>',
-      this.options.credentials
+      this.options.credentials,
+      this.controller.signal
     )
     const response = findResponseNode(body, 'GetCapabilitiesResponse')
     const capabilities = response.Capabilities as Record<string, unknown> | undefined
@@ -70,7 +74,8 @@ export class OnvifEventSource {
       `<tev:CreatePullPointSubscription>
         <tev:InitialTerminationTime>PT10M</tev:InitialTerminationTime>
       </tev:CreatePullPointSubscription>`,
-      this.options.credentials
+      this.options.credentials,
+      this.controller.signal
     )
     const response = findResponseNode(body, 'CreatePullPointSubscriptionResponse')
     const reference = response.SubscriptionReference as Record<string, unknown> | undefined
@@ -115,7 +120,8 @@ export class OnvifEventSource {
             <tev:Timeout>PT8S</tev:Timeout>
             <tev:MessageLimit>10</tev:MessageLimit>
           </tev:PullMessages>`,
-          this.options.credentials
+          this.options.credentials,
+          this.controller.signal
         )
         const events = parseOnvifNotificationBody(body)
         for (const event of events) this.options.onEvent(event)

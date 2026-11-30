@@ -327,6 +327,7 @@ onBeforeUnmount(() => {
     :muted="muted"
     autoplay
     playsinline
+    aria-label="Vídeo ao vivo da câmera"
     @click="videoRef?.paused && videoRef?.play()"
   />
 </template>

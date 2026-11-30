@@ -2,6 +2,9 @@ import { safeStorage } from 'electron'
 
 const SAFE_PREFIX = 'safe:'
 const PLAIN_PREFIX = 'plain:'
+const LINUX_PLATFORM = 'linux'
+const PLAINTEXT_BACKEND = 'basic_text'
+const UNKNOWN_BACKEND = 'unknown'
 
 export class SecretStorageUnavailableError extends Error {
   constructor() {
@@ -14,13 +17,22 @@ export class SecretStorageUnavailableError extends Error {
 }
 
 export function isSecretStorageAvailable(): boolean {
-  return safeStorage.isEncryptionAvailable()
+  if (!safeStorage.isEncryptionAvailable()) return false
+  if (process.platform !== LINUX_PLATFORM) return true
+
+  try {
+    const backend = safeStorage.getSelectedStorageBackend()
+    // Backends sem keyring não oferecem proteção real; falhar fechado.
+    return backend !== PLAINTEXT_BACKEND && backend !== UNKNOWN_BACKEND
+  } catch {
+    return false
+  }
 }
 
 export function encryptSecret(value: string | null | undefined): string | null {
   if (!value) return null
 
-  if (safeStorage.isEncryptionAvailable()) {
+  if (isSecretStorageAvailable()) {
     const encrypted = safeStorage.encryptString(value)
     return `${SAFE_PREFIX}${encrypted.toString('base64')}`
   }

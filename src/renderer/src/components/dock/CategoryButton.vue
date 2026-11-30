@@ -27,6 +27,12 @@ const icon = computed(() => CATEGORY_ICONS[props.category])
 const label = computed(() => categoryLabel(props.category))
 const accent = computed(() => ACCENTS[props.category])
 
+const accessibleLabel = computed(() =>
+  props.showLabel
+    ? undefined
+    : `Abrir ${label.value} (${props.count} ${props.count === 1 ? 'dispositivo' : 'dispositivos'})`
+)
+
 const titleText = computed(() => {
   const parts = [
     `${label.value} · ${props.count} ${props.count === 1 ? 'dispositivo' : 'dispositivos'}`
@@ -43,13 +49,13 @@ const titleText = computed(() => {
     class="cat no-drag"
     :class="{ 'is-active': active, 'is-motion': motion, 'no-label': !showLabel }"
     :style="{ '--tile': accent }"
-    :aria-label="showLabel ? undefined : `Abrir ${label}`"
+    :aria-label="accessibleLabel"
     :aria-pressed="active"
     :title="titleText"
     @click="$emit('select')"
   >
-    <span class="cat-tile" aria-hidden="true">
-      <component :is="icon" :size="16" :stroke-width="1.9" />
+    <span class="cat-tile">
+      <component :is="icon" :size="16" :stroke-width="1.9" aria-hidden="true" />
       <span v-if="offline" class="cat-offline" title="Há dispositivos offline" />
       <span v-if="count > 0" class="cat-count mono">{{ count }}</span>
     </span>

@@ -12,8 +12,10 @@ import type {
 import {
   CATEGORY_LABELS,
   CATEGORY_ORDER,
+  EVENT_SOUND,
   MONITOR_INTERVALS,
-  SHORTCUT_PRESETS
+  SHORTCUT_PRESETS,
+  THEME_NAME
 } from '@shared/constants'
 import { useToast } from '../../composables/useToast'
 import { CATEGORY_ICONS } from '../../utils/device'
@@ -31,15 +33,16 @@ const props = defineProps<{
 }>()
 
 const { push } = useToast()
+const latestSettings = shallowRef(props.settings)
 const opacity = ref(Math.round(props.settings.dockOpacity * 100))
 const eventVolume = ref(Math.round(props.settings.eventSoundVolume * 100))
 const testingEvent = shallowRef(false)
 const busy = shallowRef<'remove-demos' | 'restore-demos' | null>(null)
 
 const eventSoundItems = [
-  { title: 'Desligado', value: 'off' },
-  { title: 'Suave', value: 'soft' },
-  { title: 'Alerta', value: 'alert' }
+  { title: 'Desligado', value: EVENT_SOUND.OFF },
+  { title: 'Suave', value: EVENT_SOUND.SOFT },
+  { title: 'Alerta', value: EVENT_SOUND.ALERT }
 ] as const
 
 const categoryAlertItems = computed(() =>
@@ -51,12 +54,12 @@ const categoryAlertItems = computed(() =>
 )
 
 const soundPreview = computed(() => {
-  const cameraSound = props.settings.categoryAlerts.camera.sound
-  if (cameraSound !== 'off') return cameraSound
+  const cameraSound = latestSettings.value.categoryAlerts.camera.sound
+  if (cameraSound !== EVENT_SOUND.OFF) return cameraSound
   return (
-    CATEGORY_ORDER.map((category) => props.settings.categoryAlerts[category].sound).find(
-      (sound) => sound !== 'off'
-    ) ?? 'off'
+    CATEGORY_ORDER.map((category) => latestSettings.value.categoryAlerts[category].sound).find(
+      (sound) => sound !== EVENT_SOUND.OFF
+    ) ?? EVENT_SOUND.OFF
   )
 })
 
@@ -81,6 +84,14 @@ const intervalItems = MONITOR_INTERVALS.map((seconds) => ({
 }))
 
 watch(
+  () => props.settings,
+  (value) => {
+    latestSettings.value = value
+  },
+  { immediate: true }
+)
+
+watch(
   () => props.settings.dockOpacity,
   (value) => {
     opacity.value = Math.round(value * 100)
@@ -95,8 +106,9 @@ watch(
 )
 
 async function update(patch: Partial<AppSettings>): Promise<void> {
+  latestSettings.value = { ...latestSettings.value, ...patch }
   try {
-    await window.dockiot.settings.update(patch)
+    latestSettings.value = await window.dockiot.settings.update(patch)
   } catch (error) {
     push(error instanceof Error ? error.message : 'Não foi possível salvar a preferência', 'error')
   }
@@ -118,21 +130,23 @@ function setCameraWindowSize(value: CameraWindowSize): void {
 }
 
 function setCategoryNotify(category: DeviceCategory, value: unknown): void {
+  const current = latestSettings.value.categoryAlerts
   const next = {
-    ...props.settings.categoryAlerts,
-    [category]: { ...props.settings.categoryAlerts[category], notify: Boolean(value) }
+    ...current,
+    [category]: { ...current[category], notify: Boolean(value) }
   }
   void update({ categoryAlerts: next })
 }
 
 function setCategorySound(category: DeviceCategory, value: unknown): void {
-  const sound = (value ?? 'off') as CategoryAlertSettings['sound']
+  const sound = (value ?? EVENT_SOUND.OFF) as CategoryAlertSettings['sound']
+  const current = latestSettings.value.categoryAlerts
   const next = {
-    ...props.settings.categoryAlerts,
-    [category]: { ...props.settings.categoryAlerts[category], sound }
+    ...current,
+    [category]: { ...current[category], sound }
   }
   void update({ categoryAlerts: next })
-  if (sound === 'off') return
+  if (sound === EVENT_SOUND.OFF) return
   primeAudio()
   playEventSound(sound, eventVolume.value / 100, { force: true })
 }
@@ -352,8 +366,9 @@ async function restoreDemos(): Promise<void> {
           <button
             type="button"
             class="theme-card"
-            :class="{ active: settings.theme === 'midnight' }"
-            @click="update({ theme: 'midnight' })"
+            :class="{ active: settings.theme === THEME_NAME.MIDNIGHT }"
+            :aria-pressed="settings.theme === THEME_NAME.MIDNIGHT"
+            @click="update({ theme: THEME_NAME.MIDNIGHT })"
           >
             <span class="theme-preview theme-midnight">
               <span class="preview-dock"><i /><i /><i /></span>
@@ -366,8 +381,9 @@ async function restoreDemos(): Promise<void> {
           <button
             type="button"
             class="theme-card"
-            :class="{ active: settings.theme === 'graphite' }"
-            @click="update({ theme: 'graphite' })"
+            :class="{ active: settings.theme === THEME_NAME.GRAPHITE }"
+            :aria-pressed="settings.theme === THEME_NAME.GRAPHITE"
+            @click="update({ theme: THEME_NAME.GRAPHITE })"
           >
             <span class="theme-preview theme-graphite">
               <span class="preview-dock"><i /><i /><i /></span>
@@ -476,7 +492,7 @@ async function restoreDemos(): Promise<void> {
             :min="0"
             :max="100"
             :step="5"
-            :disabled="soundPreview === 'off'"
+            :disabled="soundPreview === EVENT_SOUND.OFF"
             hide-details
             @end="commitEventVolume"
           />
@@ -657,7 +673,7 @@ async function restoreDemos(): Promise<void> {
 }
 
 .size-meta {
-  font-size: 8.5px;
+  font-size: 9.5px;
   color: var(--d-faint);
 }
 
@@ -687,7 +703,7 @@ async function restoreDemos(): Promise<void> {
 .category-alert-head {
   border-bottom: 1px solid var(--d-line);
   background: rgba(255, 255, 255, 0.02);
-  font-size: 9px;
+  font-size: 10px;
   color: var(--d-faint);
 }
 

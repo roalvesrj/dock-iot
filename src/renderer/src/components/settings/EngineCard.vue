@@ -226,7 +226,7 @@ function openProject(): void {
 }
 
 .engine-version {
-  font-size: 8.5px;
+  font-size: 9.5px;
   color: var(--d-faint);
 }
 
@@ -241,7 +241,7 @@ function openProject(): void {
   align-items: center;
   gap: 9px;
   margin-top: 11px;
-  font-size: 8.5px;
+  font-size: 9.5px;
   color: var(--d-muted);
 }
 
@@ -267,7 +267,7 @@ function openProject(): void {
   margin-top: 10px;
   padding: 7px 9px;
   border-radius: 7px;
-  font-size: 9px;
+  font-size: 10px;
   line-height: 1.45;
   background: rgba(255, 255, 255, 0.03);
   color: var(--d-muted);

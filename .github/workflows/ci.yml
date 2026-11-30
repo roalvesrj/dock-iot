@@ -40,3 +40,9 @@ jobs:
 
       - name: Build
         run: npm run build
+
+      - name: Acessibilidade nas janelas reais
+        run: npm run verify:a11y
+
+      - name: Regressão de janelas e dock
+        run: npm run verify:windows

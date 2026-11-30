@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, shallowRef } from 'vue'
+import { useTheme } from 'vuetify'
 import type { Bootstrap, ThemeName, WindowRole } from '@shared/types'
 import AppLogo from './components/AppLogo.vue'
 import ToastStack from './components/ToastStack.vue'
@@ -11,10 +12,12 @@ const bootstrap = shallowRef<Bootstrap | null>(null)
 const failure = shallowRef<string | null>(null)
 const role = shallowRef<WindowRole>('dock')
 const unsubscribers: Array<() => void> = []
+const vuetifyTheme = useTheme()
 
-function applyTheme(targetRole: WindowRole, theme: ThemeName): void {
-  document.documentElement.dataset.theme = theme
+function applyTheme(targetRole: WindowRole, themeName: ThemeName): void {
+  document.documentElement.dataset.theme = themeName
   document.documentElement.dataset.role = targetRole
+  vuetifyTheme.global.name.value = themeName
 }
 
 onMounted(async () => {

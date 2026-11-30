@@ -1,4 +1,4 @@
-import { appendFileSync, mkdirSync, renameSync, rmSync, statSync } from 'node:fs'
+import { appendFile, mkdir, rename, rm, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 
 export type LogLevel = 'info' | 'warn' | 'error'
@@ -29,33 +29,31 @@ export function redactLogText(text: string): string {
 export function createDiagnosticsLogger(userDataPath: string): DiagnosticsLogger {
   const directory = join(userDataPath, 'logs')
   const file = join(directory, 'dockiot.log')
-  try {
-    mkdirSync(directory, { recursive: true })
-  } catch {
-    // sem diretório de logs o app continua funcionando
-  }
+  let queue = Promise.resolve()
+  let directoryReady = false
 
   const write = (level: LogLevel, message: string): void => {
-    try {
-      if (statSync(file).size > MAX_LOG_BYTES) {
-        rmSync(`${file}.1`, { force: true })
-        renameSync(file, `${file}.1`)
-      }
-    } catch {
-      // arquivo ainda não existe
-    }
-    try {
-      appendFileSync(
-        file,
-        `${new Date().toISOString()} ${level.toUpperCase()} ${redactLogText(message)}\n`,
-        {
-          encoding: 'utf8',
-          mode: 0o600
+    const line = `${new Date().toISOString()} ${level.toUpperCase()} ${redactLogText(message)}\n`
+    queue = queue
+      .then(async () => {
+        if (!directoryReady) {
+          await mkdir(directory, { recursive: true })
+          directoryReady = true
         }
-      )
-    } catch {
-      // diagnóstico nunca derruba o app
-    }
+        try {
+          const current = await stat(file)
+          if (current.size > MAX_LOG_BYTES) {
+            await rm(`${file}.1`, { force: true })
+            await rename(file, `${file}.1`)
+          }
+        } catch {
+          // arquivo ainda não existe
+        }
+        await appendFile(file, line, { encoding: 'utf8', mode: 0o600 })
+      })
+      .catch(() => {
+        // diagnóstico nunca derruba o app
+      })
   }
 
   return {

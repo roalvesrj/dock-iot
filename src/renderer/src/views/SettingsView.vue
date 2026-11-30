@@ -444,7 +444,7 @@ onBeforeUnmount(() => {
 
 .nav-count {
   margin-left: auto;
-  font-size: 9px;
+  font-size: 10px;
   color: var(--d-faint);
 }
 
@@ -483,13 +483,13 @@ onBeforeUnmount(() => {
 
 .engine-mini-state {
   margin-left: auto;
-  font-size: 8.5px;
+  font-size: 9.5px;
   color: var(--d-faint);
 }
 
 .sidebar-meta {
   padding: 6px 8px 0;
-  font-size: 8.5px;
+  font-size: 9.5px;
   color: var(--d-faint);
 }
 
@@ -538,7 +538,7 @@ onBeforeUnmount(() => {
 }
 
 .page-meta {
-  font-size: 9px;
+  font-size: 10px;
   color: var(--d-faint);
   white-space: nowrap;
   padding-bottom: 2px;
@@ -546,5 +546,38 @@ onBeforeUnmount(() => {
 
 .main :deep(.page-scroll) {
   position: relative;
+}
+
+@media (max-width: 980px) {
+  .sidebar {
+    width: 180px;
+    padding-inline: 8px;
+  }
+
+  .page-head {
+    padding: 16px 18px 14px;
+  }
+}
+
+@media (max-width: 760px) {
+  .sidebar {
+    width: 64px;
+    padding-inline: 6px;
+  }
+
+  .nav-item {
+    justify-content: center;
+    padding-inline: 4px;
+  }
+
+  .nav-item span:not(.nav-count),
+  .engine-mini-label,
+  .sidebar-meta {
+    display: none;
+  }
+
+  .engine-mini {
+    justify-content: center;
+  }
 }
 </style>

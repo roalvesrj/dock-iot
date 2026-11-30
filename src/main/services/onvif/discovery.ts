@@ -7,6 +7,7 @@ import { asArray, textOf } from './xml'
 const DISCOVERY_ADDRESS = '239.255.255.250'
 const DISCOVERY_PORT = 3702
 const SCAN_DURATION_MS = 4200
+const MAX_DISCOVERY_RESULTS = 64
 
 const parser = new XMLParser({
   ignoreAttributes: false,
@@ -146,8 +147,10 @@ export class OnvifDiscovery {
       const found = parseProbeMatch(message.toString('utf8'))
       if (!found.length) return
 
+      const remaining = MAX_DISCOVERY_RESULTS - this.state.results.length
+      if (remaining <= 0) return
       const known = new Set(this.state.results.map((item) => item.xaddr))
-      const additions = found.filter((item) => !known.has(item.xaddr))
+      const additions = found.filter((item) => !known.has(item.xaddr)).slice(0, remaining)
       if (!additions.length) return
 
       this.state = { ...this.state, results: [...this.state.results, ...additions] }

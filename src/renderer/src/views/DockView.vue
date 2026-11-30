@@ -166,6 +166,11 @@ onMounted(() => {
   unsubscribers.push(
     window.dockiot.devices.onChanged(({ devices: next }) => {
       devices.value = [...next]
+      const ids = new Set(next.map((device) => device.id))
+      motionIds.value = motionIds.value.filter((id) => ids.has(id))
+      for (const id of [...soundingIds]) {
+        if (!ids.has(id)) soundingIds.delete(id)
+      }
     }),
     window.dockiot.devices.onStatus(({ deviceId, status }) => {
       patchDevice(deviceId, { status })
@@ -417,14 +422,14 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   gap: 3px;
-  height: 22px;
-  padding: 0 6px;
+  height: 26px;
+  padding: 0 7px;
   margin-right: 3px;
   border: 1px solid var(--d-line);
   border-radius: 7px;
   background: rgba(255, 255, 255, 0.03);
   color: var(--d-muted);
-  font-size: 8.5px;
+  font-size: 9.5px;
   line-height: 1;
   cursor: pointer;
   transition:

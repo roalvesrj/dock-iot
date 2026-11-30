@@ -8,13 +8,14 @@ import './styles/settings.css'
 
 import { createApp } from 'vue'
 import { createVuetify } from 'vuetify'
+import { THEME_NAME } from '@shared/constants'
 import App from './App.vue'
 
 const vuetify = createVuetify({
   theme: {
-    defaultTheme: 'dockiot',
+    defaultTheme: THEME_NAME.MIDNIGHT,
     themes: {
-      dockiot: {
+      [THEME_NAME.MIDNIGHT]: {
         dark: true,
         colors: {
           background: '#070b10',
@@ -30,6 +31,24 @@ const vuetify = createVuetify({
           error: '#ff7a7a',
           'on-background': '#e9eff6',
           'on-surface': '#e9eff6'
+        }
+      },
+      [THEME_NAME.GRAPHITE]: {
+        dark: true,
+        colors: {
+          background: '#0b0c0e',
+          surface: '#14161a',
+          'surface-bright': '#20242b',
+          'surface-light': '#191c21',
+          primary: '#8fbaff',
+          'on-primary': '#061628',
+          secondary: '#8f97a5',
+          success: '#5ad9a4',
+          info: '#8fbaff',
+          warning: '#efb45c',
+          error: '#ff8585',
+          'on-background': '#f1f3f7',
+          'on-surface': '#f1f3f7'
         }
       }
     }

@@ -73,12 +73,3 @@ export async function findLanDevice(
     return null
   }
 }
-
-export async function findLanHost(
-  id: string,
-  key: string,
-  timeoutSec = 1.5
-): Promise<string | null> {
-  const found = await findLanDevice(id, key, timeoutSec)
-  return found?.ip ?? null
-}

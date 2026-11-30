@@ -118,7 +118,7 @@ if (entrada) {
   await pin.click()
   await entrada.page.waitForTimeout(300)
 
-  await entrada.page.evaluate(() => window.dockiot.settings.update({ cameraWindowSize: 'small' }))
+  await dock.evaluate(() => window.dockiot.settings.update({ cameraWindowSize: 'small' }))
   await entrada.page.waitForTimeout(900)
   await entrada.page.mouse.move(180, 12)
   await entrada.page.waitForTimeout(200)
@@ -134,7 +134,7 @@ if (entrada) {
   await entrada.page.waitForTimeout(200)
   await pin.click()
   await entrada.page.waitForTimeout(300)
-  await entrada.page.evaluate(() => window.dockiot.settings.update({ cameraWindowSize: 'large' }))
+  await dock.evaluate(() => window.dockiot.settings.update({ cameraWindowSize: 'large' }))
   await entrada.page.waitForTimeout(900)
 
   await dock.evaluate(() => window.dockiot.events.test())

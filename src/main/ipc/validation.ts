@@ -79,13 +79,6 @@ export const categorySchema = z.object({
   category: z.enum(DEVICE_CATEGORIES)
 })
 
-export const windowBoundsSchema = z.object({
-  x: z.number().int(),
-  y: z.number().int(),
-  width: z.number().int().min(200),
-  height: z.number().int().min(150)
-})
-
 export const dockSizeSchema = z.object({
   width: z.number().int().min(280).max(1400),
   height: z.number().int().min(48).max(140)

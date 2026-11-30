@@ -182,7 +182,7 @@ defineExpose({ capture })
 }
 
 .demo-chip {
-  font-size: 8.5px;
+  font-size: 9.5px;
   letter-spacing: 0.12em;
   color: #ffe6b3;
   background: rgba(20, 15, 6, 0.55);
@@ -197,7 +197,7 @@ defineExpose({ capture })
   flex-direction: column;
   align-items: flex-end;
   gap: 1px;
-  font-size: 9px;
+  font-size: 10px;
   line-height: 1.3;
   color: rgba(255, 255, 255, 0.72);
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
@@ -207,7 +207,7 @@ defineExpose({ capture })
   position: absolute;
   left: 12px;
   bottom: 48px;
-  font-size: 8.5px;
+  font-size: 9.5px;
   letter-spacing: 0.03em;
   color: rgba(255, 255, 255, 0.5);
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);

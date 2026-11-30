@@ -134,7 +134,8 @@ async function loadApps(force = false): Promise<void> {
   }
   try {
     apps.value = await window.dockiot.roku.apps(props.device.id)
-    selectedApp.value = apps.value[0]?.id ?? ''
+    const selected = apps.value.find((app) => app.id === selectedApp.value)
+    selectedApp.value = selected?.id ?? apps.value[0]?.id ?? ''
     appsError.value = null
   } catch (reason) {
     apps.value = []
@@ -525,7 +526,7 @@ watch(
   flex: none;
   padding: 1px 6px;
   border-radius: 999px;
-  font-size: 9px;
+  font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -612,7 +613,7 @@ watch(
   flex: none;
   padding: 1px 6px;
   border-radius: 999px;
-  font-size: 9px;
+  font-size: 10px;
   font-weight: 700;
   text-transform: uppercase;
   color: var(--d-warn);

@@ -147,10 +147,20 @@ try {
     await window.dockiot.devices.open(media.id)
     await window.dockiot.devices.open(starlink.id)
     await window.dockiot.devices.open(api.id)
-    return { media: media.id, starlink: starlink.id, api: api.id }
+    const camera = (await window.dockiot.devices.list()).find(
+      (device) => device.category === 'camera'
+    )
+    if (camera) await window.dockiot.devices.open(camera.id)
+    return {
+      media: media.id,
+      starlink: starlink.id,
+      api: api.id,
+      camera: camera?.id ?? null
+    }
   })
 
   for (const [label, id] of Object.entries(fixtures)) {
+    if (!id) continue
     const page = await findDevice(app, id)
     if (!page) throw new Error(`Janela de dispositivo ${label} não abriu`)
     await sleep(1200)

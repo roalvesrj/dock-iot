@@ -54,6 +54,7 @@ const saving = shallowRef(false)
 const error = shallowRef<string | null>(null)
 const selected = shallowRef<SelectedField[]>([])
 const fieldsSection = ref<HTMLElement | null>(null)
+let requestVersion = 0
 
 const isEditing = computed(() => Boolean(props.device))
 const hasStoredSecret = computed(() => Boolean(props.device?.hasPassword))
@@ -282,6 +283,11 @@ watch(
   { immediate: true }
 )
 
+watch([url, authType, authHeader, username], () => {
+  // Invalida um preview em voo quando o alvo/autenticação muda.
+  requestVersion += 1
+})
+
 function defaultFormat(field: ApiFieldPreview): ApiFieldFormat {
   if (field.type === 'number') return 'number'
   if (field.type === 'boolean') return 'boolean'
@@ -341,6 +347,7 @@ async function loadData(): Promise<void> {
 
   loading.value = true
   error.value = null
+  const version = ++requestVersion
   try {
     const result = await window.dockiot.api.preview({
       deviceId: props.device?.id,
@@ -350,6 +357,7 @@ async function loadData(): Promise<void> {
       username: username.value.trim() || null,
       password: password.value || null
     })
+    if (version !== requestVersion) return
     preview.value = result
     if (!result.ok) {
       error.value = result.message
@@ -655,6 +663,7 @@ async function save(): Promise<void> {
                 <VTextField
                   v-model="item.label"
                   placeholder="Rótulo"
+                  aria-label="Rótulo do campo"
                   :disabled="saving"
                   density="compact"
                   hide-details
@@ -662,6 +671,7 @@ async function save(): Promise<void> {
                 <VTextField
                   v-model="item.unit"
                   placeholder="Unidade"
+                  aria-label="Unidade do campo"
                   :disabled="saving"
                   density="compact"
                   hide-details
@@ -931,7 +941,7 @@ async function save(): Promise<void> {
 }
 
 .int-field-type {
-  font-size: 9px;
+  font-size: 10px;
   padding: 1px 5px;
   border-radius: 999px;
   border: 1px solid var(--d-line);

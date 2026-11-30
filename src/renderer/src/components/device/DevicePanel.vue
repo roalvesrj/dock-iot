@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { Droplets, Power, Thermometer } from '@lucide/vue'
 import type { Device, DeviceCategory } from '@shared/types'
+import { DEVICE_CATEGORY, SOURCE_TYPE } from '@shared/constants'
 import {
   deviceAddress,
   formatLatency,
@@ -73,9 +74,9 @@ const SECONDARY_METRICS = new Set([
 
 const values = computed(() => props.device.telemetry?.values ?? {})
 const keys = computed(() => Object.keys(values.value))
-const isSensor = computed(() => props.device.category === 'sensor')
+const isSensor = computed(() => props.device.category === DEVICE_CATEGORY.SENSOR)
 const isTuya = computed(() => props.device.sourceType === 'tuya')
-const isLighting = computed(() => props.device.category === 'lighting')
+const isLighting = computed(() => props.device.category === DEVICE_CATEGORY.LIGHTING)
 
 const temperatureValue = computed(() =>
   typeof values.value.temperature === 'number' ? values.value.temperature : null
@@ -91,9 +92,15 @@ const wattsValue = computed(() =>
 const hasTemperature = computed(() => temperatureValue.value !== null)
 const hasHumidity = computed(() => humidityValue.value !== null)
 
+const primaryKey = computed(() => {
+  const preferred = PREFERRED[props.device.category].find((key) => key in values.value)
+  if (preferred) return preferred
+  return keys.value.find((key) => !PRIMARY_HIDDEN.has(key)) ?? keys.value[0] ?? null
+})
+
 const layout = computed<'climate' | 'lighting' | 'state' | 'status' | 'default'>(() => {
   if (isLighting.value) return 'lighting'
-  if (props.device.category === 'climate') return 'climate'
+  if (props.device.category === DEVICE_CATEGORY.CLIMATE) return 'climate'
   if (isSensor.value) {
     const stateKeys = ['contact', 'motion', 'smoke', 'smoke_state', 'alarm']
     if (stateKeys.includes(primaryKey.value ?? '')) return 'state'
@@ -101,14 +108,8 @@ const layout = computed<'climate' | 'lighting' | 'state' | 'status' | 'default'>
     return 'state'
   }
   if (hasTemperature.value || hasHumidity.value || co2Value.value !== null) return 'climate'
-  if (props.device.category === 'network') return 'status'
+  if (props.device.category === DEVICE_CATEGORY.NETWORK) return 'status'
   return 'default'
-})
-
-const primaryKey = computed(() => {
-  const preferred = PREFERRED[props.device.category].find((key) => key in values.value)
-  if (preferred) return preferred
-  return keys.value.find((key) => !PRIMARY_HIDDEN.has(key)) ?? keys.value[0] ?? null
 })
 
 const primaryValue = computed(() => (primaryKey.value ? values.value[primaryKey.value] : null))
@@ -267,6 +268,12 @@ const latency = computed(() =>
 )
 
 const reason = computed(() => {
+  if (
+    props.device.sourceType === SOURCE_TYPE.TUYA &&
+    props.device.category === DEVICE_CATEGORY.CAMERA
+  ) {
+    return 'Câmera Tuya: reprodução local não suportada nesta versão.'
+  }
   if (isCloudOnly.value) return 'Fora da rede local — somente nuvem.'
   return props.device.status.error
 })
@@ -351,6 +358,7 @@ async function toggleDemo(): Promise<void> {
         class="battery-pill"
         :class="`is-${batteryTone}`"
         :title="`Bateria ${batteryLevel}%`"
+        role="img"
         :aria-label="`Bateria ${batteryLevel}%`"
       >
         <span class="battery-track" aria-hidden="true">
@@ -437,7 +445,7 @@ async function toggleDemo(): Promise<void> {
 
     <div v-else-if="layout === 'default'" class="reading empty">
       <span class="reading-label">{{
-        device.category === 'camera' ? 'Fluxo de vídeo' : 'Disponibilidade'
+        device.category === DEVICE_CATEGORY.CAMERA ? 'Fluxo de vídeo' : 'Disponibilidade'
       }}</span>
       <div class="reading-value mono">{{ device.status.online ? 'Online' : 'Aguardando' }}</div>
     </div>
@@ -519,7 +527,7 @@ async function toggleDemo(): Promise<void> {
 }
 
 .latency {
-  font-size: 8.5px;
+  font-size: 9.5px;
   color: var(--d-faint);
 }
 
@@ -548,7 +556,7 @@ async function toggleDemo(): Promise<void> {
 }
 
 .battery-value {
-  font-size: 9px;
+  font-size: 10px;
   color: var(--d-muted);
 }
 
@@ -570,7 +578,7 @@ async function toggleDemo(): Promise<void> {
 
 .reason {
   margin: -4px 0 8px;
-  font-size: 8.5px;
+  font-size: 9.5px;
   line-height: 1.35;
   color: var(--d-faint);
   overflow: hidden;
@@ -617,7 +625,7 @@ async function toggleDemo(): Promise<void> {
 }
 
 .metric-card-label {
-  font-size: 9px;
+  font-size: 10px;
   font-weight: 550;
   letter-spacing: 0.01em;
   overflow: hidden;
@@ -709,7 +717,7 @@ async function toggleDemo(): Promise<void> {
 }
 
 .channel-label {
-  font-size: 9px;
+  font-size: 10px;
   font-weight: 600;
   letter-spacing: 0.01em;
 }
@@ -796,7 +804,7 @@ async function toggleDemo(): Promise<void> {
   border-radius: 999px;
   border: 1px solid var(--d-line);
   background: rgba(255, 255, 255, 0.025);
-  font-size: 9px;
+  font-size: 10px;
   color: var(--d-faint);
   white-space: nowrap;
 }
@@ -814,7 +822,7 @@ async function toggleDemo(): Promise<void> {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  font-size: 8.5px;
+  font-size: 9.5px;
   color: var(--d-faint);
 }
 

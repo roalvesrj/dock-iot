@@ -59,7 +59,14 @@ export function runMigrations(db: DatabaseSync): void {
   const current = row?.user_version ?? 0
 
   for (let version = current; version < migrations.length; version += 1) {
-    migrations[version](db)
-    db.exec(`PRAGMA user_version = ${version + 1}`)
+    db.exec('BEGIN')
+    try {
+      migrations[version](db)
+      db.exec(`PRAGMA user_version = ${version + 1}`)
+      db.exec('COMMIT')
+    } catch (error) {
+      db.exec('ROLLBACK')
+      throw error
+    }
   }
 }

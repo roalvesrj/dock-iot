@@ -22,6 +22,8 @@ const EVENT_CODES = [
 
 const BOUNDARY = '--myboundary'
 const HEARTBEAT_TIMEOUT_MS = 30_000
+const MAX_STREAM_BUFFER_CHARS = 256 * 1024
+const MAX_EVENT_PART_CHARS = 128 * 1024
 
 export class DahuaEventSource {
   private controller: AbortController | null = null
@@ -121,6 +123,11 @@ export class DahuaEventSource {
           buffer = buffer.slice(next)
           this.handlePart(part)
         }
+
+        if (buffer.length > MAX_STREAM_BUFFER_CHARS) {
+          this.reportError('O stream de eventos Dahua excedeu o limite de buffer')
+          break
+        }
       }
     } catch {
       if (!signal.aborted && !this.stopped) {
@@ -133,6 +140,7 @@ export class DahuaEventSource {
   }
 
   private handlePart(part: string): void {
+    if (part.length > MAX_EVENT_PART_CHARS) return
     const separator = part.indexOf('\r\n\r\n')
     const bulk = separator >= 0 ? part.slice(separator + 4) : part
     const body = bulk.trim()

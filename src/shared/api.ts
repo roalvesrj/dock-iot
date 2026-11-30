@@ -136,7 +136,6 @@ export interface DockiotApi {
     start: (deviceId: string) => Promise<StreamSession>
     stop: (deviceId: string) => Promise<void>
     offer: (deviceId: string, sdp: string) => Promise<string>
-    snapshot: (deviceId: string) => Promise<string | null>
   }
   windows: {
     minimize: () => Promise<void>
@@ -144,7 +143,6 @@ export interface DockiotApi {
     toggleFullscreen: () => Promise<boolean>
     toggleMaximize: () => Promise<boolean>
     setPinned: (pinned: boolean, aspect?: number) => Promise<void>
-    fitContent: (height: number, pinned: boolean) => Promise<void>
     onFullscreen: (listener: (payload: FullscreenPayload) => void) => Unsubscribe
     onMaximized: (listener: (payload: MaximizedPayload) => void) => Unsubscribe
     onOpenWindows: (listener: (payload: OpenWindowsPayload) => void) => Unsubscribe

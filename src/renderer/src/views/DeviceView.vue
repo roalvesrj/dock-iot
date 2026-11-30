@@ -24,6 +24,7 @@ import type {
   StreamSession,
   VideoEngineStatus
 } from '@shared/types'
+import { DEVICE_CATEGORY, SOURCE_TYPE } from '@shared/constants'
 import { formatLatency } from '../utils/device'
 import { useToast } from '../composables/useToast'
 import DeviceChrome from '../components/device/DeviceChrome.vue'
@@ -42,8 +43,15 @@ const device = shallowRef<Device | null>(props.bootstrap.device)
 const session = shallowRef<StreamSession | null>(null)
 const phase = shallowRef<'loading' | 'ready' | 'error' | 'unsupported'>('loading')
 const errorMessage = shallowRef<string | null>(null)
+const isTuyaCamera = computed(
+  () =>
+    device.value?.category === DEVICE_CATEGORY.CAMERA &&
+    device.value.sourceType === SOURCE_TYPE.TUYA
+)
 const streamState = shallowRef<'idle' | 'connecting' | 'live' | 'error'>(
-  props.bootstrap.device?.category === 'camera' ? 'connecting' : 'idle'
+  props.bootstrap.device?.category === DEVICE_CATEGORY.CAMERA && !isTuyaCamera.value
+    ? 'connecting'
+    : 'idle'
 )
 const muted = shallowRef(true)
 const hasAudio = shallowRef(false)
@@ -71,8 +79,14 @@ const demoRef = useTemplateRef<{ capture: () => Promise<string | null> }>('demoF
 const unsubscribers: Array<() => void> = []
 let sessionToken = 0
 
-const isCamera = computed(() => device.value?.category === 'camera')
-const isCompact = computed(() => Boolean(device.value && device.value.category !== 'camera'))
+const isCamera = computed(
+  () => device.value?.category === DEVICE_CATEGORY.CAMERA && !isTuyaCamera.value
+)
+const isCompact = computed(() => {
+  const current = device.value
+  if (!current) return false
+  return current.category !== DEVICE_CATEGORY.CAMERA || isTuyaCamera.value
+})
 const source = computed(() => session.value?.source ?? null)
 const showLoading = computed(
   () =>
@@ -619,6 +633,7 @@ onBeforeUnmount(() => {
               type="button"
               class="feed-btn"
               title="Salvar captura"
+              aria-label="Salvar captura"
               :disabled="snapshotBusy"
               @click.stop="takeSnapshot"
             >
@@ -631,6 +646,7 @@ onBeforeUnmount(() => {
               data-audio-state="unavailable"
               disabled
               title="Esta câmera não está enviando áudio (codec incompatível ou áudio desativado na câmera)"
+              aria-label="Áudio indisponível"
             >
               <VolumeX :size="13" :stroke-width="1.9" />
             </button>
@@ -640,6 +656,7 @@ onBeforeUnmount(() => {
               class="feed-btn"
               data-audio-state="available"
               :title="muted ? 'Ativar áudio' : 'Silenciar'"
+              :aria-label="muted ? 'Ativar áudio' : 'Silenciar áudio'"
               @click.stop="muted = !muted"
             >
               <VolumeX v-if="muted" :size="13" :stroke-width="1.9" />
@@ -649,6 +666,7 @@ onBeforeUnmount(() => {
               type="button"
               class="feed-btn"
               title="Configurar dispositivo"
+              aria-label="Configurar dispositivo"
               @click.stop="openSettings"
             >
               <Settings2 :size="13" :stroke-width="1.9" />
@@ -658,8 +676,8 @@ onBeforeUnmount(() => {
       </div>
 
       <div v-else class="stage stage-panel">
-        <StarlinkPanel v-if="device.sourceType === 'starlink'" :device="device" />
-        <ApiPanel v-else-if="device.sourceType === 'api'" :device="device" />
+        <StarlinkPanel v-if="device.sourceType === SOURCE_TYPE.STARLINK" :device="device" />
+        <ApiPanel v-else-if="device.sourceType === SOURCE_TYPE.API" :device="device" />
         <MediaPanel v-else-if="device.category === 'media'" :device="device" />
         <DevicePanel v-else :device="device" />
       </div>
@@ -1030,7 +1048,7 @@ onBeforeUnmount(() => {
 
 .status-foot {
   margin: 14px 0 0;
-  font-size: 9px;
+  font-size: 10px;
   color: var(--d-faint);
 }
 
@@ -1083,7 +1101,7 @@ onBeforeUnmount(() => {
 }
 
 .feed-meta {
-  font-size: 9.5px;
+  font-size: 10px;
   color: rgba(255, 255, 255, 0.74);
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
 }

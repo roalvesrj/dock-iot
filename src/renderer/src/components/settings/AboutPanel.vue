@@ -166,6 +166,7 @@ async function openPath(kind: 'data' | 'logs'): Promise<void> {
             type="button"
             class="icon-button"
             title="Abrir pasta de dados"
+            aria-label="Abrir pasta de dados"
             @click="openPath('data')"
           >
             <FolderOpen :size="13" :stroke-width="1.9" />
@@ -177,7 +178,13 @@ async function openPath(kind: 'data' | 'logs'): Promise<void> {
             <span class="path-label">Logs</span>
             <span class="path-value mono" :title="paths.logs">{{ paths.logs }}</span>
           </div>
-          <button type="button" class="icon-button" title="Abrir logs" @click="openPath('logs')">
+          <button
+            type="button"
+            class="icon-button"
+            title="Abrir logs"
+            aria-label="Abrir logs"
+            @click="openPath('logs')"
+          >
             <FolderOpen :size="13" :stroke-width="1.9" />
           </button>
         </div>
@@ -242,7 +249,7 @@ async function openPath(kind: 'data' | 'logs'): Promise<void> {
 
 .hero-platform {
   margin: 6px 0 0;
-  font-size: 8.5px;
+  font-size: 9.5px;
   color: var(--d-faint);
 }
 
@@ -329,7 +336,7 @@ async function openPath(kind: 'data' | 'logs'): Promise<void> {
   background: rgba(255, 255, 255, 0.045);
   border: 1px solid var(--d-line);
   font-family: var(--d-mono);
-  font-size: 8.5px;
+  font-size: 9.5px;
   color: var(--d-text-soft);
   white-space: nowrap;
 }
@@ -352,7 +359,7 @@ async function openPath(kind: 'data' | 'logs'): Promise<void> {
 }
 
 .stack-chip {
-  font-size: 9px;
+  font-size: 10px;
   color: var(--d-muted);
   border: 1px solid var(--d-line);
   border-radius: 5px;
@@ -431,12 +438,12 @@ async function openPath(kind: 'data' | 'logs'): Promise<void> {
 }
 
 .path-label {
-  font-size: 9px;
+  font-size: 10px;
   color: var(--d-faint);
 }
 
 .path-value {
-  font-size: 8.5px;
+  font-size: 9.5px;
   color: var(--d-muted);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -455,12 +462,13 @@ async function openPath(kind: 'data' | 'logs'): Promise<void> {
   display: inline-flex;
   align-items: center;
   gap: 3px;
+  min-height: 24px;
   border: 0;
   background: transparent;
   color: var(--d-muted);
-  font-size: 9.5px;
+  font-size: 10.5px;
   cursor: pointer;
-  padding: 0;
+  padding: 2px 4px;
 }
 
 .link-btn:hover {
@@ -469,7 +477,7 @@ async function openPath(kind: 'data' | 'logs'): Promise<void> {
 
 .about-license {
   margin-left: auto;
-  font-size: 8.5px;
+  font-size: 9.5px;
   color: var(--d-faint);
 }
 

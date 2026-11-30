@@ -101,7 +101,10 @@ try {
     'Janela do dock não corresponde ao conteúdo'
   )
 
-  await dock.evaluate(() => window.dockiot.settings.update({ showCategoryLabels: false }))
+  await dock.evaluate(() => window.dockiot.settings.open())
+  const settings = await findRole(app, 'settings')
+  assert(settings, 'Configurações não abriram')
+  await settings.evaluate(() => window.dockiot.settings.update({ showCategoryLabels: false }))
   await sleep(700)
   const compactBounds = await dockState()
   assert(compactBounds, 'Dock não respondeu')
@@ -110,7 +113,7 @@ try {
     'Dock sem labels deveria ficar mais estreito'
   )
 
-  await dock.evaluate(() => window.dockiot.settings.update({ showCategoryLabels: true }))
+  await settings.evaluate(() => window.dockiot.settings.update({ showCategoryLabels: true }))
   await sleep(700)
   const restoredDock = await dockState()
   assert(

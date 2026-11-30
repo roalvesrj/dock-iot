@@ -99,24 +99,29 @@ a:hover {
 }
 
 * {
-  scrollbar-width: none;
-  -ms-overflow-style: none;
+  scrollbar-width: thin;
+  scrollbar-color: var(--d-line-strong) transparent;
 }
 
 *::-webkit-scrollbar {
-  width: 0;
-  height: 0;
-  display: none;
+  width: 8px;
+  height: 8px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: var(--d-line-strong);
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: var(--d-muted);
 }
 
 /* Vuetify is used for forms and dialogs; these overrides match the DockIoT shell. */
-.v-theme--dockiot {
-  --v-theme-background: 7, 11, 16;
-  --v-theme-surface: 14, 21, 30;
-  --v-theme-primary: 53, 214, 194;
-  --v-theme-on-primary: 6, 20, 18;
-}
-
 .v-overlay__scrim {
   backdrop-filter: blur(3px);
 }

@@ -153,7 +153,7 @@ export function registerIpc(runtime: DockiotRuntime): void {
   handle('tuya:poll-login', SETTINGS_ROLES, () => runtime.tuya.pollLogin())
   handle('tuya:sync', SETTINGS_ROLES, () => runtime.tuya.sync())
   handle('tuya:logout', SETTINGS_ROLES, () => runtime.tuya.logout())
-  handle('tuya:discover-lan', MANAGE_ROLES, () => runtime.discoverTuyaLan())
+  handle('tuya:discover-lan', SETTINGS_ROLES, () => runtime.discoverTuyaLan())
 
   handle('discovery:start', SETTINGS_ROLES, () => runtime.startDiscovery())
   handle('discovery:stop', SETTINGS_ROLES, () => runtime.stopDiscovery())
@@ -173,21 +173,21 @@ export function registerIpc(runtime: DockiotRuntime): void {
     assertDeviceScope(context, id)
     return runtime.getRokuApps(id)
   })
-  handle('roku:probe', MANAGE_ROLES, (_event, _context, input) =>
+  handle('roku:probe', SETTINGS_ROLES, (_event, _context, input) =>
     runtime.probeRoku(rokuProbeSchema.parse(input))
   )
-  handle('roku:discover', MANAGE_ROLES, () => runtime.discoverRoku())
-  handle('smarttv:discover', MANAGE_ROLES, () => runtime.discoverSmartTvs())
-  handle('starlink:discover', MANAGE_ROLES, () => runtime.discoverStarlink())
+  handle('roku:discover', SETTINGS_ROLES, () => runtime.discoverRoku())
+  handle('smarttv:discover', SETTINGS_ROLES, () => runtime.discoverSmartTvs())
+  handle('starlink:discover', SETTINGS_ROLES, () => runtime.discoverStarlink())
   handle('starlink:open-diagnostics', DEVICE_ROLES, (_event, context, input) => {
     const { id } = deviceIdSchema.parse(input)
     assertDeviceScope(context, id)
     return runtime.openStarlinkDiagnostics(id)
   })
-  handle('api:preview', MANAGE_ROLES, (_event, _context, input) =>
+  handle('api:preview', SETTINGS_ROLES, (_event, _context, input) =>
     runtime.previewApi(apiRequestSchema.parse(input))
   )
-  handle('api:test', MANAGE_ROLES, (_event, _context, input) =>
+  handle('api:test', SETTINGS_ROLES, (_event, _context, input) =>
     runtime.previewApi(apiRequestSchema.parse(input))
   )
 
@@ -258,17 +258,8 @@ export function registerIpc(runtime: DockiotRuntime): void {
       .parse(input)
     if (context.deviceId) runtime.windows.setPinned(context.deviceId, parsed.pinned, parsed.aspect)
   })
-  handle('windows:fit-content', DEVICE_ROLES, (_event, context, input) => {
-    const parsed = z
-      .object({ height: z.number().min(80).max(2000), pinned: z.boolean() })
-      .parse(input)
-    if (context.deviceId) {
-      runtime.windows.fitDeviceContent(context.deviceId, parsed.height, parsed.pinned)
-    }
-  })
-
   handle('app:quit', MANAGE_ROLES, () => runtime.quit())
-  handle('app:open-external', MANAGE_ROLES, (_event, _context, input) =>
+  handle('app:open-external', SETTINGS_ROLES, (_event, _context, input) =>
     runtime.openExternal(externalUrlSchema.parse(input))
   )
   handle('app:open-path', SETTINGS_ROLES, (_event, _context, input) =>
@@ -282,5 +273,5 @@ export function registerIpc(runtime: DockiotRuntime): void {
       parsed.suggestedName
     )
   })
-  handle('app:shortcut-state', ALL_ROLES, () => runtime.getShortcutState())
+  handle('app:shortcut-state', SETTINGS_ROLES, () => runtime.getShortcutState())
 }

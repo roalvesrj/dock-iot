@@ -292,7 +292,7 @@ function validate(): string | null {
   if (!form.name.trim()) return 'Informe um nome para o dispositivo.'
   if (isDemo.value) return null
 
-  if (isCamera.value) {
+  if (isCamera.value && !isTuya.value) {
     if (!form.streamUrl.trim()) return 'Informe o endereço do stream da câmera.'
     if (!/^(rtsp|rtsps|rtspx|http|https):\/\//i.test(form.streamUrl.trim())) {
       return 'O endereço precisa começar com rtsp://, rtsps://, rtspx://, http:// ou https://.'
@@ -441,11 +441,11 @@ async function save(): Promise<void> {
               ? form.streamUrl.trim() || null
               : null,
           snapshotUrl:
-            !isTuya.value &&
-            form.category === DEVICE_CATEGORY.CAMERA &&
-            form.sourceType === SOURCE_TYPE.MJPEG
-              ? form.snapshotUrl.trim() || null
-              : null,
+            isTuya.value || form.category !== DEVICE_CATEGORY.CAMERA
+              ? null
+              : form.sourceType === SOURCE_TYPE.MJPEG
+                ? form.snapshotUrl.trim() || null
+                : (device?.snapshotUrl ?? null),
           host: isTuya.value ? (device?.host ?? null) : form.host.trim() || null,
           port: isTuya.value
             ? (device?.port ?? null)
@@ -565,12 +565,21 @@ async function save(): Promise<void> {
             </div>
           </div>
 
-          <template v-if="isCamera">
+          <div v-if="isTuya && isCamera" class="inline-note tuya-note">
+            <Cloud :size="13" :stroke-width="1.9" />
+            <span>
+              Câmera sincronizada da Tuya. A reprodução local ainda não é suportada; nome, local e
+              categoria continuam editáveis.
+            </span>
+          </div>
+
+          <template v-if="isCamera && !isTuya">
             <label class="field-label">Fonte de vídeo</label>
             <div class="segmented" role="group" aria-label="Fonte de vídeo">
               <button
                 type="button"
                 :class="{ 'is-active': form.sourceType === SOURCE_TYPE.RTSP }"
+                :aria-pressed="form.sourceType === SOURCE_TYPE.RTSP"
                 @click="handleSourceChange(SOURCE_TYPE.RTSP)"
               >
                 RTSP / ONVIF
@@ -578,6 +587,7 @@ async function save(): Promise<void> {
               <button
                 type="button"
                 :class="{ 'is-active': form.sourceType === SOURCE_TYPE.MJPEG }"
+                :aria-pressed="form.sourceType === SOURCE_TYPE.MJPEG"
                 @click="handleSourceChange(SOURCE_TYPE.MJPEG)"
               >
                 MJPEG (HTTP)
@@ -905,7 +915,7 @@ async function save(): Promise<void> {
 
 .unifi-note code {
   font-family: var(--d-mono);
-  font-size: 8.5px;
+  font-size: 9.5px;
   color: var(--d-warn);
 }
 
@@ -962,7 +972,7 @@ async function save(): Promise<void> {
 }
 
 .compat-desc {
-  font-size: 9px;
+  font-size: 10px;
   line-height: 1.3;
   color: var(--d-faint);
   white-space: nowrap;

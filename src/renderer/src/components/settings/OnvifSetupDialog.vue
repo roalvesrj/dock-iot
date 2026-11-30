@@ -342,7 +342,7 @@ async function save(): Promise<void> {
 }
 
 .fact-label {
-  font-size: 8.5px;
+  font-size: 9.5px;
   color: var(--d-faint);
 }
 
@@ -368,7 +368,7 @@ async function save(): Promise<void> {
 }
 
 .stream-url {
-  font-size: 9px;
+  font-size: 10px;
   color: var(--d-muted);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -379,12 +379,13 @@ async function save(): Promise<void> {
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  min-height: 24px;
   margin-top: 9px;
-  padding: 0;
+  padding: 2px 4px;
   border: 0;
   background: transparent;
   color: var(--d-faint);
-  font-size: 9px;
+  font-size: 10px;
   cursor: pointer;
 }
 

@@ -109,8 +109,7 @@ const api: DockiotApi = {
   streams: {
     start: (deviceId: string) => invoke<StreamSession>('streams:start', { id: deviceId }),
     stop: (deviceId: string) => invoke<void>('streams:stop', { id: deviceId }),
-    offer: (deviceId: string, sdp: string) => invoke<string>('streams:offer', { deviceId, sdp }),
-    snapshot: (deviceId: string) => invoke<string | null>('devices:snapshot', { id: deviceId })
+    offer: (deviceId: string, sdp: string) => invoke<string>('streams:offer', { deviceId, sdp })
   },
   windows: {
     minimize: () => invoke<void>('windows:minimize'),
@@ -119,8 +118,6 @@ const api: DockiotApi = {
     toggleMaximize: () => invoke<boolean>('windows:maximize'),
     setPinned: (pinned: boolean, aspect?: number) =>
       invoke<void>('windows:pinned', { pinned, aspect }),
-    fitContent: (height: number, pinned: boolean) =>
-      invoke<void>('windows:fit-content', { height, pinned }),
     onFullscreen: (listener) => subscribe(IPC_CHANNEL.WINDOW_FULLSCREEN, listener),
     onMaximized: (listener) => subscribe(IPC_CHANNEL.WINDOW_MAXIMIZED, listener),
     onOpenWindows: (listener) => subscribe(IPC_CHANNEL.WINDOWS_OPEN, listener)

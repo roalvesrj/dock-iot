@@ -7,6 +7,7 @@ import type {
   OnvifProfile,
   OnvifProfilesResult
 } from '@shared/types'
+import { readBodyLimited } from '../http'
 import { isPrivateHost } from '../tuyaNet'
 import { asArray, attrOf, buildSoapEnvelope, escapeXml, textOf } from './xml'
 
@@ -78,46 +79,6 @@ export async function assertOnvifUrlAllowed(raw: string): Promise<URL> {
   return url
 }
 
-async function readSoapResponse(response: Response): Promise<string> {
-  const declared = Number(response.headers.get('content-length'))
-  if (Number.isFinite(declared) && declared > MAX_SOAP_RESPONSE_BYTES) {
-    throw new OnvifError('Resposta ONVIF acima do limite')
-  }
-  if (!response.body) {
-    const text = await response.text()
-    if (Buffer.byteLength(text, 'utf8') > MAX_SOAP_RESPONSE_BYTES) {
-      throw new OnvifError('Resposta ONVIF acima do limite')
-    }
-    return text
-  }
-
-  const reader = response.body.getReader()
-  const chunks: Uint8Array[] = []
-  let total = 0
-  try {
-    for (;;) {
-      const { done, value } = await reader.read()
-      if (done) break
-      total += value.byteLength
-      if (total > MAX_SOAP_RESPONSE_BYTES) {
-        await reader.cancel().catch(() => undefined)
-        throw new OnvifError('Resposta ONVIF acima do limite')
-      }
-      chunks.push(value)
-    }
-  } finally {
-    reader.releaseLock()
-  }
-
-  const body = new Uint8Array(total)
-  let offset = 0
-  for (const chunk of chunks) {
-    body.set(chunk, offset)
-    offset += chunk.byteLength
-  }
-  return new TextDecoder().decode(body)
-}
-
 function serviceUrl(xaddr: string): string {
   try {
     const url = new URL(normalizeXaddr(xaddr))
@@ -150,7 +111,8 @@ export async function postSoap(
   url: string,
   action: string,
   body: string,
-  credentials: OnvifCredentials
+  credentials: OnvifCredentials,
+  signal?: AbortSignal
 ): Promise<XmlNode> {
   const headers: Record<string, string> = {
     'Content-Type': `application/soap+xml; charset=utf-8; action="${action}"`,
@@ -164,13 +126,15 @@ export async function postSoap(
     password: credentials.password ?? ''
   })
 
+  const timeout = AbortSignal.timeout(9000)
+  const requestSignal = signal ? AbortSignal.any([timeout, signal]) : timeout
   const request = (headersToSend: Record<string, string>): Promise<Response> =>
     fetch(target, {
       method: 'POST',
       headers: headersToSend,
       body: envelope,
       redirect: 'manual',
-      signal: AbortSignal.timeout(9000)
+      signal: requestSignal
     })
 
   let response = await request(headers)
@@ -201,7 +165,9 @@ export async function postSoap(
     throw new OnvifError(`A câmera respondeu com HTTP ${response.status}`, response.status)
   }
 
-  const xml = await readSoapResponse(response)
+  const xml = (
+    await readBodyLimited(response, MAX_SOAP_RESPONSE_BYTES, 'Resposta ONVIF acima do limite')
+  ).toString('utf8')
 
   let document: XmlNode
   try {

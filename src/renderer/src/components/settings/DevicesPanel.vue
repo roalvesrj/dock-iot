@@ -193,6 +193,7 @@ onMounted(handleTarget)
           v-model="search"
           class="search-field"
           placeholder="Buscar dispositivo"
+          aria-label="Buscar dispositivo"
           density="compact"
           :prepend-inner-icon="Search"
           hide-details
@@ -291,24 +292,19 @@ onMounted(handleTarget)
         <span class="col-actions" />
       </div>
 
-      <div
-        v-for="device in filtered"
-        :key="device.id"
-        class="device-row"
-        @click="openDevice(device)"
-      >
-        <div class="col-name name-cell">
+      <div v-for="device in filtered" :key="device.id" class="device-row">
+        <button type="button" class="col-name name-cell name-button" @click="openDevice(device)">
           <span class="device-avatar" aria-hidden="true">
             <component :is="CATEGORY_ICONS[device.category]" :size="16" :stroke-width="1.8" />
           </span>
-          <div class="name-copy">
+          <span class="name-copy">
             <span class="name-line">
               <span class="device-name">{{ device.name }}</span>
               <span v-if="device.isDemo" class="tag demo">demo</span>
             </span>
             <span class="device-sub">{{ deviceSubtitle(device) }}</span>
-          </div>
-        </div>
+          </span>
+        </button>
 
         <span class="col-category category-text">{{ categoryLabel(device.category) }}</span>
         <span class="col-address mono address-text">{{ deviceAddress(device) }}</span>
@@ -474,7 +470,7 @@ onMounted(handleTarget)
 }
 
 .filter-count {
-  font-size: 8.5px;
+  font-size: 9.5px;
   color: var(--d-faint);
 }
 
@@ -567,7 +563,7 @@ onMounted(handleTarget)
 
 .table-head {
   height: 30px;
-  font-size: 9px;
+  font-size: 10px;
   color: var(--d-faint);
   border-bottom: 1px solid var(--d-line);
   background: rgba(255, 255, 255, 0.018);
@@ -576,7 +572,6 @@ onMounted(handleTarget)
 .device-row {
   min-height: 52px;
   border-bottom: 1px solid var(--d-line);
-  cursor: pointer;
   transition: background-color 140ms ease;
 }
 
@@ -597,6 +592,20 @@ onMounted(handleTarget)
   align-items: center;
   gap: 10px;
   min-width: 0;
+}
+
+.name-button {
+  padding: 6px 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.name-button:focus-visible {
+  outline-offset: -2px;
 }
 
 .device-avatar {
@@ -669,7 +678,7 @@ onMounted(handleTarget)
 }
 
 .status-latency {
-  font-size: 8.5px;
+  font-size: 9.5px;
   color: var(--d-faint);
   white-space: nowrap;
 }

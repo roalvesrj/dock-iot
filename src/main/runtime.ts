@@ -1,4 +1,5 @@
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync } from 'node:fs'
+import { writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { app, dialog, globalShortcut, Notification, shell, type BrowserWindow } from 'electron'
 import type {
@@ -8,7 +9,6 @@ import type {
   AppSettings,
   Bootstrap,
   CameraEventPayload,
-  CategoryAlerts,
   Device,
   DeviceCategory,
   DeviceCommand,
@@ -30,9 +30,9 @@ import type {
   VideoEngineStatus,
   WindowRole
 } from '@shared/types'
+import { clampSettings } from '@shared/settings'
 import {
   API_AUTH_TYPE,
-  CATEGORY_ORDER,
   DEFAULT_SETTINGS,
   DEMO_VARIANT,
   DEVICE_CATEGORY,
@@ -67,6 +67,7 @@ import {
 import { applyAutostart } from './services/autostart'
 import { decryptSecret, encryptSecret } from './services/secrets'
 import { createDiagnosticsLogger } from './services/logger'
+import { readBodyLimited } from './services/http'
 import { OnvifDiscovery } from './services/onvif/discovery'
 import { resolveOnvifProfiles } from './services/onvif/client'
 import { RokuService } from './services/roku'
@@ -81,47 +82,7 @@ interface RuntimeOptions {
   iconPath: string
 }
 
-function soundKind(value: unknown): 'off' | 'soft' | 'alert' | null {
-  return value === 'off' || value === 'soft' || value === 'alert' ? value : null
-}
-
-function clampCategoryAlerts(base: AppSettings): CategoryAlerts {
-  const legacy = (base as unknown as { eventSound?: unknown }).eventSound
-  const fallback = soundKind(legacy) ?? 'soft'
-  const stored = (base as unknown as { categoryAlerts?: unknown }).categoryAlerts
-  const record = stored && typeof stored === 'object' ? (stored as Record<string, unknown>) : null
-  const alerts = {} as CategoryAlerts
-
-  for (const category of CATEGORY_ORDER) {
-    const entry = record?.[category]
-    const settings = entry && typeof entry === 'object' ? (entry as Record<string, unknown>) : null
-    alerts[category] = {
-      notify: settings?.notify === true,
-      sound: soundKind(settings?.sound) ?? fallback
-    }
-  }
-
-  return alerts
-}
-
-function clampSettings(base: AppSettings): AppSettings {
-  return {
-    launchAtLogin: Boolean(base.launchAtLogin),
-    restoreOpenWindows: Boolean(base.restoreOpenWindows),
-    alwaysOnTop: Boolean(base.alwaysOnTop),
-    showCategoryLabels: Boolean(base.showCategoryLabels),
-    theme: base.theme === 'graphite' ? 'graphite' : 'midnight',
-    dockOpacity: Math.min(
-      1,
-      Math.max(0.75, Number(base.dockOpacity) || DEFAULT_SETTINGS.dockOpacity)
-    ),
-    cameraWindowSize: base.cameraWindowSize === 'small' ? 'small' : 'large',
-    globalShortcut: base.globalShortcut?.trim() || DEFAULT_SETTINGS.globalShortcut,
-    monitorIntervalSec: Math.min(120, Math.max(5, Math.round(base.monitorIntervalSec) || 15)),
-    categoryAlerts: clampCategoryAlerts(base),
-    eventSoundVolume: Math.min(1, Math.max(0, Number(base.eventSoundVolume) || 0.65))
-  }
-}
+const MAX_SNAPSHOT_BYTES = 8 * 1024 * 1024
 
 function endpointForInput(input: Pick<DeviceInput, 'host' | 'port' | 'streamUrl'>): {
   host: string
@@ -323,7 +284,7 @@ export class DockiotRuntime {
     }
 
     // Configurações antigas tinham apenas eventSound global. Remove o default
-    // para que clampCategoryAlerts use esse valor como fallback por categoria.
+    // para que o clamp use esse valor como fallback por categoria.
     if (!stored || !('categoryAlerts' in stored)) {
       delete (merged as unknown as Record<string, unknown>).categoryAlerts
     }
@@ -348,7 +309,7 @@ export class DockiotRuntime {
         try {
           this.windows.openDevice(layout.deviceId)
         } catch {
-          break
+          continue
         }
       }
     }
@@ -624,6 +585,7 @@ export class DockiotRuntime {
     if (
       input.category === DEVICE_CATEGORY.CAMERA &&
       input.sourceType !== SOURCE_TYPE.DEMO &&
+      input.sourceType !== SOURCE_TYPE.TUYA &&
       !streamUrl
     ) {
       throw new Error('Informe o endereço RTSP ou MJPEG da câmera')
@@ -775,6 +737,7 @@ export class DockiotRuntime {
   }
 
   removeDevice(id: string): void {
+    this.lastNotificationAt.delete(id)
     this.windows.closeDevice(id)
     this.windows.forgetDevice(id)
     void this.engine.removeStream(id)
@@ -1090,9 +1053,19 @@ export class DockiotRuntime {
     if (!device || device.isDemo) return null
     if (device.sourceType === SOURCE_TYPE.MJPEG && device.snapshotUrl) {
       try {
-        const response = await fetch(device.snapshotUrl, { signal: AbortSignal.timeout(8000) })
+        const url = new URL(device.snapshotUrl)
+        if (device.username) {
+          url.username = device.username
+          url.password = decryptSecret(device.passwordEnc) ?? ''
+        }
+        const response = await fetch(url, { signal: AbortSignal.timeout(8000) })
         if (!response.ok) return null
-        const buffer = Buffer.from(await response.arrayBuffer())
+        const buffer = await readBodyLimited(
+          response,
+          MAX_SNAPSHOT_BYTES,
+          'Snapshot acima do limite permitido'
+        )
+        if (!buffer.length) return null
         return `data:image/jpeg;base64,${buffer.toString('base64')}`
       } catch {
         return null
@@ -1124,8 +1097,8 @@ export class DockiotRuntime {
   async updateSettings(patch: Partial<AppSettings>): Promise<AppSettings> {
     const previous = this.settings
     let next = clampSettings({ ...this.settings, ...patch })
-    this.settings = next
     this.settingsRepo.setJson('app.settings', next)
+    this.settings = next
 
     if (next.alwaysOnTop !== previous.alwaysOnTop) {
       this.windows.applyAlwaysOnTop(next.alwaysOnTop)
@@ -1288,7 +1261,7 @@ export class DockiotRuntime {
       : await dialog.showSaveDialog(options)
 
     if (result.canceled || !result.filePath) return false
-    writeFileSync(result.filePath, Buffer.from(match[2], 'base64'))
+    await writeFile(result.filePath, Buffer.from(match[2], 'base64'))
     return true
   }
 

@@ -233,7 +233,14 @@ export class Go2rtcService {
       }
       this.logLines.length = 0
       const logStream = createWriteStream(this.logFile, { flags: 'a', mode: 0o600 })
-      logStream.write(`\n--- ${new Date().toISOString()} iniciando go2rtc ---\n`)
+      let logStreamBroken = false
+      logStream.on('error', () => {
+        // Falha de log não pode derrubar o motor nem o app.
+        logStreamBroken = true
+      })
+      if (!logStreamBroken) {
+        logStream.write(`\n--- ${new Date().toISOString()} iniciando go2rtc ---\n`)
+      }
 
       const child = spawn(binary, ['-config', configPath], {
         cwd: this.engineDir,
@@ -244,7 +251,13 @@ export class Go2rtcService {
 
       let pendingLog = ''
       const appendLog = (text: string): void => {
-        logStream.write(text)
+        if (!logStreamBroken) {
+          try {
+            logStream.write(text)
+          } catch {
+            logStreamBroken = true
+          }
+        }
         this.logLines.push(text)
         while (this.logLines.length > 200) this.logLines.shift()
       }
@@ -283,6 +296,7 @@ export class Go2rtcService {
         this.rtspPort = null
         flushLog(true)
         logStream.end()
+        if (logStreamBroken) logStream.destroy()
         if (this.stopping) return
 
         const detail = this.logLines.slice(-6).join('').trim()

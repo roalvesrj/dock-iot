@@ -50,6 +50,10 @@ const TV_STATUS_HEIGHT = 240
 const STARLINK_WIDTH = 360
 const STARLINK_HEIGHT = 260
 const DEVICE_GAP = 16
+const SETTINGS_WIDTH = 1140
+const SETTINGS_HEIGHT = 800
+const SETTINGS_MIN_WIDTH = 960
+const SETTINGS_MIN_HEIGHT = 640
 
 function intersectionArea(a: Rect, b: Rect): number {
   const width = Math.max(0, Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x))
@@ -806,17 +810,6 @@ export class WindowManager {
     }
   }
 
-  fitDeviceContent(deviceId: string, height: number, pinned: boolean): void {
-    const window = this.deviceWindows.get(deviceId)
-    if (!window || window.isDestroyed()) return
-    const bounds = window.getBounds()
-    const chrome = pinned ? 34 : 43
-    const nextHeight = Math.min(2000, Math.max(100, Math.ceil(height + chrome)))
-    if (Math.abs(bounds.height - nextHeight) <= 2) return
-    window.setBounds({ ...bounds, height: nextHeight })
-    this.deps.layouts.save(deviceId, { ...bounds, height: nextHeight, pinned })
-  }
-
   private applyPinnedAspect(deviceId: string, window: BrowserWindow): void {
     if (this.fullscreenIds.has(deviceId) || this.maximizedIds.has(deviceId)) return
     const aspect = this.pinAspect.get(deviceId)
@@ -1043,11 +1036,16 @@ export class WindowManager {
       return
     }
 
+    const workArea = screen.getPrimaryDisplay().workArea
+    const width = Math.min(SETTINGS_WIDTH, workArea.width)
+    const height = Math.min(SETTINGS_HEIGHT, workArea.height)
     const window = new BrowserWindow({
-      width: 1140,
-      height: 800,
-      minWidth: 960,
-      minHeight: 640,
+      x: workArea.x + Math.round((workArea.width - width) / 2),
+      y: workArea.y + Math.round((workArea.height - height) / 2),
+      width,
+      height,
+      minWidth: Math.min(SETTINGS_MIN_WIDTH, width),
+      minHeight: Math.min(SETTINGS_MIN_HEIGHT, height),
       frame: false,
       transparent: false,
       backgroundColor: '#0a0e14',
@@ -1065,7 +1063,6 @@ export class WindowManager {
 
     this.settingsWindow = window
     this.secure(window, 'settings')
-    window.center()
 
     window.once('ready-to-show', () => {
       window.show()

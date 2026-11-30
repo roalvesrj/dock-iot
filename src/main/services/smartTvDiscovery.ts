@@ -12,6 +12,7 @@ const SSDP_TIMEOUT_MS = 4600
 const MDNS_TIMEOUT_MS = 4200
 const MAX_DESCRIPTION_BYTES = 256 * 1024
 const DESCRIPTION_CONCURRENCY = 3
+const MAX_SSDP_RESPONSES = 64
 
 async function mapLimit<T, R>(
   items: T[],
@@ -270,7 +271,7 @@ function ssdpSearch(signal?: AbortSignal): Promise<SsdpHeaders[]> {
     signal?.addEventListener('abort', finish, { once: true })
 
     socket.on('message', (message, remote) => {
-      if (finished) return
+      if (finished || responses.length >= MAX_SSDP_RESPONSES) return
       const headers = parseSsdpHeaders(message.toString('utf8'))
       const key = `${remote.address}|${headers.ST ?? ''}|${headers.USN ?? ''}`
       if (seen.has(key)) return

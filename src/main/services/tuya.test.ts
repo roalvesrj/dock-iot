@@ -7,6 +7,7 @@ import {
   canPruneTuyaDevices,
   categoryFor,
   decryptPayload,
+  normalizeTuyaEndpoint,
   powerDpFor,
   signString
 } from './tuyaCloud'
@@ -83,6 +84,14 @@ describe('Tuya cloud request crypto', () => {
     expect(signString(hashKey, encrypted, '', headers)).toBe(
       'a962cdae298eea107630999bde82d534e62ffc11b982b4a8e3d1551f57000e49'
     )
+  })
+})
+
+describe('Tuya endpoint validation', () => {
+  it('aceita apenas endpoints https da Tuya', () => {
+    expect(normalizeTuyaEndpoint('https://a1.tuyaeu.com/')).toBe('https://a1.tuyaeu.com')
+    expect(() => normalizeTuyaEndpoint('http://a1.tuyaeu.com')).toThrow(/https/)
+    expect(() => normalizeTuyaEndpoint('https://evil.example.com')).toThrow(/domínio permitido/)
   })
 })
 
@@ -244,7 +253,7 @@ function createSyncService(discovered = new Map<string, string>(), existing: Sto
   ;(service as unknown as { session: unknown }).session = {
     userCode: 'user',
     terminalId: 'term',
-    endpoint: 'https://cloud.test',
+    endpoint: 'https://a1.tuyaeu.com',
     token: {
       t: Date.now(),
       expireTime: 3600,

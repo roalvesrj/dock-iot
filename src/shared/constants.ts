@@ -1,13 +1,16 @@
 import type {
   ApiAuthType,
   AppSettings,
+  CameraWindowSize,
   CategoryAlerts,
   DemoVariant,
   DeviceCategory,
   DeviceStatus,
+  EventSoundKind,
   SmartTvProvider,
   SourceType,
   StreamSource,
+  ThemeName,
   VideoEngineStatus,
   WindowRole
 } from './types'
@@ -39,6 +42,22 @@ export const SOURCE_TYPE = {
   STARLINK: 'starlink',
   API: 'api'
 } as const satisfies Record<string, SourceType>
+
+export const EVENT_SOUND = {
+  OFF: 'off',
+  SOFT: 'soft',
+  ALERT: 'alert'
+} as const satisfies Record<string, EventSoundKind>
+
+export const THEME_NAME = {
+  MIDNIGHT: 'midnight',
+  GRAPHITE: 'graphite'
+} as const satisfies Record<string, ThemeName>
+
+export const CAMERA_WINDOW_SIZE = {
+  LARGE: 'large',
+  SMALL: 'small'
+} as const satisfies Record<string, CameraWindowSize>
 
 export const DEMO_VARIANT = {
   ENTRADA: 'entrada',
@@ -151,12 +170,12 @@ export const SOURCE_LABELS: Record<SourceType, string> = {
 }
 
 export const DEFAULT_CATEGORY_ALERTS: CategoryAlerts = {
-  camera: { notify: false, sound: 'soft' },
-  sensor: { notify: false, sound: 'soft' },
-  lighting: { notify: false, sound: 'soft' },
-  climate: { notify: false, sound: 'soft' },
-  network: { notify: false, sound: 'soft' },
-  media: { notify: false, sound: 'soft' }
+  camera: { notify: false, sound: EVENT_SOUND.SOFT },
+  sensor: { notify: false, sound: EVENT_SOUND.SOFT },
+  lighting: { notify: false, sound: EVENT_SOUND.SOFT },
+  climate: { notify: false, sound: EVENT_SOUND.SOFT },
+  network: { notify: false, sound: EVENT_SOUND.SOFT },
+  media: { notify: false, sound: EVENT_SOUND.SOFT }
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -164,9 +183,9 @@ export const DEFAULT_SETTINGS: AppSettings = {
   restoreOpenWindows: false,
   alwaysOnTop: true,
   showCategoryLabels: true,
-  theme: 'midnight',
+  theme: THEME_NAME.MIDNIGHT,
   dockOpacity: 0.94,
-  cameraWindowSize: 'large',
+  cameraWindowSize: CAMERA_WINDOW_SIZE.LARGE,
   globalShortcut: 'Alt+Shift+D',
   monitorIntervalSec: 15,
   categoryAlerts: DEFAULT_CATEGORY_ALERTS,

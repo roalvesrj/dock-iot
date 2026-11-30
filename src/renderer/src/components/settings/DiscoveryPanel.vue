@@ -650,7 +650,7 @@ onMounted(() => {
 }
 
 .results-meta {
-  font-size: 8.5px;
+  font-size: 9.5px;
   color: var(--d-faint);
 }
 
@@ -709,7 +709,7 @@ onMounted(() => {
 
 .result-added {
   flex: none;
-  font-size: 9px;
+  font-size: 10px;
   color: var(--d-faint);
   white-space: nowrap;
 }
@@ -734,7 +734,7 @@ onMounted(() => {
 }
 
 .result-xaddr {
-  font-size: 8.5px;
+  font-size: 9.5px;
   color: var(--d-faint);
   overflow: hidden;
   text-overflow: ellipsis;
