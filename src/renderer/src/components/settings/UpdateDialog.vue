@@ -21,7 +21,7 @@ const title = computed(() => {
     case UPDATE_PHASE.DOWNLOADING:
       return 'Baixando atualização'
     case UPDATE_PHASE.READY:
-      return 'Instalador aberto'
+      return 'Atualização pronta'
     case UPDATE_PHASE.UP_TO_DATE:
       return 'DockIoT está atualizado'
     case UPDATE_PHASE.ERROR:
@@ -127,7 +127,8 @@ function install(): void {
             class="inline-note is-success"
             role="status"
           >
-            O instalador foi baixado e aberto. Siga as instruções do sistema para concluir.
+            A atualização foi baixada. No AppImage o app é substituído e relançado; nos
+            instaladores, siga as instruções do sistema para concluir.
           </div>
 
           <div v-if="status.latestVersion" class="update-meta">
@@ -173,7 +174,7 @@ function install(): void {
             <Download :size="13" :stroke-width="2" />
             {{
               status.phase === UPDATE_PHASE.READY
-                ? 'Abrir instalador'
+                ? 'Abrir atualização'
                 : status.phase === UPDATE_PHASE.DOWNLOADING
                   ? 'Baixando…'
                   : 'Baixar e instalar'

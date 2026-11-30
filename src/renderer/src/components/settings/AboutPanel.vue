@@ -46,7 +46,7 @@ const updateMessage = computed(() => {
     case UPDATE_PHASE.DOWNLOADING:
       return 'Baixando atualização…'
     case UPDATE_PHASE.READY:
-      return 'Instalador aberto'
+      return 'Atualização pronta'
     case UPDATE_PHASE.UP_TO_DATE:
       return 'Você está na versão mais recente'
     case UPDATE_PHASE.ERROR:
@@ -94,7 +94,7 @@ async function openPath(kind: 'data' | 'logs'): Promise<void> {
               class="update-link"
               @click="emit('open-update')"
             >
-              {{ update.phase === UPDATE_PHASE.AVAILABLE ? 'Ver novidades' : 'Abrir instalador' }}
+              {{ update.phase === UPDATE_PHASE.AVAILABLE ? 'Ver novidades' : 'Abrir atualização' }}
             </button>
             <button
               v-else-if="update.phase !== UPDATE_PHASE.DOWNLOADING"

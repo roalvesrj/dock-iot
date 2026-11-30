@@ -75,6 +75,26 @@ export function normalizeVersion(value: string): string {
   return value.trim().replace(/^v/i, '')
 }
 
+const APPIMAGE_PATTERN = /\.appimage$/i
+
+/**
+ * O AppImage pode se substituir no lugar: baixamos, trocamos o arquivo em uso
+ * (rename atômico) e relançamos. Fora do AppImage (deb/dev) o instalador é só
+ * aberto pelo sistema.
+ */
+export function canSelfUpdateAppImage(
+  platform: NodeJS.Platform,
+  appImagePath: string | undefined,
+  assetName: string
+): boolean {
+  return (
+    platform === 'linux' &&
+    typeof appImagePath === 'string' &&
+    appImagePath.trim().length > 0 &&
+    APPIMAGE_PATTERN.test(assetName)
+  )
+}
+
 export function compareVersions(a: string, b: string): number {
   const left = versionParts(a)
   const right = versionParts(b)
