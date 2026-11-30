@@ -11,5 +11,6 @@ resources/bin/*
 !resources/bin/.gitkeep
 .tmp/
 docs/screenshots/*.tmp.png
+.claude/
 __pycache__/
 *.py[cod]

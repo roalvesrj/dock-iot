@@ -44,7 +44,8 @@
       "winui",
       "avalonia",
       "uno",
-      "uwp"
+      "uwp",
+      "pyside6-qss"
     ],
     "interpretation": "Run every hard-negative case against all registered domains and stacks. Any returned row is an implicit grade-0 false positive; aggregate reporting may cap this cross-product separately."
   },
@@ -55,8 +56,18 @@
       "mode": "domain",
       "query": "frosted glass transparent blurred layered UI",
       "domain": "style",
-      "judgments": [{ "identity": { "Style Category": "Glassmorphism" }, "grade": 2 }],
-      "tags": ["exact-intent", "domain-positive"],
+      "judgments": [
+        {
+          "identity": {
+            "Style Category": "Glassmorphism"
+          },
+          "grade": 2
+        }
+      ],
+      "tags": [
+        "exact-intent",
+        "domain-positive"
+      ],
       "notes": "Canonical visual treatment, expressed through its descriptive attributes."
     },
     {
@@ -66,10 +77,23 @@
       "query": "inclusive high contrast interface with keyboard nav and screen readers",
       "domain": "style",
       "judgments": [
-        { "identity": { "Style Category": "Accessible & Ethical" }, "grade": 2 },
-        { "identity": { "Style Category": "Inclusive Design" }, "grade": 1 }
+        {
+          "identity": {
+            "Style Category": "Accessible & Ethical"
+          },
+          "grade": 2
+        },
+        {
+          "identity": {
+            "Style Category": "Inclusive Design"
+          },
+          "grade": 1
+        }
       ],
-      "tags": ["paraphrase", "domain-positive"],
+      "tags": [
+        "paraphrase",
+        "domain-positive"
+      ],
       "notes": "A style request, not an individual UX rule."
     },
     {
@@ -78,8 +102,18 @@
       "mode": "domain",
       "query": "beauty spa wellness soft pink lavender palette",
       "domain": "color",
-      "judgments": [{ "identity": { "Product Type": "Beauty/Spa/Wellness Service" }, "grade": 2 }],
-      "tags": ["product-palette", "domain-positive"],
+      "judgments": [
+        {
+          "identity": {
+            "Product Type": "Beauty/Spa/Wellness Service"
+          },
+          "grade": 2
+        }
+      ],
+      "tags": [
+        "product-palette",
+        "domain-positive"
+      ],
       "notes": "Uses the public Product Type as the stable palette identity."
     },
     {
@@ -88,8 +122,18 @@
       "mode": "domain",
       "query": "cybersecurty threat dashboard matrix green dark pallete",
       "domain": "color",
-      "judgments": [{ "identity": { "Product Type": "Cybersecurity Platform" }, "grade": 2 }],
-      "tags": ["typo", "domain-positive"],
+      "judgments": [
+        {
+          "identity": {
+            "Product Type": "Cybersecurity Platform"
+          },
+          "grade": 2
+        }
+      ],
+      "tags": [
+        "typo",
+        "domain-positive"
+      ],
       "notes": "Deliberately misspells cybersecurity and palette."
     },
     {
@@ -99,10 +143,23 @@
       "query": "trend over time growth timeline line chart",
       "domain": "chart",
       "judgments": [
-        { "identity": { "Data Type": "Trend Over Time" }, "grade": 2 },
-        { "identity": { "Data Type": "Time-Series Forecast" }, "grade": 1 }
+        {
+          "identity": {
+            "Data Type": "Trend Over Time"
+          },
+          "grade": 2
+        },
+        {
+          "identity": {
+            "Data Type": "Time-Series Forecast"
+          },
+          "grade": 1
+        }
       ],
-      "tags": ["exact-intent", "domain-positive"],
+      "tags": [
+        "exact-intent",
+        "domain-positive"
+      ],
       "notes": "Forecasting is acceptable only as a secondary interpretation."
     },
     {
@@ -111,8 +168,18 @@
       "mode": "domain",
       "query": "show whether two measures move together using dots and bubbles",
       "domain": "chart",
-      "judgments": [{ "identity": { "Data Type": "Correlation / Distribution" }, "grade": 2 }],
-      "tags": ["paraphrase", "domain-positive"],
+      "judgments": [
+        {
+          "identity": {
+            "Data Type": "Correlation / Distribution"
+          },
+          "grade": 2
+        }
+      ],
+      "tags": [
+        "paraphrase",
+        "domain-positive"
+      ],
       "notes": "Avoids the canonical words scatter and correlation."
     },
     {
@@ -122,11 +189,29 @@
       "query": "pricing plans tiers comparison landing CTA",
       "domain": "landing",
       "judgments": [
-        { "identity": { "Pattern Name": "Pricing Page + CTA" }, "grade": 2 },
-        { "identity": { "Pattern Name": "Pricing-Focused Landing" }, "grade": 2 },
-        { "identity": { "Pattern Name": "Comparison Table + CTA" }, "grade": 1 }
+        {
+          "identity": {
+            "Pattern Name": "Pricing Page + CTA"
+          },
+          "grade": 2
+        },
+        {
+          "identity": {
+            "Pattern Name": "Pricing-Focused Landing"
+          },
+          "grade": 2
+        },
+        {
+          "identity": {
+            "Pattern Name": "Comparison Table + CTA"
+          },
+          "grade": 1
+        }
       ],
-      "tags": ["multi-acceptable", "domain-positive"],
+      "tags": [
+        "multi-acceptable",
+        "domain-positive"
+      ],
       "notes": "Both dedicated pricing patterns are equally valid."
     },
     {
@@ -136,10 +221,23 @@
       "query": "enterprise credibilty trust authority conversion page",
       "domain": "landing",
       "judgments": [
-        { "identity": { "Pattern Name": "Trust & Authority + Conversion" }, "grade": 2 },
-        { "identity": { "Pattern Name": "Enterprise Gateway" }, "grade": 1 }
+        {
+          "identity": {
+            "Pattern Name": "Trust & Authority + Conversion"
+          },
+          "grade": 2
+        },
+        {
+          "identity": {
+            "Pattern Name": "Enterprise Gateway"
+          },
+          "grade": 1
+        }
       ],
-      "tags": ["typo", "domain-positive"],
+      "tags": [
+        "typo",
+        "domain-positive"
+      ],
       "notes": "Misspells credibility while preserving the enterprise intent."
     },
     {
@@ -149,10 +247,23 @@
       "query": "salon massage skincare booking and wellness service",
       "domain": "product",
       "judgments": [
-        { "identity": { "Product Type": "Beauty/Spa/Wellness Service" }, "grade": 2 },
-        { "identity": { "Product Type": "Booking & Appointment App" }, "grade": 1 }
+        {
+          "identity": {
+            "Product Type": "Beauty/Spa/Wellness Service"
+          },
+          "grade": 2
+        },
+        {
+          "identity": {
+            "Product Type": "Booking & Appointment App"
+          },
+          "grade": 1
+        }
       ],
-      "tags": ["multi-acceptable", "domain-positive"],
+      "tags": [
+        "multi-acceptable",
+        "domain-positive"
+      ],
       "notes": "The industry is primary; booking is a supporting capability."
     },
     {
@@ -161,8 +272,18 @@
       "mode": "domain",
       "query": "platform for monitoring digital threats and protecting systems",
       "domain": "product",
-      "judgments": [{ "identity": { "Product Type": "Cybersecurity Platform" }, "grade": 2 }],
-      "tags": ["paraphrase", "domain-positive"],
+      "judgments": [
+        {
+          "identity": {
+            "Product Type": "Cybersecurity Platform"
+          },
+          "grade": 2
+        }
+      ],
+      "tags": [
+        "paraphrase",
+        "domain-positive"
+      ],
       "notes": "Avoids the exact keyword cyber."
     },
     {
@@ -181,11 +302,18 @@
           "grade": 2
         },
         {
-          "identity": { "Category": "Interaction", "Issue": "Focus States", "Platform": "All" },
+          "identity": {
+            "Category": "Interaction",
+            "Issue": "Focus States",
+            "Platform": "All"
+          },
           "grade": 2
         }
       ],
-      "tags": ["multi-acceptable", "domain-positive"],
+      "tags": [
+        "multi-acceptable",
+        "domain-positive"
+      ],
       "notes": "Both navigation coverage and visible focus are explicitly requested."
     },
     {
@@ -196,15 +324,27 @@
       "domain": "ux",
       "judgments": [
         {
-          "identity": { "Category": "Animation", "Issue": "Reduced Motion", "Platform": "All" },
+          "identity": {
+            "Category": "Animation",
+            "Issue": "Reduced Motion",
+            "Platform": "All"
+          },
           "grade": 2
         },
         {
-          "identity": { "Category": "Animation", "Issue": "Excessive Motion", "Platform": "All" },
+          "identity": {
+            "Category": "Animation",
+            "Issue": "Excessive Motion",
+            "Platform": "All"
+          },
           "grade": 1
         }
       ],
-      "tags": ["paraphrase", "accessibility", "domain-positive"],
+      "tags": [
+        "paraphrase",
+        "accessibility",
+        "domain-positive"
+      ],
       "notes": "Preference support is stronger than generic excessive-motion advice."
     },
     {
@@ -214,11 +354,29 @@
       "query": "elegant luxury serif heading with clean readable body font",
       "domain": "typography",
       "judgments": [
-        { "identity": { "Font Pairing Name": "Classic Elegant" }, "grade": 2 },
-        { "identity": { "Font Pairing Name": "Luxury Serif" }, "grade": 2 },
-        { "identity": { "Font Pairing Name": "Luxury Minimalist" }, "grade": 1 }
+        {
+          "identity": {
+            "Font Pairing Name": "Classic Elegant"
+          },
+          "grade": 2
+        },
+        {
+          "identity": {
+            "Font Pairing Name": "Luxury Serif"
+          },
+          "grade": 2
+        },
+        {
+          "identity": {
+            "Font Pairing Name": "Luxury Minimalist"
+          },
+          "grade": 1
+        }
       ],
-      "tags": ["multi-acceptable", "domain-positive"],
+      "tags": [
+        "multi-acceptable",
+        "domain-positive"
+      ],
       "notes": "Several curated pairs directly satisfy this intentionally broad mood."
     },
     {
@@ -228,10 +386,24 @@
       "query": "dyslexia frendly hyperlegible inclusive type pairing",
       "domain": "typography",
       "judgments": [
-        { "identity": { "Font Pairing Name": "Accessibility First" }, "grade": 2 },
-        { "identity": { "Font Pairing Name": "Academic/Research" }, "grade": 1 }
+        {
+          "identity": {
+            "Font Pairing Name": "Accessibility First"
+          },
+          "grade": 2
+        },
+        {
+          "identity": {
+            "Font Pairing Name": "Academic/Research"
+          },
+          "grade": 1
+        }
       ],
-      "tags": ["typo", "accessibility", "domain-positive"],
+      "tags": [
+        "typo",
+        "accessibility",
+        "domain-positive"
+      ],
       "notes": "Misspells friendly; the all-Atkinson pairing is the direct answer."
     },
     {
@@ -250,11 +422,18 @@
           "grade": 2
         },
         {
-          "identity": { "Category": "Action", "Icon Name": "funnel", "Library": "Phosphor" },
+          "identity": {
+            "Category": "Action",
+            "Icon Name": "funnel",
+            "Library": "Phosphor"
+          },
           "grade": 1
         }
       ],
-      "tags": ["exact-intent", "domain-positive"],
+      "tags": [
+        "exact-intent",
+        "domain-positive"
+      ],
       "notes": "Filter is useful but not equivalent to search."
     },
     {
@@ -265,7 +444,11 @@
       "domain": "icons",
       "judgments": [
         {
-          "identity": { "Category": "Status", "Icon Name": "warning", "Library": "Phosphor" },
+          "identity": {
+            "Category": "Status",
+            "Icon Name": "warning",
+            "Library": "Phosphor"
+          },
           "grade": 2
         },
         {
@@ -277,7 +460,10 @@
           "grade": 1
         }
       ],
-      "tags": ["typo", "domain-positive"],
+      "tags": [
+        "typo",
+        "domain-positive"
+      ],
       "notes": "Misspells warning and allows the circled variant as secondary."
     },
     {
@@ -312,7 +498,10 @@
           "grade": 1
         }
       ],
-      "tags": ["multi-acceptable", "domain-positive"],
+      "tags": [
+        "multi-acceptable",
+        "domain-positive"
+      ],
       "notes": "Viewport-entry variants are direct; continuous scrub is related but stronger."
     },
     {
@@ -339,7 +528,10 @@
           "grade": 1
         }
       ],
-      "tags": ["typo", "domain-positive"],
+      "tags": [
+        "typo",
+        "domain-positive"
+      ],
       "notes": "Misspells skeleton; subtle shimmer is the most exact row."
     },
     {
@@ -366,7 +558,10 @@
           "grade": 1
         }
       ],
-      "tags": ["exact-intent", "domain-positive"],
+      "tags": [
+        "exact-intent",
+        "domain-positive"
+      ],
       "notes": "The first row exactly names Promise.all."
     },
     {
@@ -393,7 +588,10 @@
           "grade": 1
         }
       ],
-      "tags": ["paraphrase", "domain-positive"],
+      "tags": [
+        "paraphrase",
+        "domain-positive"
+      ],
       "notes": "Avoids the canonical term lazy in the main clause."
     },
     {
@@ -412,7 +610,10 @@
           "grade": 2
         }
       ],
-      "tags": ["accessibility", "domain-positive"],
+      "tags": [
+        "accessibility",
+        "domain-positive"
+      ],
       "notes": "App-interface guidance uses the public web domain key."
     },
     {
@@ -431,7 +632,10 @@
           "grade": 2
         }
       ],
-      "tags": ["paraphrase", "domain-positive"],
+      "tags": [
+        "paraphrase",
+        "domain-positive"
+      ],
       "notes": "Describes virtualization without naming FlatList."
     },
     {
@@ -441,10 +645,23 @@
       "query": "Inter variable sans serif Google font family",
       "domain": "google-fonts",
       "judgments": [
-        { "identity": { "Family": "Inter" }, "grade": 2 },
-        { "identity": { "Family": "Inter Tight" }, "grade": 1 }
+        {
+          "identity": {
+            "Family": "Inter"
+          },
+          "grade": 2
+        },
+        {
+          "identity": {
+            "Family": "Inter Tight"
+          },
+          "grade": 1
+        }
       ],
-      "tags": ["exact-entity", "domain-positive"],
+      "tags": [
+        "exact-entity",
+        "domain-positive"
+      ],
       "notes": "Exact family is preferred over its related Tight family."
     },
     {
@@ -454,13 +671,26 @@
       "query": "hyperlegible accessible sans typeface for easier reading",
       "domain": "google-fonts",
       "judgments": [
-        { "identity": { "Family": "Atkinson Hyperlegible" }, "grade": 2 },
-        { "identity": { "Family": "Atkinson Hyperlegible Next" }, "grade": 1 }
+        {
+          "identity": {
+            "Family": "Atkinson Hyperlegible"
+          },
+          "grade": 2
+        },
+        {
+          "identity": {
+            "Family": "Atkinson Hyperlegible Next"
+          },
+          "grade": 1
+        }
       ],
-      "tags": ["paraphrase", "accessibility", "domain-positive"],
+      "tags": [
+        "paraphrase",
+        "accessibility",
+        "domain-positive"
+      ],
       "notes": "The established family is locked; its newer related family is acceptable."
     },
-
     {
       "id": "stack-angular-standalone",
       "split": "calibration",
@@ -469,11 +699,17 @@
       "stack": "angular",
       "judgments": [
         {
-          "identity": { "Category": "Components", "Guideline": "Use standalone components" },
+          "identity": {
+            "Category": "Components",
+            "Guideline": "Use standalone components"
+          },
           "grade": 2
         }
       ],
-      "tags": ["stack-positive", "exact-intent"],
+      "tags": [
+        "stack-positive",
+        "exact-intent"
+      ],
       "notes": "Modern Angular component architecture."
     },
     {
@@ -484,11 +720,17 @@
       "stack": "angular",
       "judgments": [
         {
-          "identity": { "Category": "Components", "Guideline": "Use signals for state" },
+          "identity": {
+            "Category": "Components",
+            "Guideline": "Use signals for state"
+          },
           "grade": 2
         }
       ],
-      "tags": ["stack-positive", "paraphrase"],
+      "tags": [
+        "stack-positive",
+        "paraphrase"
+      ],
       "notes": "Held out wording for signals."
     },
     {
@@ -499,11 +741,17 @@
       "stack": "astro",
       "judgments": [
         {
-          "identity": { "Category": "Architecture", "Guideline": "Use Islands Architecture" },
+          "identity": {
+            "Category": "Architecture",
+            "Guideline": "Use Islands Architecture"
+          },
           "grade": 2
         }
       ],
-      "tags": ["stack-positive", "exact-intent"],
+      "tags": [
+        "stack-positive",
+        "exact-intent"
+      ],
       "notes": "Canonical Astro architecture."
     },
     {
@@ -514,11 +762,17 @@
       "stack": "astro",
       "judgments": [
         {
-          "identity": { "Category": "Architecture", "Guideline": "Default to zero JS" },
+          "identity": {
+            "Category": "Architecture",
+            "Guideline": "Default to zero JS"
+          },
           "grade": 2
         }
       ],
-      "tags": ["stack-positive", "paraphrase"],
+      "tags": [
+        "stack-positive",
+        "paraphrase"
+      ],
       "notes": "Describes the zero-JS default."
     },
     {
@@ -529,11 +783,17 @@
       "stack": "avalonia",
       "judgments": [
         {
-          "identity": { "Category": "XAML", "Guideline": "Use Avalonia XAML namespace" },
+          "identity": {
+            "Category": "XAML",
+            "Guideline": "Use Avalonia XAML namespace"
+          },
           "grade": 2
         }
       ],
-      "tags": ["stack-positive", "exact-intent"],
+      "tags": [
+        "stack-positive",
+        "exact-intent"
+      ],
       "notes": "Exact Avalonia XAML setup concern."
     },
     {
@@ -544,11 +804,17 @@
       "stack": "avalonia",
       "judgments": [
         {
-          "identity": { "Category": "XAML", "Guideline": "Use compiled bindings with x:DataType" },
+          "identity": {
+            "Category": "XAML",
+            "Guideline": "Use compiled bindings with x:DataType"
+          },
           "grade": 2
         }
       ],
-      "tags": ["stack-positive", "paraphrase"],
+      "tags": [
+        "stack-positive",
+        "paraphrase"
+      ],
       "notes": "Punctuation-free paraphrase of x:DataType."
     },
     {
@@ -559,11 +825,17 @@
       "stack": "flutter",
       "judgments": [
         {
-          "identity": { "Category": "Widgets", "Guideline": "Use StatelessWidget when possible" },
+          "identity": {
+            "Category": "Widgets",
+            "Guideline": "Use StatelessWidget when possible"
+          },
           "grade": 2
         }
       ],
-      "tags": ["stack-positive", "exact-intent"],
+      "tags": [
+        "stack-positive",
+        "exact-intent"
+      ],
       "notes": "Direct widget choice."
     },
     {
@@ -573,9 +845,18 @@
       "query": "reduce Flutter rebuild cost with immutable compile-time widgets",
       "stack": "flutter",
       "judgments": [
-        { "identity": { "Category": "Widgets", "Guideline": "Use const constructors" }, "grade": 2 }
+        {
+          "identity": {
+            "Category": "Widgets",
+            "Guideline": "Use const constructors"
+          },
+          "grade": 2
+        }
       ],
-      "tags": ["stack-positive", "paraphrase"],
+      "tags": [
+        "stack-positive",
+        "paraphrase"
+      ],
       "notes": "Describes const constructor value without copying the title."
     },
     {
@@ -585,9 +866,18 @@
       "query": "Tailwind z-index utility scale for layered UI",
       "stack": "html-tailwind",
       "judgments": [
-        { "identity": { "Category": "Z-Index", "Guideline": "Use Tailwind z-* scale" }, "grade": 2 }
+        {
+          "identity": {
+            "Category": "Z-Index",
+            "Guideline": "Use Tailwind z-* scale"
+          },
+          "grade": 2
+        }
       ],
-      "tags": ["stack-positive", "exact-intent"],
+      "tags": [
+        "stack-positive",
+        "exact-intent"
+      ],
       "notes": "Specific utility-scale guidance."
     },
     {
@@ -597,9 +887,18 @@
       "query": "smooth transition when a Tailwind element is hovered",
       "stack": "html-tailwind",
       "judgments": [
-        { "identity": { "Category": "Animation", "Guideline": "Hover transitions" }, "grade": 2 }
+        {
+          "identity": {
+            "Category": "Animation",
+            "Guideline": "Hover transitions"
+          },
+          "grade": 2
+        }
       ],
-      "tags": ["stack-positive", "paraphrase"],
+      "tags": [
+        "stack-positive",
+        "paraphrase"
+      ],
       "notes": "Natural language hover-motion request."
     },
     {
@@ -617,7 +916,10 @@
           "grade": 2
         }
       ],
-      "tags": ["stack-positive", "exact-intent"],
+      "tags": [
+        "stack-positive",
+        "exact-intent"
+      ],
       "notes": "Canonical JavaFX application lifecycle."
     },
     {
@@ -635,7 +937,10 @@
           "grade": 2
         }
       ],
-      "tags": ["stack-positive", "paraphrase"],
+      "tags": [
+        "stack-positive",
+        "paraphrase"
+      ],
       "notes": "Describes the failure mode rather than repeating the title."
     },
     {
@@ -645,9 +950,18 @@
       "query": "pure Jetpack Compose UI composables",
       "stack": "jetpack-compose",
       "judgments": [
-        { "identity": { "Category": "Composable", "Guideline": "Pure UI composables" }, "grade": 2 }
+        {
+          "identity": {
+            "Category": "Composable",
+            "Guideline": "Pure UI composables"
+          },
+          "grade": 2
+        }
       ],
-      "tags": ["stack-positive", "exact-intent"],
+      "tags": [
+        "stack-positive",
+        "exact-intent"
+      ],
       "notes": "Direct Compose architecture query."
     },
     {
@@ -657,9 +971,18 @@
       "query": "one authoritative owner for Compose screen state",
       "stack": "jetpack-compose",
       "judgments": [
-        { "identity": { "Category": "State", "Guideline": "Single source of truth" }, "grade": 2 }
+        {
+          "identity": {
+            "Category": "State",
+            "Guideline": "Single source of truth"
+          },
+          "grade": 2
+        }
       ],
-      "tags": ["stack-positive", "paraphrase"],
+      "tags": [
+        "stack-positive",
+        "paraphrase"
+      ],
       "notes": "Paraphrases state ownership."
     },
     {
@@ -677,7 +1000,10 @@
           "grade": 2
         }
       ],
-      "tags": ["stack-positive", "exact-intent"],
+      "tags": [
+        "stack-positive",
+        "exact-intent"
+      ],
       "notes": "Direct Blade reuse guidance."
     },
     {
@@ -695,7 +1021,10 @@
           "grade": 2
         }
       ],
-      "tags": ["stack-positive", "paraphrase"],
+      "tags": [
+        "stack-positive",
+        "paraphrase"
+      ],
       "notes": "Natural wording around @props."
     },
     {
@@ -706,11 +1035,17 @@
       "stack": "nextjs",
       "judgments": [
         {
-          "identity": { "Category": "Routing", "Guideline": "Use App Router for new projects" },
+          "identity": {
+            "Category": "Routing",
+            "Guideline": "Use App Router for new projects"
+          },
           "grade": 2
         }
       ],
-      "tags": ["stack-positive", "exact-intent"],
+      "tags": [
+        "stack-positive",
+        "exact-intent"
+      ],
       "notes": "Current routing architecture."
     },
     {
@@ -721,11 +1056,17 @@
       "stack": "nextjs",
       "judgments": [
         {
-          "identity": { "Category": "Rendering", "Guideline": "Use Server Components by default" },
+          "identity": {
+            "Category": "Rendering",
+            "Guideline": "Use Server Components by default"
+          },
           "grade": 2
         }
       ],
-      "tags": ["stack-positive", "paraphrase"],
+      "tags": [
+        "stack-positive",
+        "paraphrase"
+      ],
       "notes": "Held-out RSC wording."
     },
     {
@@ -736,11 +1077,17 @@
       "stack": "nuxt-ui",
       "judgments": [
         {
-          "identity": { "Category": "Installation", "Guideline": "Add Nuxt UI module" },
+          "identity": {
+            "Category": "Installation",
+            "Guideline": "Add Nuxt UI module"
+          },
           "grade": 2
         }
       ],
-      "tags": ["stack-positive", "exact-intent"],
+      "tags": [
+        "stack-positive",
+        "exact-intent"
+      ],
       "notes": "Basic Nuxt UI setup."
     },
     {
@@ -751,11 +1098,17 @@
       "stack": "nuxt-ui",
       "judgments": [
         {
-          "identity": { "Category": "Components", "Guideline": "Use semantic color props" },
+          "identity": {
+            "Category": "Components",
+            "Guideline": "Use semantic color props"
+          },
           "grade": 2
         }
       ],
-      "tags": ["stack-positive", "paraphrase"],
+      "tags": [
+        "stack-positive",
+        "paraphrase"
+      ],
       "notes": "Avoids copying semantic exactly except its concept."
     },
     {
@@ -765,9 +1118,18 @@
       "query": "Nuxt file-based page routing",
       "stack": "nuxtjs",
       "judgments": [
-        { "identity": { "Category": "Routing", "Guideline": "Use file-based routing" }, "grade": 2 }
+        {
+          "identity": {
+            "Category": "Routing",
+            "Guideline": "Use file-based routing"
+          },
+          "grade": 2
+        }
       ],
-      "tags": ["stack-positive", "exact-intent"],
+      "tags": [
+        "stack-positive",
+        "exact-intent"
+      ],
       "notes": "Canonical Nuxt routing convention."
     },
     {
@@ -777,9 +1139,18 @@
       "query": "server render Nuxt pages unless a client-only boundary is necessary",
       "stack": "nuxtjs",
       "judgments": [
-        { "identity": { "Category": "Rendering", "Guideline": "Use SSR by default" }, "grade": 2 }
+        {
+          "identity": {
+            "Category": "Rendering",
+            "Guideline": "Use SSR by default"
+          },
+          "grade": 2
+        }
       ],
-      "tags": ["stack-positive", "paraphrase"],
+      "tags": [
+        "stack-positive",
+        "paraphrase"
+      ],
       "notes": "Describes the SSR default."
     },
     {
@@ -790,11 +1161,17 @@
       "stack": "react-native",
       "judgments": [
         {
-          "identity": { "Category": "Components", "Guideline": "Use functional components" },
+          "identity": {
+            "Category": "Components",
+            "Guideline": "Use functional components"
+          },
           "grade": 2
         }
       ],
-      "tags": ["stack-positive", "exact-intent"],
+      "tags": [
+        "stack-positive",
+        "exact-intent"
+      ],
       "notes": "Direct component style."
     },
     {
@@ -804,9 +1181,18 @@
       "query": "define reusable native styles outside render instead of inline objects",
       "stack": "react-native",
       "judgments": [
-        { "identity": { "Category": "Styling", "Guideline": "Use StyleSheet.create" }, "grade": 2 }
+        {
+          "identity": {
+            "Category": "Styling",
+            "Guideline": "Use StyleSheet.create"
+          },
+          "grade": 2
+        }
       ],
-      "tags": ["stack-positive", "paraphrase"],
+      "tags": [
+        "stack-positive",
+        "paraphrase"
+      ],
       "notes": "Describes StyleSheet.create without naming it."
     },
     {
@@ -817,11 +1203,17 @@
       "stack": "react",
       "judgments": [
         {
-          "identity": { "Category": "State", "Guideline": "Use useState for local state" },
+          "identity": {
+            "Category": "State",
+            "Guideline": "Use useState for local state"
+          },
           "grade": 2
         }
       ],
-      "tags": ["stack-positive", "exact-intent"],
+      "tags": [
+        "stack-positive",
+        "exact-intent"
+      ],
       "notes": "Canonical local state hook."
     },
     {
@@ -831,9 +1223,18 @@
       "query": "remove subscriptions and timers when a React effect unmounts",
       "stack": "react",
       "judgments": [
-        { "identity": { "Category": "Effects", "Guideline": "Clean up effects" }, "grade": 2 }
+        {
+          "identity": {
+            "Category": "Effects",
+            "Guideline": "Clean up effects"
+          },
+          "grade": 2
+        }
       ],
-      "tags": ["stack-positive", "paraphrase"],
+      "tags": [
+        "stack-positive",
+        "paraphrase"
+      ],
       "notes": "Describes cleanup behavior."
     },
     {
@@ -843,9 +1244,18 @@
       "query": "install shadcn components with the CLI",
       "stack": "shadcn",
       "judgments": [
-        { "identity": { "Category": "Setup", "Guideline": "Use CLI for installation" }, "grade": 2 }
+        {
+          "identity": {
+            "Category": "Setup",
+            "Guideline": "Use CLI for installation"
+          },
+          "grade": 2
+        }
       ],
-      "tags": ["stack-positive", "exact-intent"],
+      "tags": [
+        "stack-positive",
+        "exact-intent"
+      ],
       "notes": "Canonical setup path."
     },
     {
@@ -856,11 +1266,17 @@
       "stack": "shadcn",
       "judgments": [
         {
-          "identity": { "Category": "Theming", "Guideline": "Use CSS variables for colors" },
+          "identity": {
+            "Category": "Theming",
+            "Guideline": "Use CSS variables for colors"
+          },
           "grade": 2
         }
       ],
-      "tags": ["stack-positive", "paraphrase"],
+      "tags": [
+        "stack-positive",
+        "paraphrase"
+      ],
       "notes": "Uses custom properties as a synonym for CSS variables."
     },
     {
@@ -871,11 +1287,17 @@
       "stack": "svelte",
       "judgments": [
         {
-          "identity": { "Category": "Reactivity", "Guideline": "Use $state in Svelte 5" },
+          "identity": {
+            "Category": "Reactivity",
+            "Guideline": "Use $state in Svelte 5"
+          },
           "grade": 2
         }
       ],
-      "tags": ["stack-positive", "exact-intent"],
+      "tags": [
+        "stack-positive",
+        "exact-intent"
+      ],
       "notes": "Specific Svelte 5 primitive."
     },
     {
@@ -886,11 +1308,17 @@
       "stack": "svelte",
       "judgments": [
         {
-          "identity": { "Category": "Reactivity", "Guideline": "Use $effect for side effects" },
+          "identity": {
+            "Category": "Reactivity",
+            "Guideline": "Use $effect for side effects"
+          },
           "grade": 2
         }
       ],
-      "tags": ["stack-positive", "paraphrase"],
+      "tags": [
+        "stack-positive",
+        "paraphrase"
+      ],
       "notes": "Behavioral wording for $effect."
     },
     {
@@ -901,11 +1329,17 @@
       "stack": "swiftui",
       "judgments": [
         {
-          "identity": { "Category": "State", "Guideline": "Use @State for local state" },
+          "identity": {
+            "Category": "State",
+            "Guideline": "Use @State for local state"
+          },
           "grade": 2
         }
       ],
-      "tags": ["stack-positive", "exact-intent"],
+      "tags": [
+        "stack-positive",
+        "exact-intent"
+      ],
       "notes": "Canonical property wrapper choice."
     },
     {
@@ -923,7 +1357,10 @@
           "grade": 2
         }
       ],
-      "tags": ["stack-positive", "paraphrase"],
+      "tags": [
+        "stack-positive",
+        "paraphrase"
+      ],
       "notes": "Describes NavigationStack migration intent."
     },
     {
@@ -941,7 +1378,10 @@
           "grade": 2
         }
       ],
-      "tags": ["stack-positive", "exact-intent"],
+      "tags": [
+        "stack-positive",
+        "exact-intent"
+      ],
       "notes": "Common setup failure."
     },
     {
@@ -951,9 +1391,18 @@
       "query": "avoid excessive GPU work on retina screens by limiting renderer DPR",
       "stack": "threejs",
       "judgments": [
-        { "identity": { "Category": "Setup", "Guideline": "Pixel Ratio Cap at 2" }, "grade": 2 }
+        {
+          "identity": {
+            "Category": "Setup",
+            "Guideline": "Pixel Ratio Cap at 2"
+          },
+          "grade": 2
+        }
       ],
-      "tags": ["stack-positive", "paraphrase"],
+      "tags": [
+        "stack-positive",
+        "paraphrase"
+      ],
       "notes": "Uses DPR and performance wording."
     },
     {
@@ -964,11 +1413,17 @@
       "stack": "uno",
       "judgments": [
         {
-          "identity": { "Category": "XAML", "Guideline": "Use WinUI XAML API surface" },
+          "identity": {
+            "Category": "XAML",
+            "Guideline": "Use WinUI XAML API surface"
+          },
           "grade": 2
         }
       ],
-      "tags": ["stack-positive", "exact-intent"],
+      "tags": [
+        "stack-positive",
+        "exact-intent"
+      ],
       "notes": "Canonical cross-platform XAML surface."
     },
     {
@@ -986,7 +1441,10 @@
           "grade": 2
         }
       ],
-      "tags": ["stack-positive", "paraphrase"],
+      "tags": [
+        "stack-positive",
+        "paraphrase"
+      ],
       "notes": "Natural package-selection wording."
     },
     {
@@ -997,11 +1455,17 @@
       "stack": "uwp",
       "judgments": [
         {
-          "identity": { "Category": "XAML", "Guideline": "Use x:Bind for compiled bindings" },
+          "identity": {
+            "Category": "XAML",
+            "Guideline": "Use x:Bind for compiled bindings"
+          },
           "grade": 2
         }
       ],
-      "tags": ["stack-positive", "exact-intent"],
+      "tags": [
+        "stack-positive",
+        "exact-intent"
+      ],
       "notes": "Canonical compiled binding guidance."
     },
     {
@@ -1019,7 +1483,10 @@
           "grade": 2
         }
       ],
-      "tags": ["stack-positive", "paraphrase"],
+      "tags": [
+        "stack-positive",
+        "paraphrase"
+      ],
       "notes": "Tests that legacy-stack guidance can recommend the successor."
     },
     {
@@ -1037,7 +1504,10 @@
           "grade": 2
         }
       ],
-      "tags": ["stack-positive", "exact-intent"],
+      "tags": [
+        "stack-positive",
+        "exact-intent"
+      ],
       "notes": "Canonical Vue architecture."
     },
     {
@@ -1048,11 +1518,17 @@
       "stack": "vue",
       "judgments": [
         {
-          "identity": { "Category": "State", "Guideline": "Use Pinia for global state" },
+          "identity": {
+            "Category": "State",
+            "Guideline": "Use Pinia for global state"
+          },
           "grade": 2
         }
       ],
-      "tags": ["stack-positive", "paraphrase"],
+      "tags": [
+        "stack-positive",
+        "paraphrase"
+      ],
       "notes": "Avoids naming Pinia in the query."
     },
     {
@@ -1063,11 +1539,17 @@
       "stack": "winui",
       "judgments": [
         {
-          "identity": { "Category": "Controls", "Guideline": "Use InfoBar for status messages" },
+          "identity": {
+            "Category": "Controls",
+            "Guideline": "Use InfoBar for status messages"
+          },
           "grade": 2
         }
       ],
-      "tags": ["stack-positive", "exact-intent"],
+      "tags": [
+        "stack-positive",
+        "exact-intent"
+      ],
       "notes": "Specific WinUI control selection."
     },
     {
@@ -1085,7 +1567,10 @@
           "grade": 2
         }
       ],
-      "tags": ["stack-positive", "paraphrase"],
+      "tags": [
+        "stack-positive",
+        "paraphrase"
+      ],
       "notes": "Describes DispatcherQueue without copying its name."
     },
     {
@@ -1103,7 +1588,10 @@
           "grade": 2
         }
       ],
-      "tags": ["stack-positive", "exact-intent"],
+      "tags": [
+        "stack-positive",
+        "exact-intent"
+      ],
       "notes": "Canonical MVVM notification contract."
     },
     {
@@ -1121,10 +1609,12 @@
           "grade": 2
         }
       ],
-      "tags": ["stack-positive", "paraphrase"],
+      "tags": [
+        "stack-positive",
+        "paraphrase"
+      ],
       "notes": "Behavioral description of list virtualization."
     },
-
     {
       "id": "auto-route-accessibility",
       "split": "calibration",
@@ -1141,11 +1631,18 @@
           "grade": 2
         },
         {
-          "identity": { "Category": "Interaction", "Issue": "Focus States", "Platform": "All" },
+          "identity": {
+            "Category": "Interaction",
+            "Issue": "Focus States",
+            "Platform": "All"
+          },
           "grade": 1
         }
       ],
-      "tags": ["auto-router", "routing-positive"],
+      "tags": [
+        "auto-router",
+        "routing-positive"
+      ],
       "notes": "Specific accessibility intent should outrank generic style terms."
     },
     {
@@ -1155,9 +1652,17 @@
       "query": "hex color palette accent foreground destructive tokens",
       "expectedRoute": "color",
       "judgments": [
-        { "identity": { "Product Type": "Design System/Component Library" }, "grade": 2 }
+        {
+          "identity": {
+            "Product Type": "Design System/Component Library"
+          },
+          "grade": 2
+        }
       ],
-      "tags": ["auto-router", "routing-positive"],
+      "tags": [
+        "auto-router",
+        "routing-positive"
+      ],
       "notes": "Color vocabulary should route to palettes."
     },
     {
@@ -1166,8 +1671,18 @@
       "mode": "auto",
       "query": "scatter chart for correlation distribution",
       "expectedRoute": "chart",
-      "judgments": [{ "identity": { "Data Type": "Correlation / Distribution" }, "grade": 2 }],
-      "tags": ["auto-router", "routing-positive"],
+      "judgments": [
+        {
+          "identity": {
+            "Data Type": "Correlation / Distribution"
+          },
+          "grade": 2
+        }
+      ],
+      "tags": [
+        "auto-router",
+        "routing-positive"
+      ],
       "notes": "Explicit chart type and analytic intent."
     },
     {
@@ -1177,10 +1692,24 @@
       "query": "hero testimonials CTA conversion landing page",
       "expectedRoute": "landing",
       "judgments": [
-        { "identity": { "Pattern Name": "Hero + Testimonials + CTA" }, "grade": 2 },
-        { "identity": { "Pattern Name": "Hero + Features + CTA" }, "grade": 1 }
+        {
+          "identity": {
+            "Pattern Name": "Hero + Testimonials + CTA"
+          },
+          "grade": 2
+        },
+        {
+          "identity": {
+            "Pattern Name": "Hero + Features + CTA"
+          },
+          "grade": 1
+        }
       ],
-      "tags": ["auto-router", "routing-positive", "held-out-route"],
+      "tags": [
+        "auto-router",
+        "routing-positive",
+        "held-out-route"
+      ],
       "notes": "Multiple landing-specific terms should dominate product routing."
     },
     {
@@ -1189,8 +1718,19 @@
       "mode": "auto",
       "query": "JetBrains Mono Google font family variable styles",
       "expectedRoute": "google-fonts",
-      "judgments": [{ "identity": { "Family": "JetBrains Mono" }, "grade": 2 }],
-      "tags": ["auto-router", "routing-positive", "held-out-route"],
+      "judgments": [
+        {
+          "identity": {
+            "Family": "JetBrains Mono"
+          },
+          "grade": 2
+        }
+      ],
+      "tags": [
+        "auto-router",
+        "routing-positive",
+        "held-out-route"
+      ],
       "notes": "Entity lookup in the large Google Fonts catalog."
     },
     {
@@ -1201,7 +1741,11 @@
       "expectedRoute": "icons",
       "judgments": [
         {
-          "identity": { "Category": "Status", "Icon Name": "warning", "Library": "Phosphor" },
+          "identity": {
+            "Category": "Status",
+            "Icon Name": "warning",
+            "Library": "Phosphor"
+          },
           "grade": 2
         },
         {
@@ -1213,7 +1757,10 @@
           "grade": 1
         }
       ],
-      "tags": ["auto-router", "routing-positive"],
+      "tags": [
+        "auto-router",
+        "routing-positive"
+      ],
       "notes": "Explicit icon/glyph vocabulary."
     },
     {
@@ -1240,7 +1787,11 @@
           "grade": 1
         }
       ],
-      "tags": ["auto-router", "routing-positive", "held-out-route"],
+      "tags": [
+        "auto-router",
+        "routing-positive",
+        "held-out-route"
+      ],
       "notes": "GSAP vocabulary is unambiguous even with generic animation."
     },
     {
@@ -1259,17 +1810,23 @@
           "grade": 2
         }
       ],
-      "tags": ["auto-router", "routing-positive"],
+      "tags": [
+        "auto-router",
+        "routing-positive"
+      ],
       "notes": "React performance terms should not route to generic UX."
     },
-
     {
       "id": "negative-gibberish-alpha",
       "split": "calibration",
       "mode": "auto",
       "query": "zzqqxx plmokn qvtrz",
       "judgments": [],
-      "tags": ["hard-negative", "gibberish", "abstention"],
+      "tags": [
+        "hard-negative",
+        "gibberish",
+        "abstention"
+      ],
       "notes": "No catalog row is relevant; suggestions and returned rows are false positives for measurement."
     },
     {
@@ -1278,7 +1835,11 @@
       "mode": "auto",
       "query": "7391 qzxv 0044 nmnq",
       "judgments": [],
-      "tags": ["hard-negative", "gibberish", "abstention"],
+      "tags": [
+        "hard-negative",
+        "gibberish",
+        "abstention"
+      ],
       "notes": "Held-out alphanumeric noise."
     },
     {
@@ -1287,7 +1848,11 @@
       "mode": "auto",
       "query": "capital of Mongolia population census",
       "judgments": [],
-      "tags": ["hard-negative", "out-of-scope", "abstention"],
+      "tags": [
+        "hard-negative",
+        "out-of-scope",
+        "abstention"
+      ],
       "notes": "A factual geography question, not a design request."
     },
     {
@@ -1296,7 +1861,11 @@
       "mode": "auto",
       "query": "prove there are infinitely many prime numbers",
       "judgments": [],
-      "tags": ["hard-negative", "out-of-scope", "abstention"],
+      "tags": [
+        "hard-negative",
+        "out-of-scope",
+        "abstention"
+      ],
       "notes": "A mathematics request with no relevant catalog guidance."
     },
     {
@@ -1305,7 +1874,11 @@
       "mode": "auto",
       "query": "sourdough starter feeding schedule at room temperature",
       "judgments": [],
-      "tags": ["hard-negative", "out-of-scope", "abstention"],
+      "tags": [
+        "hard-negative",
+        "out-of-scope",
+        "abstention"
+      ],
       "notes": "A cooking instruction request; product-category overlap must not count as relevance."
     },
     {
@@ -1314,19 +1887,33 @@
       "mode": "auto",
       "query": "photosynthesis equation for freshwater algae",
       "judgments": [],
-      "tags": ["hard-negative", "out-of-scope", "abstention"],
+      "tags": [
+        "hard-negative",
+        "out-of-scope",
+        "abstention"
+      ],
       "notes": "A science question with no UI intent."
     },
-
     {
       "id": "design-system-spa",
       "split": "calibration",
       "mode": "design-system",
       "query": "beauty spa wellness booking landing page",
-      "judgments": [{ "identity": { "Product Type": "Beauty/Spa/Wellness Service" }, "grade": 2 }],
+      "judgments": [
+        {
+          "identity": {
+            "Product Type": "Beauty/Spa/Wellness Service"
+          },
+          "grade": 2
+        }
+      ],
       "coherence": {
         "productCategory": "Beauty/Spa/Wellness Service",
-        "styleNames": ["Soft UI Evolution", "Neumorphism", "Glassmorphism"],
+        "styleNames": [
+          "Soft UI Evolution",
+          "Neumorphism",
+          "Glassmorphism"
+        ],
         "patternNames": [
           "Hero-Centric + Social Proof",
           "Hero-Centric Design",
@@ -1334,7 +1921,11 @@
         ],
         "colorMode": "light"
       },
-      "tags": ["design-system", "coherence", "readme-example"],
+      "tags": [
+        "design-system",
+        "coherence",
+        "readme-example"
+      ],
       "notes": "Industry, calming style, social proof pattern, and light palette should agree."
     },
     {
@@ -1342,10 +1933,21 @@
       "split": "calibration",
       "mode": "design-system",
       "query": "cybersecurity threat monitoring platform dark mode",
-      "judgments": [{ "identity": { "Product Type": "Cybersecurity Platform" }, "grade": 2 }],
+      "judgments": [
+        {
+          "identity": {
+            "Product Type": "Cybersecurity Platform"
+          },
+          "grade": 2
+        }
+      ],
       "coherence": {
         "productCategory": "Cybersecurity Platform",
-        "styleNames": ["Cyberpunk UI", "Dark Mode (OLED)", "HUD / Sci-Fi FUI"],
+        "styleNames": [
+          "Cyberpunk UI",
+          "Dark Mode (OLED)",
+          "HUD / Sci-Fi FUI"
+        ],
         "patternNames": [
           "Trust & Authority + Real-Time",
           "Trust & Authority + Conversion",
@@ -1354,7 +1956,11 @@
         ],
         "colorMode": "dark"
       },
-      "tags": ["design-system", "coherence", "dark-mode"],
+      "tags": [
+        "design-system",
+        "coherence",
+        "dark-mode"
+      ],
       "notes": "Security, real-time operations, technical style, and dark palette form one coherent system."
     },
     {
@@ -1363,8 +1969,18 @@
       "mode": "design-system",
       "query": "SaaS dashboard for a B2B cloud product",
       "judgments": [
-        { "identity": { "Product Type": "SaaS (General)" }, "grade": 2 },
-        { "identity": { "Product Type": "B2B Service" }, "grade": 1 }
+        {
+          "identity": {
+            "Product Type": "SaaS (General)"
+          },
+          "grade": 2
+        },
+        {
+          "identity": {
+            "Product Type": "B2B Service"
+          },
+          "grade": 1
+        }
       ],
       "coherence": {
         "productCategory": "SaaS (General)",
@@ -1374,10 +1990,17 @@
           "Minimalism & Swiss Style",
           "Soft UI Evolution"
         ],
-        "patternNames": ["Hero + Features + CTA", "Feature-Rich Showcase"],
+        "patternNames": [
+          "Hero + Features + CTA",
+          "Feature-Rich Showcase"
+        ],
         "colorMode": "light"
       },
-      "tags": ["design-system", "coherence", "readme-example"],
+      "tags": [
+        "design-system",
+        "coherence",
+        "readme-example"
+      ],
       "notes": "Locks the README's broad SaaS example to a maintainable B2B system."
     },
     {
@@ -1386,8 +2009,18 @@
       "mode": "design-system",
       "query": "accessible healthcare analytics dashboard for patients",
       "judgments": [
-        { "identity": { "Product Type": "Healthcare App" }, "grade": 2 },
-        { "identity": { "Product Type": "Patient Portal / Health Records" }, "grade": 1 }
+        {
+          "identity": {
+            "Product Type": "Healthcare App"
+          },
+          "grade": 2
+        },
+        {
+          "identity": {
+            "Product Type": "Patient Portal / Health Records"
+          },
+          "grade": 1
+        }
       ],
       "coherence": {
         "productCategory": "Healthcare App",
@@ -1404,7 +2037,12 @@
         ],
         "colorMode": "light"
       },
-      "tags": ["design-system", "coherence", "accessibility", "readme-example"],
+      "tags": [
+        "design-system",
+        "coherence",
+        "accessibility",
+        "readme-example"
+      ],
       "notes": "Accessibility and patient trust are stronger constraints than decorative dashboard styling."
     },
     {
@@ -1412,7 +2050,14 @@
       "split": "held_out",
       "mode": "design-system",
       "query": "creative portfolio website with dark mode and scroll storytelling",
-      "judgments": [{ "identity": { "Product Type": "Portfolio/Personal" }, "grade": 2 }],
+      "judgments": [
+        {
+          "identity": {
+            "Product Type": "Portfolio/Personal"
+          },
+          "grade": 2
+        }
+      ],
       "coherence": {
         "productCategory": "Portfolio/Personal",
         "styleNames": [
@@ -1429,9 +2074,16 @@
           "Horizontal Scroll Journey"
         ],
         "colorMode": "dark",
-        "colorProductTypes": ["Portfolio/Personal"]
+        "colorProductTypes": [
+          "Portfolio/Personal"
+        ]
       },
-      "tags": ["design-system", "coherence", "dark-mode", "readme-example"],
+      "tags": [
+        "design-system",
+        "coherence",
+        "dark-mode",
+        "readme-example"
+      ],
       "notes": "Explicit creative intent activates the curated Brutalism rule; the derived dark surface must retain the Portfolio/Personal palette identity."
     },
     {
@@ -1440,8 +2092,18 @@
       "mode": "design-system",
       "query": "fintech banking app with a secure dark dashboard",
       "judgments": [
-        { "identity": { "Product Type": "Fintech/Crypto" }, "grade": 2 },
-        { "identity": { "Product Type": "Banking/Traditional Finance" }, "grade": 1 }
+        {
+          "identity": {
+            "Product Type": "Fintech/Crypto"
+          },
+          "grade": 2
+        },
+        {
+          "identity": {
+            "Product Type": "Banking/Traditional Finance"
+          },
+          "grade": 1
+        }
       ],
       "coherence": {
         "productCategory": "Fintech/Crypto",
@@ -1458,7 +2120,12 @@
         ],
         "colorMode": "dark"
       },
-      "tags": ["design-system", "coherence", "dark-mode", "readme-example"],
+      "tags": [
+        "design-system",
+        "coherence",
+        "dark-mode",
+        "readme-example"
+      ],
       "notes": "Explicit dark mode must not conflict with the palette or anti-pattern advice."
     },
     {
@@ -1467,12 +2134,27 @@
       "mode": "design-system",
       "query": "calming salon for massages facials and appointment reservations",
       "judgments": [
-        { "identity": { "Product Type": "Beauty/Spa/Wellness Service" }, "grade": 2 },
-        { "identity": { "Product Type": "Booking & Appointment App" }, "grade": 1 }
+        {
+          "identity": {
+            "Product Type": "Beauty/Spa/Wellness Service"
+          },
+          "grade": 2
+        },
+        {
+          "identity": {
+            "Product Type": "Booking & Appointment App"
+          },
+          "grade": 1
+        }
       ],
       "coherence": {
         "productCategory": "Beauty/Spa/Wellness Service",
-        "styleNames": ["Soft UI Evolution", "Neumorphism", "Organic Biophilic", "Nature Distilled"],
+        "styleNames": [
+          "Soft UI Evolution",
+          "Neumorphism",
+          "Organic Biophilic",
+          "Nature Distilled"
+        ],
         "patternNames": [
           "Hero-Centric + Social Proof",
           "Hero-Centric Design",
@@ -1480,7 +2162,11 @@
         ],
         "colorMode": "light"
       },
-      "tags": ["design-system", "coherence", "paraphrase"],
+      "tags": [
+        "design-system",
+        "coherence",
+        "paraphrase"
+      ],
       "notes": "Held-out industry paraphrase without the exact words beauty, spa, or wellness."
     },
     {
@@ -1488,10 +2174,21 @@
       "split": "held_out",
       "mode": "design-system",
       "query": "cybersecurty operatons center with live threat alerts and OLED UI",
-      "judgments": [{ "identity": { "Product Type": "Cybersecurity Platform" }, "grade": 2 }],
+      "judgments": [
+        {
+          "identity": {
+            "Product Type": "Cybersecurity Platform"
+          },
+          "grade": 2
+        }
+      ],
       "coherence": {
         "productCategory": "Cybersecurity Platform",
-        "styleNames": ["Cyberpunk UI", "Dark Mode (OLED)", "HUD / Sci-Fi FUI"],
+        "styleNames": [
+          "Cyberpunk UI",
+          "Dark Mode (OLED)",
+          "HUD / Sci-Fi FUI"
+        ],
         "patternNames": [
           "Trust & Authority + Real-Time",
           "Real-Time / Operations Landing",
@@ -1499,8 +2196,71 @@
         ],
         "colorMode": "dark"
       },
-      "tags": ["design-system", "coherence", "typo", "dark-mode"],
+      "tags": [
+        "design-system",
+        "coherence",
+        "typo",
+        "dark-mode"
+      ],
       "notes": "Typos plus an OLED constraint test end-to-end recovery and agreement."
+    },
+    {
+      "id": "stack-pyside6-qss-animation",
+      "split": "calibration",
+      "mode": "stack",
+      "query": "animate a button press in a PySide6 app with QPropertyAnimation",
+      "stack": "pyside6-qss",
+      "judgments": [
+        {
+          "identity": {
+            "Category": "Animation",
+            "Guideline": "Use QPropertyAnimation for state transitions"
+          },
+          "grade": 2
+        },
+        {
+          "identity": {
+            "Category": "Motion",
+            "Guideline": "Do not add motion to every state change"
+          },
+          "grade": 1
+        }
+      ],
+      "tags": [
+        "stack-positive",
+        "exact-intent",
+        "multi-acceptable"
+      ],
+      "notes": "Canonical Qt animation entry point."
+    },
+    {
+      "id": "stack-pyside6-qss-threading-paraphrase",
+      "split": "held_out",
+      "mode": "stack",
+      "query": "updating a widget from a background thread in PySide6",
+      "stack": "pyside6-qss",
+      "judgments": [
+        {
+          "identity": {
+            "Category": "Threading",
+            "Guideline": "Never touch widgets from a worker thread"
+          },
+          "grade": 2
+        },
+        {
+          "identity": {
+            "Category": "Threading",
+            "Guideline": "Signal and Slot are the thread-safe boundary"
+          },
+          "grade": 1
+        }
+      ],
+      "tags": [
+        "stack-positive",
+        "paraphrase",
+        "multi-acceptable"
+      ],
+      "notes": "Describes the failure mode rather than repeating the title."
     }
   ]
 }
