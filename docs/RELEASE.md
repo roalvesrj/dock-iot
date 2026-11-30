@@ -80,6 +80,13 @@ Get-FileHash release\linux\*.AppImage,release\linux\*.deb -Algorithm SHA256
 
 Não há certificado configurado neste repositório. Não afirme que o build é assinado. Verifique os hashes publicados antes de instalar.
 
+## Evidência 0.7.1 — 30/11/2026
+
+- Stream go2rtc removido ao fechar a janela; teste unitário de `removeStream`.
+- `npm run check`: 96 testes.
+- `test:linux`/`verify:linux`: OK no WSL.
+- `dist:win`/`dist:linux:wsl` + `verify:packaged`/`verify:linux:packaged`: OK.
+
 ## Evidência 0.7.0 — 25/11/2026
 
 - Edição recarrega todos os campos; duplicação de card da mesma API.

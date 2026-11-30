@@ -2,6 +2,14 @@
 
 Todas as mudanças relevantes deste projeto são registradas aqui.
 
+## [0.7.1] — 2026-11-30
+
+### Correções
+
+- Ao fechar a janela da câmera, o DockIoT remove o stream do go2rtc e encerra o produtor RTSP; antes o stream ficava configurado e podia deixar conexões penduradas.
+- O unmount da janela também chama `streams:stop` como defesa extra, e o runtime remove um stream criado caso a janela feche durante a abertura.
+- Corrige recusas de conexão em câmeras com limite de sessões após abrir/fechar várias vezes (relatado em Mibo 360 e VIP 1220).
+
 ## [0.7.0] — 2026-11-25
 
 ### Novidades
