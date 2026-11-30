@@ -36,8 +36,10 @@ jobs:
         with:
           name: windows
           path: |
-            release/*.exe
-            release/*.blockmap
+            release/*-x64-setup.exe
+            release/*-arm64-setup.exe
+            release/*-x64-setup.exe.blockmap
+            release/*-arm64-setup.exe.blockmap
           if-no-files-found: error
 
   linux:
@@ -106,6 +108,20 @@ jobs:
           cd dist
           sha256sum * > SHA256SUMS.txt
           cat SHA256SUMS.txt
+
+      - name: Validar artefatos esperados
+        run: |
+          set -euo pipefail
+          cd dist
+          for pattern in 'DockIoT-*-x64-setup.exe' 'DockIoT-*-arm64-setup.exe' 'DockIoT-*.AppImage' 'DockIoT-*.deb'; do
+            matched=0
+            for file in $pattern; do
+              [ -f "$file" ] || continue
+              matched=1
+              grep -q "  $file$" SHA256SUMS.txt || { echo "Sem checksum para $file"; exit 1; }
+            done
+            [ "$matched" = '1' ] || { echo "Artefato ausente: $pattern"; exit 1; }
+          done
 
       - name: Verificar tag existente
         id: check_tag
