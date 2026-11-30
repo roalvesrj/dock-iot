@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, shallowRef } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
 import { Cloud, Info, LayoutGrid, Minus, ScanSearch, SlidersHorizontal, X } from '@lucide/vue'
 import type {
   AppSettings,
@@ -10,6 +10,7 @@ import type {
   DiscoveryState,
   SettingsTarget,
   ShortcutState,
+  UpdateStatus,
   VideoEngineStatus
 } from '@shared/types'
 import AppLogo from '../components/AppLogo.vue'
@@ -19,8 +20,12 @@ import IntegrationsPanel from '../components/settings/IntegrationsPanel.vue'
 import DiscoveryPanel from '../components/settings/DiscoveryPanel.vue'
 import PreferencesPanel from '../components/settings/PreferencesPanel.vue'
 import AboutPanel from '../components/settings/AboutPanel.vue'
+import UpdateDialog from '../components/settings/UpdateDialog.vue'
+import { useToast } from '../composables/useToast'
 
 const props = defineProps<{ bootstrap: Bootstrap }>()
+
+const { push } = useToast()
 
 type Tab = 'devices' | 'integrations' | 'discovery' | 'preferences' | 'about'
 
@@ -44,6 +49,8 @@ const devices = shallowRef<Device[]>([...props.bootstrap.devices])
 const settings = shallowRef<AppSettings>(props.bootstrap.settings)
 const engine = shallowRef<VideoEngineStatus>(props.bootstrap.engine)
 const shortcut = shallowRef<ShortcutState>(props.bootstrap.shortcut)
+const updateStatus = shallowRef<UpdateStatus>(props.bootstrap.update)
+const updateDialogOpen = ref(Boolean(initialTarget?.update))
 const discovery = shallowRef<DiscoveryState>({
   scanning: false,
   startedAt: null,
@@ -133,6 +140,7 @@ function selectTab(next: Tab): void {
 
 function handleNavigate(payload: SettingsTarget): void {
   if (payload.tab) tab.value = payload.tab
+  if (payload.update) updateDialogOpen.value = true
   target.value = {
     seq: target.value.seq + 1,
     category: payload.category,
@@ -157,6 +165,32 @@ function clearTarget(): void {
   target.value = { seq: target.value.seq }
 }
 
+async function checkUpdate(): Promise<void> {
+  try {
+    updateStatus.value = await window.dockiot.updates.check()
+  } catch (error) {
+    push(error instanceof Error ? error.message : 'Falha ao verificar atualizações', 'error')
+  }
+}
+
+async function installUpdate(): Promise<void> {
+  try {
+    updateStatus.value = await window.dockiot.updates.install()
+  } catch (error) {
+    push(error instanceof Error ? error.message : 'Falha ao baixar a atualização', 'error')
+  }
+}
+
+async function openRelease(): Promise<void> {
+  const url = updateStatus.value.releaseUrl
+  if (!url) return
+  try {
+    await window.dockiot.app.openExternal(url)
+  } catch (error) {
+    push(error instanceof Error ? error.message : 'Não foi possível abrir a release', 'error')
+  }
+}
+
 function minimize(): void {
   void window.dockiot.windows.minimize()
 }
@@ -178,6 +212,9 @@ onMounted(() => {
     }),
     window.dockiot.engine.onStatus((next) => {
       engine.value = next
+    }),
+    window.dockiot.updates.onStatus((next) => {
+      updateStatus.value = next
     }),
     window.dockiot.app.onShortcut((next) => {
       shortcut.value = next
@@ -302,11 +339,22 @@ onBeforeUnmount(() => {
               :paths="bootstrap.paths"
               :shortcut="shortcut"
               :engine="engine"
+              :update="updateStatus"
+              @open-update="updateDialogOpen = true"
+              @check-update="checkUpdate"
             />
           </div>
         </div>
       </main>
     </div>
+
+    <UpdateDialog
+      v-model="updateDialogOpen"
+      :status="updateStatus"
+      @install="installUpdate"
+      @check="checkUpdate"
+      @open-release="openRelease"
+    />
   </div>
 </template>
 

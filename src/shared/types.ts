@@ -400,6 +400,32 @@ export interface SettingsTarget {
   tab?: 'devices' | 'integrations' | 'discovery' | 'preferences' | 'about'
   category?: DeviceCategory
   deviceId?: string
+  update?: boolean
+}
+
+export type UpdatePhase =
+  | 'idle'
+  | 'checking'
+  | 'available'
+  | 'up-to-date'
+  | 'downloading'
+  | 'ready'
+  | 'error'
+  | 'unsupported'
+
+export interface UpdateStatus {
+  phase: UpdatePhase
+  currentVersion: string
+  latestVersion: string | null
+  releaseName: string | null
+  releaseNotes: string | null
+  releaseUrl: string | null
+  publishedAt: string | null
+  assetName: string | null
+  assetSize: number | null
+  downloadProgress: number | null
+  error: string | null
+  checkedAt: string | null
 }
 
 export interface AppSettings {
@@ -557,6 +583,7 @@ export interface Bootstrap {
   settings: AppSettings
   engine: VideoEngineStatus
   shortcut: ShortcutState
+  update: UpdateStatus
   version: string
   platform: string
   arch: string

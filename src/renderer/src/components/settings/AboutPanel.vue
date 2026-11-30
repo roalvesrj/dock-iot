@@ -11,7 +11,8 @@ import {
   Network,
   Video
 } from '@lucide/vue'
-import type { AppPaths, ShortcutState, VideoEngineStatus } from '@shared/types'
+import type { AppPaths, ShortcutState, UpdateStatus, VideoEngineStatus } from '@shared/types'
+import { UPDATE_PHASE } from '@shared/constants'
 import AppLogo from '../AppLogo.vue'
 
 const props = defineProps<{
@@ -21,6 +22,12 @@ const props = defineProps<{
   paths: AppPaths
   shortcut: ShortcutState
   engine: VideoEngineStatus
+  update: UpdateStatus
+}>()
+
+const emit = defineEmits<{
+  'open-update': []
+  'check-update': []
 }>()
 
 const platformLabel = computed(() => {
@@ -28,6 +35,27 @@ const platformLabel = computed(() => {
   if (props.platform === 'darwin') return 'macOS'
   if (props.platform === 'linux') return 'Linux'
   return props.platform
+})
+
+const updateMessage = computed(() => {
+  switch (props.update.phase) {
+    case UPDATE_PHASE.AVAILABLE:
+      return `Nova versão v${props.update.latestVersion} disponível`
+    case UPDATE_PHASE.CHECKING:
+      return 'Verificando atualizações…'
+    case UPDATE_PHASE.DOWNLOADING:
+      return 'Baixando atualização…'
+    case UPDATE_PHASE.READY:
+      return 'Instalador aberto'
+    case UPDATE_PHASE.UP_TO_DATE:
+      return 'Você está na versão mais recente'
+    case UPDATE_PHASE.ERROR:
+      return props.update.error ?? 'Não foi possível verificar atualizações'
+    case UPDATE_PHASE.UNSUPPORTED:
+      return props.update.error ?? 'Atualização não disponível para este sistema'
+    default:
+      return 'Verifique se há uma nova versão'
+  }
 })
 
 const stack = [
@@ -64,6 +92,25 @@ async function openPath(kind: 'data' | 'logs'): Promise<void> {
           depender de nuvem.
         </p>
         <p class="hero-platform mono">{{ platformLabel }} · {{ arch }}</p>
+        <div class="update-note" :class="`phase-${update.phase}`" role="status">
+          <span>{{ updateMessage }}</span>
+          <button
+            v-if="update.phase === UPDATE_PHASE.AVAILABLE || update.phase === UPDATE_PHASE.READY"
+            type="button"
+            class="update-link"
+            @click="emit('open-update')"
+          >
+            {{ update.phase === UPDATE_PHASE.AVAILABLE ? 'Ver novidades' : 'Abrir instalador' }}
+          </button>
+          <button
+            v-else-if="update.phase !== UPDATE_PHASE.DOWNLOADING"
+            type="button"
+            class="update-link"
+            @click="emit('check-update')"
+          >
+            Verificar
+          </button>
+        </div>
       </div>
     </header>
 
@@ -251,6 +298,42 @@ async function openPath(kind: 'data' | 'logs'): Promise<void> {
   margin: 6px 0 0;
   font-size: 9.5px;
   color: var(--d-faint);
+}
+
+.update-note {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 9px;
+  font-size: 10.5px;
+  color: var(--d-muted);
+}
+
+.update-note.phase-available,
+.update-note.phase-ready {
+  color: var(--d-accent-strong);
+}
+
+.update-note.phase-error {
+  color: var(--d-danger);
+}
+
+.update-link {
+  min-height: 24px;
+  padding: 2px 7px;
+  border: 1px solid var(--d-line-strong);
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font-size: 10px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.update-link:hover {
+  border-color: var(--d-accent-line);
+  background: var(--d-accent-soft);
 }
 
 .principles {

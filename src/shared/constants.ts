@@ -11,6 +11,7 @@ import type {
   SourceType,
   StreamSource,
   ThemeName,
+  UpdatePhase,
   VideoEngineStatus,
   WindowRole
 } from './types'
@@ -18,6 +19,26 @@ import go2rtcAssets from '../../resources/go2rtc-assets.json'
 
 export const APP_NAME = 'DockIoT'
 export const APP_ID = 'dev.dockiot.app'
+
+export const UPDATE_REPOSITORY = {
+  OWNER: 'roalvesrj',
+  REPO: 'dock-iot'
+} as const
+
+export const UPDATE_API_URL = `https://api.github.com/repos/${UPDATE_REPOSITORY.OWNER}/${UPDATE_REPOSITORY.REPO}/releases/latest`
+export const UPDATE_RELEASES_URL = `https://github.com/${UPDATE_REPOSITORY.OWNER}/${UPDATE_REPOSITORY.REPO}/releases`
+export const UPDATE_CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000
+
+export const UPDATE_PHASE = {
+  IDLE: 'idle',
+  CHECKING: 'checking',
+  AVAILABLE: 'available',
+  UP_TO_DATE: 'up-to-date',
+  DOWNLOADING: 'downloading',
+  READY: 'ready',
+  ERROR: 'error',
+  UNSUPPORTED: 'unsupported'
+} as const satisfies Record<string, UpdatePhase>
 
 export const DEVICE_CATEGORY = {
   CAMERA: 'camera',
@@ -117,6 +138,7 @@ export const IPC_CHANNEL = {
   DEVICE_TELEMETRY: 'device:telemetry',
   DEVICE_EVENT: 'device:event',
   ENGINE_STATUS: 'engine:status',
+  UPDATE_STATUS: 'updates:status-changed',
   DISCOVERY_STATE: 'discovery:state',
   TUYA_STATUS: 'tuya:status',
   SETTINGS_CHANGED: 'settings:changed',

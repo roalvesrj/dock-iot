@@ -1017,7 +1017,8 @@ export class WindowManager {
     const payload = {
       tab: target.tab ?? 'devices',
       category: target.category,
-      deviceId: target.deviceId
+      deviceId: target.deviceId,
+      update: target.update
     }
     this.settingsTarget = payload
 

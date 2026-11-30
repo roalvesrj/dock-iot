@@ -40,13 +40,15 @@ const settingsTabSchema = z.enum(['devices', 'integrations', 'discovery', 'prefe
 const settingsTargetSchema = z.object({
   tab: settingsTabSchema.optional(),
   category: z.enum(['camera', 'sensor', 'lighting', 'climate', 'network', 'media']).optional(),
-  deviceId: z.string().max(80).optional()
+  deviceId: z.string().max(80).optional(),
+  update: z.boolean().optional()
 })
 
 const settingsNavigateSchema = z.object({
   tab: settingsTabSchema,
   category: z.enum(['camera', 'sensor', 'lighting', 'climate', 'network', 'media']).optional(),
-  deviceId: z.string().max(80).optional()
+  deviceId: z.string().max(80).optional(),
+  update: z.boolean().optional()
 })
 
 const streamStateSchema = z.object({
@@ -220,6 +222,11 @@ export function registerIpc(runtime: DockiotRuntime): void {
   handle('settings:navigate', MANAGE_ROLES, (_event, _context, input) => {
     runtime.windows.navigateSettings(settingsNavigateSchema.parse(input))
   })
+
+  handle('updates:status', MANAGE_ROLES, () => runtime.getUpdateStatus())
+  handle('updates:check', MANAGE_ROLES, () => runtime.checkUpdates())
+  handle('updates:install', MANAGE_ROLES, () => runtime.installUpdate())
+  handle('updates:open', MANAGE_ROLES, () => runtime.openUpdates())
 
   handle('engine:status', ALL_ROLES, () => runtime.getEngineStatus())
   handle('engine:install', DEVICE_OR_SETTINGS, () => runtime.installEngine())
