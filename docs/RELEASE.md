@@ -9,6 +9,8 @@ npm run check
 npm run build
 ```
 
+Mudou o SVG ou o ícone? Rode `npm run icons` e commite `build/icon.png`, `build/icon.ico`, `build/tray.png`, `build/icons/` e `resources/icon.png`. O CI não regenera ícones.
+
 ## 2. Remover a versão anterior
 
 Antes de gerar novos artefatos, limpe a versão anterior:

@@ -2,6 +2,22 @@
 
 Todas as mudanças relevantes deste projeto são registradas aqui.
 
+## [0.8.1] — 2026-11-30
+
+### Correções
+
+- O status de atualização no Sobre agora fica ao lado da versão, na mesma linha do título, em vez de ocupar uma linha abaixo da plataforma.
+- No Linux, o app instala o conjunto completo de ícones (16–1024 px) no `.deb`/AppImage; antes só 1024×1024 era instalado e a barra de tarefas podia exibir o ícone genérico.
+- AppImage agora se atualiza no lugar: baixa, substitui o arquivo em uso com `rename` atômico e relança; antes a nova versão rodava a partir do temp e o arquivo instalado continuava antigo.
+- Instaladores antigos no diretório temporário do app (`dockiot-updates`) e sobras `.new-*` do AppImage são limpos na inicialização.
+- O workflow de release não publica mais o instalador universal sem token de arquitetura; ficam apenas `x64` e `arm64`.
+
+### Qualidade
+
+- `canSelfUpdateAppImage` coberto por teste.
+- Checksums do go2rtc `v1.9.15` (win64, linux amd64, mac arm64) reconferidos contra o upstream.
+- Licença do `bonjour-service` (MIT) registrada em `docs/THIRD_PARTY.md`.
+
 ## [0.8.0] — 2026-11-30
 
 ### Novidades

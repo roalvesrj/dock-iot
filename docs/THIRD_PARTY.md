@@ -14,6 +14,7 @@ O DockIoT usa software de terceiros. Esta lista cobre as dependências principai
 | zod | validação de IPC | MIT |
 | fast-xml-parser | parsing ONVIF | MIT |
 | adm-zip | extração do go2rtc no Windows/macOS | MIT |
+| bonjour-service | descoberta mDNS (ONVIF) | MIT |
 | `node:sqlite` | banco local | parte do Node.js (MIT) |
 | go2rtc | conversão RTSP/ONVIF → WebRTC | MIT |
 | electron-builder | empacotamento | MIT |
@@ -22,7 +23,7 @@ O DockIoT usa software de terceiros. Esta lista cobre as dependências principai
 
 ## go2rtc
 
-O go2rtc é baixado do repositório oficial `AlexxIT/go2rtc` ou copiado de `resources/bin`. A licença do projeto é MIT. O binário não é commitado neste repositório; o script `npm run go2rtc:fetch` ou o botão de instalação nas Preferências fazem o download. O download usa HTTPS, mas não faz verificação criptográfica de checksum/assinatura além do TLS do GitHub.
+O go2rtc é baixado do repositório oficial `AlexxIT/go2rtc` ou copiado de `resources/bin`. A licença do projeto é MIT. O binário não é commitado neste repositório; o script `npm run go2rtc:fetch` ou o botão de instalação nas Preferências fazem o download. O download usa HTTPS, host permitido, limite de tamanho e confere o SHA-256 contra `resources/go2rtc-assets.json` antes de extrair.
 
 ## Fontes
 

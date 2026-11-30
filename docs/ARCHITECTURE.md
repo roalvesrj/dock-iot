@@ -395,7 +395,9 @@ Detalhes de contrato e segurança em `docs/INTEGRATIONS.md`.
 - Linux: `.deb` ou `.AppImage` (preferindo AppImage quando `APPIMAGE` está definido);
 - macOS: `.dmg` (fallback `.zip`).
 
-O status é enviado para `dock`/`settings` por `updates:status-changed`. O dock mostra um pill quando há versão nova; `updates.open` abre Configurações → Sobre com o modal de novidades. O download roda no main, exige HTTPS em hosts do GitHub, limita o tamanho, exige `SHA256SUMS.txt` e confere o SHA-256 antes de abrir o instalador com `shell.openPath`/`spawn`. Em desenvolvimento o polling automático fica desligado; o botão “Verificar” continua funcional.
+O status é enviado para `dock`/`settings` por `updates:status-changed`. O dock mostra um pill quando há versão nova; `updates.open` abre Configurações → Sobre com o modal de novidades. O download roda no main, exige HTTPS em hosts do GitHub, limita o tamanho, exige `SHA256SUMS.txt` e confere o SHA-256 antes de aplicar.
+
+No Linux rodando de AppImage (`APPIMAGE` definido), a atualização **substitui o próprio arquivo** com cópia + `fsync` + `rename` atômico no mesmo diretório e relança depois que o processo atual encerra (liberando o lock de instância única). Se a troca falhar, o AppImage atual fica intacto e o app orienta a baixar manualmente pela release. Nos demais casos (`.deb`, Windows, macOS) o instalador é aberto com `shell.openPath`/`spawn`. Na inicialização, instaladores com mais de 1 h em `%TEMP%/dockiot-updates` e sobras `.new-*` ao lado do AppImage são removidos. Em desenvolvimento o polling automático fica desligado; o botão “Verificar” continua funcional.
 
 ## O que ainda não está aqui
 
