@@ -1,3 +1,5 @@
+import { lookup } from 'node:dns/promises'
+import { isIP } from 'node:net'
 import { XMLParser } from 'fast-xml-parser'
 import type {
   OnvifCredentials,
@@ -5,7 +7,10 @@ import type {
   OnvifProfile,
   OnvifProfilesResult
 } from '@shared/types'
+import { isPrivateHost } from '../tuyaNet'
 import { asArray, attrOf, buildSoapEnvelope, escapeXml, textOf } from './xml'
+
+const MAX_SOAP_RESPONSE_BYTES = 1024 * 1024
 
 const parser = new XMLParser({
   ignoreAttributes: false,
@@ -32,6 +37,85 @@ function normalizeXaddr(xaddr: string): string {
   const trimmed = xaddr.trim()
   if (/^https?:\/\//i.test(trimmed)) return trimmed
   return `http://${trimmed.replace(/^\/+/, '')}`
+}
+
+function assertPrivateOnvifAddress(address: string): void {
+  if (!isPrivateHost(address)) {
+    throw new OnvifError('Endereço ONVIF fora da rede local')
+  }
+}
+
+/**
+ * Credenciais ONVIF só podem ir para hosts da rede local. O XAddr de mídia,
+ * eventos e a subscription vêm da câmera, então não podem ser confiados.
+ */
+export async function assertOnvifUrlAllowed(raw: string): Promise<URL> {
+  let url: URL
+  try {
+    url = new URL(normalizeXaddr(raw))
+  } catch {
+    throw new OnvifError('Endereço ONVIF inválido')
+  }
+
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+    throw new OnvifError('ONVIF aceita apenas http:// ou https://')
+  }
+
+  const host = url.hostname.replace(/^\[|\]$/g, '')
+  if (isIP(host)) {
+    assertPrivateOnvifAddress(host)
+    return url
+  }
+
+  let addresses: Array<{ address: string }>
+  try {
+    addresses = await lookup(host, { all: true, verbatim: true })
+  } catch {
+    throw new OnvifError('Não foi possível resolver o endereço ONVIF')
+  }
+  if (!addresses.length) throw new OnvifError('Não foi possível resolver o endereço ONVIF')
+  for (const address of addresses) assertPrivateOnvifAddress(address.address)
+  return url
+}
+
+async function readSoapResponse(response: Response): Promise<string> {
+  const declared = Number(response.headers.get('content-length'))
+  if (Number.isFinite(declared) && declared > MAX_SOAP_RESPONSE_BYTES) {
+    throw new OnvifError('Resposta ONVIF acima do limite')
+  }
+  if (!response.body) {
+    const text = await response.text()
+    if (Buffer.byteLength(text, 'utf8') > MAX_SOAP_RESPONSE_BYTES) {
+      throw new OnvifError('Resposta ONVIF acima do limite')
+    }
+    return text
+  }
+
+  const reader = response.body.getReader()
+  const chunks: Uint8Array[] = []
+  let total = 0
+  try {
+    for (;;) {
+      const { done, value } = await reader.read()
+      if (done) break
+      total += value.byteLength
+      if (total > MAX_SOAP_RESPONSE_BYTES) {
+        await reader.cancel().catch(() => undefined)
+        throw new OnvifError('Resposta ONVIF acima do limite')
+      }
+      chunks.push(value)
+    }
+  } finally {
+    reader.releaseLock()
+  }
+
+  const body = new Uint8Array(total)
+  let offset = 0
+  for (const chunk of chunks) {
+    body.set(chunk, offset)
+    offset += chunk.byteLength
+  }
+  return new TextDecoder().decode(body)
 }
 
 function serviceUrl(xaddr: string): string {
@@ -74,38 +158,50 @@ export async function postSoap(
     Accept: 'application/soap+xml, application/xml, text/xml'
   }
 
+  const target = await assertOnvifUrlAllowed(url)
   const envelope = buildSoapEnvelope(body, {
     username: credentials.username ?? '',
     password: credentials.password ?? ''
   })
 
-  let response = await fetch(url, {
-    method: 'POST',
-    headers,
-    body: envelope,
-    signal: AbortSignal.timeout(9000)
-  })
+  const request = (headersToSend: Record<string, string>): Promise<Response> =>
+    fetch(target, {
+      method: 'POST',
+      headers: headersToSend,
+      body: envelope,
+      redirect: 'manual',
+      signal: AbortSignal.timeout(9000)
+    })
+
+  let response = await request(headers)
+
+  if (response.status >= 300 && response.status < 400) {
+    await response.body?.cancel().catch(() => undefined)
+    throw new OnvifError('A câmera tentou redirecionar a requisição ONVIF', response.status)
+  }
 
   if (response.status === 401 && credentials.username) {
+    await response.body?.cancel().catch(() => undefined)
     const basic = Buffer.from(`${credentials.username}:${credentials.password ?? ''}`).toString(
       'base64'
     )
-    response = await fetch(url, {
-      method: 'POST',
-      headers: { ...headers, Authorization: `Basic ${basic}` },
-      body: envelope,
-      signal: AbortSignal.timeout(9000)
-    })
+    response = await request({ ...headers, Authorization: `Basic ${basic}` })
   }
-
-  const xml = await response.text()
 
   if (response.status === 401) {
+    await response.body?.cancel().catch(() => undefined)
     throw new OnvifError('Usuário ou senha não aceitos pela câmera', 401)
   }
+  if (response.status >= 300 && response.status < 400) {
+    await response.body?.cancel().catch(() => undefined)
+    throw new OnvifError('A câmera tentou redirecionar a requisição ONVIF', response.status)
+  }
   if (!response.ok) {
+    await response.body?.cancel().catch(() => undefined)
     throw new OnvifError(`A câmera respondeu com HTTP ${response.status}`, response.status)
   }
+
+  const xml = await readSoapResponse(response)
 
   let document: XmlNode
   try {

@@ -9,6 +9,35 @@ export interface ParsedStreamUrl {
 
 const STREAM_PROTOCOLS = new Set(['rtsp:', 'rtsps:', 'rtspx:', 'http:', 'https:'])
 
+/**
+ * Parâmetros que carregam credenciais em URLs de câmera. A URL real continua
+ * no main; o renderer recebe uma versão sem esses valores.
+ */
+export const SENSITIVE_URL_QUERY_KEYS = new Set([
+  'token',
+  'access_token',
+  'refresh_token',
+  'password',
+  'passwd',
+  'pwd',
+  'secret',
+  'client_key',
+  'client-key',
+  'local_key',
+  'local-key',
+  'pairing',
+  'signature',
+  'sig',
+  'auth',
+  'code',
+  'key',
+  'api_key',
+  'apikey',
+  'sid',
+  'session',
+  'sessionid'
+])
+
 export function parseStreamUrl(raw: string | null | undefined): ParsedStreamUrl | null {
   if (!raw) return null
   const trimmed = raw.trim()
@@ -60,7 +89,35 @@ export function displayAddress(
 
 export function redactStreamUrl(raw: string | null | undefined): string | null {
   const parsed = parseStreamUrl(raw)
-  return parsed ? parsed.sanitizedUrl : null
+  if (!parsed) return null
+
+  const sanitized = new URL(parsed.sanitizedUrl)
+  for (const key of [...sanitized.searchParams.keys()]) {
+    if (SENSITIVE_URL_QUERY_KEYS.has(key.toLowerCase())) {
+      sanitized.searchParams.delete(key)
+    }
+  }
+  // Fragmentos não são enviados ao servidor na maioria dos protocolos, mas
+  // podem carregar credenciais em links compartilhados.
+  sanitized.hash = ''
+  return sanitized.toString()
+}
+
+/**
+ * O renderer recebe a URL sem credenciais. Quando o formulário devolve
+ * exatamente essa versão redigida, mantemos a URL real (com token/userinfo)
+ * que já está no banco. Se o usuário mudou host/path, a nova URL é usada.
+ */
+export function preserveRedactedUrl(
+  current: string | null,
+  incoming: string | null | undefined
+): string | null | undefined {
+  if (incoming === undefined) return undefined
+  if (incoming === null || incoming.trim() === '') return null
+  if (!current) return incoming
+
+  const currentRedacted = redactStreamUrl(current)
+  return currentRedacted !== null && currentRedacted === incoming ? current : incoming
 }
 
 /**

@@ -1,4 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron'
+import { IPC_CHANNEL } from '@shared/constants'
 import type { DockiotApi, Unsubscribe } from '@shared/api'
 import type {
   ApiPreviewResult,
@@ -60,10 +61,10 @@ const api: DockiotApi = {
     snapshot: (id: string) => invoke<string | null>('devices:snapshot', { id }),
     removeDemos: () => invoke<number>('devices:remove-demos'),
     restoreDemos: () => invoke<number>('devices:restore-demos'),
-    onChanged: (listener) => subscribe('devices:changed', listener),
-    onStatus: (listener) => subscribe('device:status', listener),
-    onTelemetry: (listener) => subscribe('device:telemetry', listener),
-    onEvent: (listener) => subscribe('device:event', listener)
+    onChanged: (listener) => subscribe(IPC_CHANNEL.DEVICES_CHANGED, listener),
+    onStatus: (listener) => subscribe(IPC_CHANNEL.DEVICE_STATUS, listener),
+    onTelemetry: (listener) => subscribe(IPC_CHANNEL.DEVICE_TELEMETRY, listener),
+    onEvent: (listener) => subscribe(IPC_CHANNEL.DEVICE_EVENT, listener)
   },
   events: {
     reportVideoMotion: (deviceId: string, active: boolean) =>
@@ -77,7 +78,7 @@ const api: DockiotApi = {
     sync: () => invoke<TuyaSyncResult>('tuya:sync'),
     logout: () => invoke<TuyaCloudStatus>('tuya:logout'),
     discoverLan: () => invoke<TuyaLanDevice[]>('tuya:discover-lan'),
-    onStatus: (listener) => subscribe<TuyaCloudStatus>('tuya:status', listener)
+    onStatus: (listener) => subscribe<TuyaCloudStatus>(IPC_CHANNEL.TUYA_STATUS, listener)
   },
   discovery: {
     start: () => invoke<DiscoveryState>('discovery:start'),
@@ -85,7 +86,7 @@ const api: DockiotApi = {
     state: () => invoke<DiscoveryState>('discovery:state'),
     profiles: (input: { xaddr: string; credentials: OnvifCredentials }) =>
       invoke<OnvifProfilesResult>('discovery:profiles', input),
-    onChanged: (listener) => subscribe('discovery:state', listener)
+    onChanged: (listener) => subscribe(IPC_CHANNEL.DISCOVERY_STATE, listener)
   },
   roku: {
     info: (deviceId: string) => invoke<RokuDeviceInfo>('roku:info', { id: deviceId }),
@@ -120,9 +121,9 @@ const api: DockiotApi = {
       invoke<void>('windows:pinned', { pinned, aspect }),
     fitContent: (height: number, pinned: boolean) =>
       invoke<void>('windows:fit-content', { height, pinned }),
-    onFullscreen: (listener) => subscribe('window:fullscreen', listener),
-    onMaximized: (listener) => subscribe('window:maximized', listener),
-    onOpenWindows: (listener) => subscribe('windows:open', listener)
+    onFullscreen: (listener) => subscribe(IPC_CHANNEL.WINDOW_FULLSCREEN, listener),
+    onMaximized: (listener) => subscribe(IPC_CHANNEL.WINDOW_MAXIMIZED, listener),
+    onOpenWindows: (listener) => subscribe(IPC_CHANNEL.WINDOWS_OPEN, listener)
   },
   settings: {
     get: () => invoke<AppSettings>('settings:get'),
@@ -130,8 +131,8 @@ const api: DockiotApi = {
     open: (target) => invoke<void>('settings:open', target ?? {}),
     close: () => invoke<void>('settings:close'),
     navigate: (payload) => invoke<void>('settings:navigate', payload),
-    onNavigate: (listener) => subscribe('settings:navigate', listener),
-    onChanged: (listener) => subscribe('settings:changed', listener)
+    onNavigate: (listener) => subscribe(IPC_CHANNEL.SETTINGS_NAVIGATE, listener),
+    onChanged: (listener) => subscribe(IPC_CHANNEL.SETTINGS_CHANGED, listener)
   },
   engine: {
     status: () => invoke<VideoEngineStatus>('engine:status'),
@@ -139,7 +140,7 @@ const api: DockiotApi = {
     chooseBinary: () => invoke<VideoEngineStatus>('engine:choose-binary'),
     restart: () => invoke<VideoEngineStatus>('engine:restart'),
     openLogs: () => invoke<void>('engine:open-logs'),
-    onStatus: (listener) => subscribe('engine:status', listener)
+    onStatus: (listener) => subscribe(IPC_CHANNEL.ENGINE_STATUS, listener)
   },
   dock: {
     hide: () => invoke<void>('dock:hide'),
@@ -153,7 +154,7 @@ const api: DockiotApi = {
     saveSnapshot: (dataUrl: string, suggestedName: string) =>
       invoke<boolean>('app:save-snapshot', { dataUrl, suggestedName }),
     shortcutState: () => invoke<ShortcutState>('app:shortcut-state'),
-    onShortcut: (listener) => subscribe('app:shortcut', listener)
+    onShortcut: (listener) => subscribe(IPC_CHANNEL.APP_SHORTCUT, listener)
   }
 }
 

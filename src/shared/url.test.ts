@@ -4,6 +4,7 @@ import {
   hostPortFromUrl,
   normalizeCameraSource,
   parseStreamUrl,
+  preserveRedactedUrl,
   redactStreamUrl
 } from './url'
 
@@ -36,8 +37,27 @@ describe('parseStreamUrl', () => {
     expect(hostPortFromUrl('rtsp://10.0.0.2/live')).toEqual({ host: '10.0.0.2', port: null })
   })
 
-  it('redige credenciais para exibição', () => {
+  it('redige credenciais e parâmetros sensíveis para exibição', () => {
     expect(redactStreamUrl('rtsp://user:pass@10.0.0.3:554/live')).toBe('rtsp://10.0.0.3:554/live')
+    expect(redactStreamUrl('rtsp://user:pass@10.0.0.3:554/live?token=abc&channel=1#secret')).toBe(
+      'rtsp://10.0.0.3:554/live?channel=1'
+    )
+  })
+
+  it('recusa URL inválida em vez de devolver o valor bruto', () => {
+    expect(redactStreamUrl('não é uma url')).toBeNull()
+    expect(redactStreamUrl(null)).toBeNull()
+  })
+
+  it('preserva a URL real quando o formulário devolve a versão redigida', () => {
+    const current = 'rtsp://admin:secret@10.0.0.3:554/live?token=abc&channel=1'
+
+    expect(preserveRedactedUrl(current, redactStreamUrl(current))).toBe(current)
+    expect(preserveRedactedUrl(current, 'rtsp://10.0.0.3:554/outro')).toBe(
+      'rtsp://10.0.0.3:554/outro'
+    )
+    expect(preserveRedactedUrl(current, null)).toBeNull()
+    expect(preserveRedactedUrl(current, undefined)).toBeUndefined()
   })
 
   it('formata endereço com fallback para a URL', () => {

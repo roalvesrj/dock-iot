@@ -1,5 +1,5 @@
 import type { OnvifCredentials } from '@shared/types'
-import { findResponseNode, postSoap } from '../onvif/client'
+import { assertOnvifUrlAllowed, findResponseNode, postSoap } from '../onvif/client'
 import { textOf } from '../onvif/xml'
 import { parseOnvifNotificationBody, type ParsedCameraEvent } from './parse'
 
@@ -77,11 +77,14 @@ export class OnvifEventSource {
     const address = textOf(reference, 'Address')
     if (!address) return null
 
+    let resolved: string
     try {
-      return new URL(address, eventsUrl).toString()
+      resolved = new URL(address, eventsUrl).toString()
     } catch {
-      return address
+      resolved = address
     }
+    await assertOnvifUrlAllowed(resolved)
+    return resolved
   }
 
   private async pullLoop(): Promise<void> {

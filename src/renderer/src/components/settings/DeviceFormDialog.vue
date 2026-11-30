@@ -20,7 +20,13 @@ import type {
   SmartTvProvider,
   SourceType
 } from '@shared/types'
-import { CATEGORY_LABELS, SMART_TV_PORTS, STARLINK_GRPC_PORT } from '@shared/constants'
+import {
+  CATEGORY_LABELS,
+  DEVICE_CATEGORY,
+  SMART_TV_PORTS,
+  SOURCE_TYPE,
+  STARLINK_GRPC_PORT
+} from '@shared/constants'
 import { SMART_TV_PROVIDERS } from '@shared/types'
 import { CATEGORY_ICONS, categorySingular } from '../../utils/device'
 import { useToast } from '../../composables/useToast'
@@ -46,8 +52,8 @@ const saveError = shallowRef<string | null>(null)
 const form = reactive({
   name: '',
   location: '',
-  category: 'camera' as DeviceCategory,
-  sourceType: 'rtsp' as SourceType,
+  category: DEVICE_CATEGORY.CAMERA as DeviceCategory,
+  sourceType: SOURCE_TYPE.RTSP as SourceType,
   streamUrl: '',
   snapshotUrl: '',
   host: '',
@@ -62,12 +68,12 @@ const form = reactive({
 
 const isEditing = computed(() => Boolean(props.device))
 const isDemo = computed(() => Boolean(props.device?.isDemo))
-const isTuya = computed(() => props.device?.sourceType === 'tuya')
-const isCamera = computed(() => form.category === 'camera')
-const isMedia = computed(() => form.category === 'media')
-const isNetwork = computed(() => form.category === 'network')
-const isRoku = computed(() => form.sourceType === 'roku')
-const isStarlink = computed(() => form.sourceType === 'starlink')
+const isTuya = computed(() => props.device?.sourceType === SOURCE_TYPE.TUYA)
+const isCamera = computed(() => form.category === DEVICE_CATEGORY.CAMERA)
+const isMedia = computed(() => form.category === DEVICE_CATEGORY.MEDIA)
+const isNetwork = computed(() => form.category === DEVICE_CATEGORY.NETWORK)
+const isRoku = computed(() => form.sourceType === SOURCE_TYPE.ROKU)
+const isStarlink = computed(() => form.sourceType === SOURCE_TYPE.STARLINK)
 const hasStoredPassword = computed(() => Boolean(props.device?.hasPassword))
 const isUnifiLink = computed(() => form.streamUrl.toLowerCase().includes('enablesrtp'))
 
@@ -77,16 +83,16 @@ const categoryItems = (Object.keys(CATEGORY_LABELS) as DeviceCategory[]).map((ca
 }))
 
 const smartTvItems = [
-  { title: 'Roku', value: 'roku' },
-  { title: 'Samsung (Tizen)', value: 'samsung' },
-  { title: 'LG (webOS)', value: 'lg' },
-  { title: 'Android TV / Google TV', value: 'androidtv' },
-  { title: 'Apple TV', value: 'appletv' }
+  { title: 'Roku', value: SOURCE_TYPE.ROKU },
+  { title: 'Samsung (Tizen)', value: SOURCE_TYPE.SAMSUNG },
+  { title: 'LG (webOS)', value: SOURCE_TYPE.LG },
+  { title: 'Android TV / Google TV', value: SOURCE_TYPE.ANDROID_TV },
+  { title: 'Apple TV', value: SOURCE_TYPE.APPLE_TV }
 ]
 
 const networkTypeItems = [
-  { title: 'Genérico (status por TCP)', value: 'virtual' },
-  { title: 'Starlink', value: 'starlink' }
+  { title: 'Genérico (status por TCP)', value: SOURCE_TYPE.VIRTUAL },
+  { title: 'Starlink', value: SOURCE_TYPE.STARLINK }
 ]
 
 const portPlaceholder = computed(() => {
@@ -94,15 +100,21 @@ const portPlaceholder = computed(() => {
   return isMedia.value ? String(SMART_TV_PORTS[form.sourceType as SmartTvProvider] ?? 8060) : '80'
 })
 
+const streamPlaceholder = computed(() =>
+  form.sourceType === SOURCE_TYPE.RTSP
+    ? 'rtsp://192.168.1.10:554/stream1'
+    : 'http://192.168.1.10/video.mjpg'
+)
+
 const tvProviderLabel = computed(() => {
   switch (form.sourceType) {
-    case 'samsung':
+    case SOURCE_TYPE.SAMSUNG:
       return 'Samsung'
-    case 'lg':
+    case SOURCE_TYPE.LG:
       return 'LG'
-    case 'appletv':
+    case SOURCE_TYPE.APPLE_TV:
       return 'Apple TV'
-    case 'roku':
+    case SOURCE_TYPE.ROKU:
       return 'Roku'
     default:
       return 'Android TV'
@@ -111,10 +123,12 @@ const tvProviderLabel = computed(() => {
 
 const dialogTitle = computed(() => {
   if (isDemo.value) return 'Editar demonstração'
-  if (form.category === 'media') return isEditing.value ? 'Editar Smart TV' : 'Adicionar Smart TV'
+  if (form.category === DEVICE_CATEGORY.MEDIA) {
+    return isEditing.value ? 'Editar Smart TV' : 'Adicionar Smart TV'
+  }
   if (isStarlink.value) return isEditing.value ? 'Editar Starlink' : 'Adicionar Starlink'
   if (isEditing.value) return `Editar ${categorySingular(form.category).toLowerCase()}`
-  return form.category === 'camera' ? 'Adicionar câmera' : 'Adicionar dispositivo'
+  return form.category === DEVICE_CATEGORY.CAMERA ? 'Adicionar câmera' : 'Adicionar dispositivo'
 })
 
 const dialogCopy = computed(() =>
@@ -149,15 +163,20 @@ function resetForm(): void {
     return
   }
 
-  const category = props.defaultCategory ?? 'camera'
+  const category = props.defaultCategory ?? DEVICE_CATEGORY.CAMERA
   form.name = ''
   form.location = ''
   form.category = category
-  form.sourceType = category === 'camera' ? 'rtsp' : category === 'media' ? 'roku' : 'virtual'
+  form.sourceType =
+    category === DEVICE_CATEGORY.CAMERA
+      ? SOURCE_TYPE.RTSP
+      : category === DEVICE_CATEGORY.MEDIA
+        ? SOURCE_TYPE.ROKU
+        : SOURCE_TYPE.VIRTUAL
   form.streamUrl = ''
   form.snapshotUrl = ''
   form.host = ''
-  form.port = category === 'media' ? '8060' : ''
+  form.port = category === DEVICE_CATEGORY.MEDIA ? '8060' : ''
   form.username = ''
   form.password = ''
   form.clearPassword = false
@@ -179,32 +198,32 @@ function handleCategoryChange(value: unknown): void {
   if (!category) return
   const previousCategory = form.category
   form.category = category
-  if (category === 'media') {
-    form.sourceType = 'roku'
+  if (category === DEVICE_CATEGORY.MEDIA) {
+    form.sourceType = SOURCE_TYPE.ROKU
     form.streamUrl = ''
     form.snapshotUrl = ''
     form.port = String(SMART_TV_PORTS.roku)
     return
   }
-  if (previousCategory === 'media') {
+  if (previousCategory === DEVICE_CATEGORY.MEDIA) {
     if ((SMART_TV_PROVIDERS as readonly string[]).includes(form.sourceType)) {
-      form.sourceType = 'virtual'
+      form.sourceType = SOURCE_TYPE.VIRTUAL
     }
     if (Object.values(SMART_TV_PORTS).map(String).includes(form.port.trim())) form.port = ''
     form.streamUrl = ''
     form.snapshotUrl = ''
   }
-  if (previousCategory === 'network' && form.sourceType === 'starlink') {
+  if (previousCategory === DEVICE_CATEGORY.NETWORK && form.sourceType === SOURCE_TYPE.STARLINK) {
     if (form.port === String(STARLINK_GRPC_PORT)) form.port = ''
-    form.sourceType = 'virtual'
+    form.sourceType = SOURCE_TYPE.VIRTUAL
   }
-  if (form.sourceType === 'roku') form.sourceType = 'virtual'
-  if (category !== 'camera') {
-    form.sourceType = 'virtual'
+  if (form.sourceType === SOURCE_TYPE.ROKU) form.sourceType = SOURCE_TYPE.VIRTUAL
+  if (category !== DEVICE_CATEGORY.CAMERA) {
+    form.sourceType = SOURCE_TYPE.VIRTUAL
     form.streamUrl = ''
     form.snapshotUrl = ''
-  } else if (form.sourceType === 'virtual') {
-    form.sourceType = 'rtsp'
+  } else if (form.sourceType === SOURCE_TYPE.VIRTUAL) {
+    form.sourceType = SOURCE_TYPE.RTSP
   }
 }
 
@@ -217,10 +236,10 @@ function handleTvProviderChange(value: unknown): void {
 
 function handleNetworkTypeChange(value: unknown): void {
   const source = value as SourceType
-  if (source !== 'starlink' && source !== 'virtual') return
+  if (source !== SOURCE_TYPE.STARLINK && source !== SOURCE_TYPE.VIRTUAL) return
   form.sourceType = source
-  form.port = source === 'starlink' ? String(STARLINK_GRPC_PORT) : ''
-  if (source === 'starlink') {
+  form.port = source === SOURCE_TYPE.STARLINK ? String(STARLINK_GRPC_PORT) : ''
+  if (source === SOURCE_TYPE.STARLINK) {
     form.streamUrl = ''
     form.snapshotUrl = ''
   }
@@ -244,7 +263,7 @@ function setMotionAlerts(value: boolean): void {
 
 const eventStatus = computed(() => {
   const device = props.device
-  if (!device || device.isDemo || device.category !== 'camera') return null
+  if (!device || device.isDemo || device.category !== DEVICE_CATEGORY.CAMERA) return null
   const { eventsState, eventsSource, eventsError } = device.status
 
   if (eventsState === 'subscribed') {
@@ -388,12 +407,13 @@ async function save(): Promise<void> {
       location: form.location.trim() || undefined,
       forceH264: form.forceH264 ? true : undefined,
       transcodeAudio: form.transcodeAudio ? true : undefined,
-      motionAlerts: form.category === 'camera' && !form.motionAlerts ? false : undefined,
+      motionAlerts:
+        form.category === DEVICE_CATEGORY.CAMERA && !form.motionAlerts ? false : undefined,
       smartTv: mediaProvider
         ? {
             ...(device?.metadata.smartTv ?? {}),
             provider: mediaProvider,
-            controllable: mediaProvider === 'roku',
+            controllable: mediaProvider === SOURCE_TYPE.ROKU,
             discoveredBy: device?.metadata.smartTv?.discoveredBy ?? 'manual'
           }
         : undefined
@@ -403,21 +423,27 @@ async function save(): Promise<void> {
       ? {
           name: form.name.trim(),
           category: device!.category,
-          sourceType: 'demo',
+          sourceType: SOURCE_TYPE.DEMO,
           metadata
         }
       : {
           name: form.name.trim(),
           category: form.category,
           sourceType: isTuya.value
-            ? 'tuya'
-            : form.category === 'camera' || form.category === 'media' || isStarlink.value
+            ? SOURCE_TYPE.TUYA
+            : form.category === DEVICE_CATEGORY.CAMERA ||
+                form.category === DEVICE_CATEGORY.MEDIA ||
+                isStarlink.value
               ? form.sourceType
-              : 'virtual',
+              : SOURCE_TYPE.VIRTUAL,
           streamUrl:
-            !isTuya.value && form.category === 'camera' ? form.streamUrl.trim() || null : null,
+            !isTuya.value && form.category === DEVICE_CATEGORY.CAMERA
+              ? form.streamUrl.trim() || null
+              : null,
           snapshotUrl:
-            !isTuya.value && form.category === 'camera' && form.sourceType === 'mjpeg'
+            !isTuya.value &&
+            form.category === DEVICE_CATEGORY.CAMERA &&
+            form.sourceType === SOURCE_TYPE.MJPEG
               ? form.snapshotUrl.trim() || null
               : null,
           host: isTuya.value ? (device?.host ?? null) : form.host.trim() || null,
@@ -427,7 +453,7 @@ async function save(): Promise<void> {
               ? Number(form.port)
               : isStarlink.value
                 ? STARLINK_GRPC_PORT
-                : form.category === 'media'
+                : form.category === DEVICE_CATEGORY.MEDIA
                   ? (SMART_TV_PORTS[form.sourceType as SmartTvProvider] ?? null)
                   : null,
           username: isTuya.value ? (device?.username ?? null) : form.username.trim() || null,
@@ -544,28 +570,28 @@ async function save(): Promise<void> {
             <div class="segmented" role="group" aria-label="Fonte de vídeo">
               <button
                 type="button"
-                :class="{ 'is-active': form.sourceType === 'rtsp' }"
-                @click="handleSourceChange('rtsp')"
+                :class="{ 'is-active': form.sourceType === SOURCE_TYPE.RTSP }"
+                @click="handleSourceChange(SOURCE_TYPE.RTSP)"
               >
                 RTSP / ONVIF
               </button>
               <button
                 type="button"
-                :class="{ 'is-active': form.sourceType === 'mjpeg' }"
-                @click="handleSourceChange('mjpeg')"
+                :class="{ 'is-active': form.sourceType === SOURCE_TYPE.MJPEG }"
+                @click="handleSourceChange(SOURCE_TYPE.MJPEG)"
               >
                 MJPEG (HTTP)
               </button>
             </div>
 
             <label class="field-label" for="device-stream">
-              {{ form.sourceType === 'rtsp' ? 'Endereço RTSP' : 'Endereço MJPEG' }}
+              {{ form.sourceType === SOURCE_TYPE.RTSP ? 'Endereço RTSP' : 'Endereço MJPEG' }}
             </label>
             <!-- prettier-ignore -->
             <VTextField
               id="device-stream"
               v-model="form.streamUrl"
-              :placeholder="form.sourceType === 'rtsp' ? 'rtsp://192.168.1.10:554/stream1' : 'http://192.168.1.10/video.mjpg'"
+              :placeholder="streamPlaceholder"
               class="mono-field"
               :disabled="saving"
               autocomplete="off"
@@ -621,7 +647,7 @@ async function save(): Promise<void> {
               </button>
             </div>
 
-            <template v-if="form.sourceType === 'mjpeg'">
+            <template v-if="form.sourceType === SOURCE_TYPE.MJPEG">
               <label class="field-label" for="device-snapshot">URL do snapshot (opcional)</label>
               <VTextField
                 id="device-snapshot"
@@ -634,7 +660,7 @@ async function save(): Promise<void> {
               />
             </template>
 
-            <div v-if="form.sourceType === 'rtsp'" class="compat-section">
+            <div v-if="form.sourceType === SOURCE_TYPE.RTSP" class="compat-section">
               <span class="compat-heading">Compatibilidade</span>
               <div class="compat-grid">
                 <div class="compat-item">

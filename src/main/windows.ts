@@ -5,9 +5,12 @@ import {
   CAMERA_WINDOW_SIZES,
   INTEGRATION_HEIGHT,
   INTEGRATION_WIDTH,
-  MAX_DEVICE_WINDOWS
+  IPC_CHANNEL,
+  MAX_DEVICE_WINDOWS,
+  WINDOW_ROLE
 } from '@shared/constants'
 import type { StoredDevice } from './db/devices'
+import { eventReachesWindow } from './windowScope'
 import type { SettingsRepository } from './db/settings'
 import type { WindowLayoutsRepository } from './db/windowLayouts'
 
@@ -112,11 +115,27 @@ export class WindowManager {
     if (target && !target.isDestroyed()) target.send(channel, payload)
   }
 
+  broadcastToRoles(channel: string, payload: unknown, roles: readonly WindowRole[]): void {
+    for (const [webContentsId, target] of this.trusted) {
+      if (eventReachesWindow(target, { roles })) this.sendTo(webContentsId, channel, payload)
+    }
+  }
+
+  broadcastForDevice(deviceId: string, channel: string, payload: unknown): void {
+    for (const [webContentsId, target] of this.trusted) {
+      if (eventReachesWindow(target, { deviceId })) this.sendTo(webContentsId, channel, payload)
+    }
+  }
+
   broadcastOpenWindows(): void {
-    this.broadcast('windows:open', {
-      deviceIds: this.getOpenDeviceIds(),
-      settings: this.isSettingsOpen()
-    })
+    this.broadcastToRoles(
+      IPC_CHANNEL.WINDOWS_OPEN,
+      {
+        deviceIds: this.getOpenDeviceIds(),
+        settings: this.isSettingsOpen()
+      },
+      [WINDOW_ROLE.DOCK, WINDOW_ROLE.SETTINGS]
+    )
   }
 
   private secure(window: BrowserWindow, role: WindowRole, deviceId: string | null = null): void {
@@ -668,8 +687,8 @@ export class WindowManager {
     const pinned = this.deps.layouts.get(deviceId)?.pinned ?? false
     window.setAlwaysOnTop(pinned, pinned ? 'floating' : 'normal')
     window.setBounds(bounds)
-    window.webContents.send('window:fullscreen', { fullscreen: false })
-    window.webContents.send('window:maximized', { maximized: false })
+    window.webContents.send(IPC_CHANNEL.WINDOW_FULLSCREEN, { fullscreen: false })
+    window.webContents.send(IPC_CHANNEL.WINDOW_MAXIMIZED, { maximized: false })
     this.deps.layouts.save(deviceId, bounds)
     if (this.pinRestoreBounds.has(deviceId)) this.pinRestoreBounds.set(deviceId, bounds)
 
@@ -888,7 +907,7 @@ export class WindowManager {
     this.restoreBounds.set(deviceId, normal)
 
     if (this.maximizedIds.delete(deviceId)) {
-      window.webContents.send('window:maximized', { maximized: false })
+      window.webContents.send(IPC_CHANNEL.WINDOW_MAXIMIZED, { maximized: false })
     }
 
     this.fullscreenIds.add(deviceId)
@@ -908,7 +927,7 @@ export class WindowManager {
       }
     }, 160)
 
-    window.webContents.send('window:fullscreen', { fullscreen: true })
+    window.webContents.send(IPC_CHANNEL.WINDOW_FULLSCREEN, { fullscreen: true })
     this.deps.layouts.save(deviceId, normal)
   }
 
@@ -944,7 +963,7 @@ export class WindowManager {
       }, 220)
     }
 
-    window.webContents.send('window:fullscreen', { fullscreen: false })
+    window.webContents.send(IPC_CHANNEL.WINDOW_FULLSCREEN, { fullscreen: false })
   }
 
   private enterMaximized(deviceId: string, window: BrowserWindow): void {
@@ -958,7 +977,7 @@ export class WindowManager {
     window.setBounds(display.workArea)
     window.focus()
 
-    window.webContents.send('window:maximized', { maximized: true })
+    window.webContents.send(IPC_CHANNEL.WINDOW_MAXIMIZED, { maximized: true })
     this.deps.layouts.save(deviceId, normal)
   }
 
@@ -976,7 +995,7 @@ export class WindowManager {
       this.deps.layouts.save(deviceId, normal)
     }
 
-    window.webContents.send('window:maximized', { maximized: false })
+    window.webContents.send(IPC_CHANNEL.WINDOW_MAXIMIZED, { maximized: false })
   }
 
   minimizeFor(role: WindowRole, deviceId: string | null): void {
@@ -1014,7 +1033,7 @@ export class WindowManager {
       this.settingsWindow.show()
       this.settingsWindow.focus()
       const notify = (): void => {
-        this.settingsWindow?.webContents.send('settings:navigate', payload)
+        this.settingsWindow?.webContents.send(IPC_CHANNEL.SETTINGS_NAVIGATE, payload)
       }
       if (this.settingsWindow.webContents.isLoading()) {
         this.settingsWindow.webContents.once('did-finish-load', notify)
@@ -1069,7 +1088,7 @@ export class WindowManager {
 
   navigateSettings(payload: SettingsTarget): void {
     if (this.settingsWindow && !this.settingsWindow.isDestroyed()) {
-      this.settingsWindow.webContents.send('settings:navigate', payload)
+      this.settingsWindow.webContents.send(IPC_CHANNEL.SETTINGS_NAVIGATE, payload)
     }
   }
 

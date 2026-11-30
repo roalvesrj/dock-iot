@@ -30,9 +30,24 @@ import type {
   VideoEngineStatus,
   WindowRole
 } from '@shared/types'
-import { CATEGORY_ORDER, DEFAULT_SETTINGS, ROKU_ECP_PORT, SMART_TV_PORTS } from '@shared/constants'
+import {
+  API_AUTH_TYPE,
+  CATEGORY_ORDER,
+  DEFAULT_SETTINGS,
+  DEMO_VARIANT,
+  DEVICE_CATEGORY,
+  IPC_CHANNEL,
+  ROKU_ECP_PORT,
+  SMART_TV_PORTS,
+  SOURCE_TYPE,
+  STREAM_MODE,
+  STREAM_STATE,
+  STREAM_UNSUPPORTED_CODE,
+  VIDEO_ENGINE_STATE,
+  WINDOW_ROLE
+} from '@shared/constants'
 import { SMART_TV_PROVIDERS } from '@shared/types'
-import { parseStreamUrl, redactStreamUrl } from '@shared/url'
+import { parseStreamUrl, preserveRedactedUrl, redactStreamUrl } from '@shared/url'
 import { closeDatabase, openDatabase } from './db/database'
 import { DevicesRepository, type StoredDevice } from './db/devices'
 import { SettingsRepository } from './db/settings'
@@ -164,25 +179,36 @@ export class DockiotRuntime {
       this.devicesRepo,
       {
         onStatus: (deviceId, status) =>
-          this.windows?.broadcast('device:status', { deviceId, status }),
+          this.windows?.broadcastForDevice(deviceId, IPC_CHANNEL.DEVICE_STATUS, {
+            deviceId,
+            status
+          }),
         onTelemetry: (deviceId, telemetry) =>
-          this.windows?.broadcast('device:telemetry', { deviceId, telemetry })
+          this.windows?.broadcastForDevice(deviceId, IPC_CHANNEL.DEVICE_TELEMETRY, {
+            deviceId,
+            telemetry
+          })
       },
       () => this.settings.monitorIntervalSec
     )
 
     this.engine = new Go2rtcService(options.userDataPath, this.settingsRepo, {
-      onStatus: (status) => this.windows?.broadcast('engine:status', status)
+      onStatus: (status) =>
+        this.windows?.broadcastToRoles(IPC_CHANNEL.ENGINE_STATUS, status, [
+          WINDOW_ROLE.DEVICE,
+          WINDOW_ROLE.SETTINGS
+        ])
     })
 
     this.discovery = new OnvifDiscovery({
-      onState: (state) => this.windows?.broadcast('discovery:state', state)
+      onState: (state) =>
+        this.windows?.broadcastToRoles(IPC_CHANNEL.DISCOVERY_STATE, state, [WINDOW_ROLE.SETTINGS])
     })
 
     this.events = new CameraEventService({
       devices: this.devicesRepo,
       onEvent: (payload) => {
-        this.windows?.broadcast('device:event', payload)
+        this.windows?.broadcastForDevice(payload.deviceId, IPC_CHANNEL.DEVICE_EVENT, payload)
         this.notifyDeviceEvent(payload)
       },
       onState: (deviceId, state, source, error) => {
@@ -194,7 +220,8 @@ export class DockiotRuntime {
     this.tuya = new TuyaCloudService({
       devices: this.devicesRepo,
       settings: this.settingsRepo,
-      onStatus: (status) => this.windows?.broadcast('tuya:status', status),
+      onStatus: (status) =>
+        this.windows?.broadcastToRoles(IPC_CHANNEL.TUYA_STATUS, status, [WINDOW_ROLE.SETTINGS]),
       onDevicesChanged: () => {
         this.broadcastDevices()
         this.tuyaLocal?.sync()
@@ -205,7 +232,8 @@ export class DockiotRuntime {
           .list()
           .filter(
             (device) =>
-              device.sourceType === 'tuya' && this.monitor.getStatus(device.id).online === true
+              device.sourceType === SOURCE_TYPE.TUYA &&
+              this.monitor.getStatus(device.id).online === true
           ).length,
       discoverHosts: () => this.tuyaLocal.discoverHosts(),
       findDevice: (id, key) => findLanDevice(id, key)
@@ -214,7 +242,10 @@ export class DockiotRuntime {
     this.tuyaLocal = new TuyaLocalService({
       devices: this.devicesRepo,
       onTelemetry: (deviceId, telemetry) => {
-        this.windows?.broadcast('device:telemetry', { deviceId, telemetry })
+        this.windows?.broadcastForDevice(deviceId, IPC_CHANNEL.DEVICE_TELEMETRY, {
+          deviceId,
+          telemetry
+        })
       },
       onStatus: (deviceId, online, error) => this.monitor.setLocalStatus(deviceId, online, error)
     })
@@ -257,11 +288,11 @@ export class DockiotRuntime {
       listDevices: () => this.devicesRepo.list(),
       getSettings: () => this.settings,
       onDeviceClosed: (deviceId) => {
-        this.monitor.setStreamState(deviceId, 'idle')
+        this.monitor.setStreamState(deviceId, STREAM_STATE.IDLE)
         // Sem isso o go2rtc mantém o produtor RTSP aberto depois de fechar a
         // janela; câmeras com limite de conexões passam a recusar novas sessões.
         const device = this.devicesRepo.get(deviceId)
-        if (device?.category === 'camera') {
+        if (device?.category === DEVICE_CATEGORY.CAMERA) {
           this.logger.info(`[stream] janela fechada; removendo stream ${deviceId}`)
         }
         void this.engine.removeStream(deviceId)
@@ -329,8 +360,8 @@ export class DockiotRuntime {
       name: stored.name,
       category: stored.category,
       sourceType: stored.sourceType,
-      streamUrl: redactStreamUrl(stored.streamUrl) ?? stored.streamUrl,
-      snapshotUrl: redactStreamUrl(stored.snapshotUrl) ?? stored.snapshotUrl,
+      streamUrl: redactStreamUrl(stored.streamUrl),
+      snapshotUrl: redactStreamUrl(stored.snapshotUrl),
       host: stored.host,
       port: stored.port,
       username: stored.username,
@@ -472,12 +503,15 @@ export class DockiotRuntime {
             ? [this.getDevice(roleInfo.deviceId)].filter((item): item is Device => Boolean(item))
             : []
           : this.listDevices()
-      this.windows.sendTo(webContentsId, 'devices:changed', { devices })
+      this.windows.sendTo(webContentsId, IPC_CHANNEL.DEVICES_CHANGED, { devices })
     }
   }
 
   private broadcastShortcut(): void {
-    this.windows.broadcast('app:shortcut', this.getShortcutState())
+    this.windows.broadcastToRoles(IPC_CHANNEL.APP_SHORTCUT, this.getShortcutState(), [
+      WINDOW_ROLE.DOCK,
+      WINDOW_ROLE.SETTINGS
+    ])
   }
 
   private normalizeInput(input: DeviceInput): {
@@ -488,15 +522,15 @@ export class DockiotRuntime {
     if (!name) throw new Error('Informe um nome para o dispositivo')
 
     const isSmartTvSource = (SMART_TV_PROVIDERS as readonly string[]).includes(input.sourceType)
-    const isStarlink = input.sourceType === 'starlink'
-    const isApi = input.sourceType === 'api'
+    const isStarlink = input.sourceType === SOURCE_TYPE.STARLINK
+    const isApi = input.sourceType === SOURCE_TYPE.API
 
     const integrationCategories: DeviceCategory[] = [
-      'sensor',
-      'lighting',
-      'climate',
-      'network',
-      'media'
+      DEVICE_CATEGORY.SENSOR,
+      DEVICE_CATEGORY.LIGHTING,
+      DEVICE_CATEGORY.CLIMATE,
+      DEVICE_CATEGORY.NETWORK,
+      DEVICE_CATEGORY.MEDIA
     ]
     if (isApi && !integrationCategories.includes(input.category)) {
       throw new Error(
@@ -508,7 +542,7 @@ export class DockiotRuntime {
       const api = parseApiMetadata(input.metadata?.api)
       const url = new URL(api.url)
       const password =
-        api.authType === 'none'
+        api.authType === API_AUTH_TYPE.NONE
           ? null
           : input.clearPassword
             ? null
@@ -521,12 +555,12 @@ export class DockiotRuntime {
           ...input,
           name,
           category: input.category,
-          sourceType: 'api',
+          sourceType: SOURCE_TYPE.API,
           streamUrl: null,
           snapshotUrl: null,
           host: url.hostname,
           port: url.port ? Number(url.port) : url.protocol === 'https:' ? 443 : 80,
-          username: api.authType === 'basic' ? input.username?.trim() || null : null,
+          username: api.authType === API_AUTH_TYPE.BASIC ? input.username?.trim() || null : null,
           password: undefined,
           clearPassword: undefined,
           onvifXaddr: null,
@@ -538,21 +572,21 @@ export class DockiotRuntime {
     }
 
     if (
-      input.category !== 'camera' &&
-      (input.sourceType === 'rtsp' || input.sourceType === 'mjpeg')
+      input.category !== DEVICE_CATEGORY.CAMERA &&
+      (input.sourceType === SOURCE_TYPE.RTSP || input.sourceType === SOURCE_TYPE.MJPEG)
     ) {
       throw new Error('Streams RTSP/MJPEG são suportados apenas para câmeras')
     }
-    if (input.category === 'camera' && input.sourceType === 'virtual') {
+    if (input.category === DEVICE_CATEGORY.CAMERA && input.sourceType === SOURCE_TYPE.VIRTUAL) {
       throw new Error('Escolha um tipo de fonte de vídeo para a câmera')
     }
-    if (isSmartTvSource && input.category !== 'media') {
+    if (isSmartTvSource && input.category !== DEVICE_CATEGORY.MEDIA) {
       throw new Error('Roku, Samsung, LG, Android TV e Apple TV devem usar a categoria Mídia')
     }
-    if (input.category === 'media' && !isSmartTvSource) {
+    if (input.category === DEVICE_CATEGORY.MEDIA && !isSmartTvSource) {
       throw new Error('Escolha o tipo de Smart TV para esta categoria')
     }
-    if (isStarlink && input.category !== 'network') {
+    if (isStarlink && input.category !== DEVICE_CATEGORY.NETWORK) {
       throw new Error('A Starlink deve usar a categoria Rede')
     }
 
@@ -587,14 +621,18 @@ export class DockiotRuntime {
       extractedPassword = extractedPassword ?? parsed.password
     }
 
-    if (input.category === 'camera' && input.sourceType !== 'demo' && !streamUrl) {
+    if (
+      input.category === DEVICE_CATEGORY.CAMERA &&
+      input.sourceType !== SOURCE_TYPE.DEMO &&
+      !streamUrl
+    ) {
       throw new Error('Informe o endereço RTSP ou MJPEG da câmera')
     }
 
     if (
-      (input.sourceType === 'rtsp' ||
-        input.sourceType === 'mjpeg' ||
-        input.sourceType === 'virtual' ||
+      (input.sourceType === SOURCE_TYPE.RTSP ||
+        input.sourceType === SOURCE_TYPE.MJPEG ||
+        input.sourceType === SOURCE_TYPE.VIRTUAL ||
         isSmartTvSource ||
         isStarlink) &&
       !host
@@ -645,9 +683,9 @@ export class DockiotRuntime {
 
   createDevice(input: DeviceInput): Device {
     const { normalized, password } = this.normalizeInput(input)
-    if (normalized.sourceType === 'api') {
-      const authType = normalized.metadata?.api?.authType ?? 'none'
-      if (authType !== 'none' && !password) {
+    if (normalized.sourceType === SOURCE_TYPE.API) {
+      const authType = normalized.metadata?.api?.authType ?? API_AUTH_TYPE.NONE
+      if (authType !== API_AUTH_TYPE.NONE && !password) {
         throw new Error('Informe o token ou a senha da API')
       }
     }
@@ -666,23 +704,37 @@ export class DockiotRuntime {
     const current = this.devicesRepo.get(id)
     if (!current) throw new Error('Dispositivo não encontrado')
 
-    const { normalized, password } = this.normalizeInput(input)
+    const inputWithPreservedUrls: DeviceInput = {
+      ...input,
+      streamUrl: preserveRedactedUrl(current.streamUrl, input.streamUrl),
+      snapshotUrl: preserveRedactedUrl(current.snapshotUrl, input.snapshotUrl)
+    }
+    const { normalized, password } = this.normalizeInput(inputWithPreservedUrls)
+    const reusedPassword =
+      typeof password === 'string' &&
+      current.passwordEnc &&
+      decryptSecret(current.passwordEnc) === password
+        ? undefined
+        : password
+
     const nextAuthType =
-      normalized.sourceType === 'api' ? (normalized.metadata?.api?.authType ?? 'none') : null
-    if (nextAuthType && nextAuthType !== 'none') {
-      if (password === null) throw new Error('Informe o token ou a senha da API')
-      if (password === undefined && !current.passwordEnc) {
+      normalized.sourceType === SOURCE_TYPE.API
+        ? (normalized.metadata?.api?.authType ?? API_AUTH_TYPE.NONE)
+        : null
+    if (nextAuthType && nextAuthType !== API_AUTH_TYPE.NONE) {
+      if (reusedPassword === null) throw new Error('Informe o token ou a senha da API')
+      if (reusedPassword === undefined && !current.passwordEnc) {
         throw new Error('Informe o token ou a senha da API')
       }
     }
 
     const currentHost = current.metadata?.api ? new URL(current.metadata.api.url).host : null
     const nextHost = normalized.metadata?.api ? new URL(normalized.metadata.api.url).host : null
-    if (currentHost && nextHost && currentHost !== nextHost && password === undefined) {
+    if (currentHost && nextHost && currentHost !== nextHost && reusedPassword === undefined) {
       throw new Error('Informe o token novamente ao mudar o endereço da API')
     }
 
-    const encoded = password === undefined ? undefined : encryptSecret(password)
+    const encoded = reusedPassword === undefined ? undefined : encryptSecret(reusedPassword)
     const updated = this.devicesRepo.update(id, normalized, encoded)
     if (!updated) throw new Error('Dispositivo não encontrado')
 
@@ -699,13 +751,13 @@ export class DockiotRuntime {
   duplicateApiDevice(id: string): Device {
     const current = this.devicesRepo.get(id)
     if (!current) throw new Error('Dispositivo não encontrado')
-    if (current.sourceType !== 'api') {
+    if (current.sourceType !== SOURCE_TYPE.API) {
       throw new Error('Somente cards de API podem ser duplicados')
     }
     const input: DeviceInput = {
       name: `${current.name} (cópia)`,
       category: current.category,
-      sourceType: 'api',
+      sourceType: SOURCE_TYPE.API,
       streamUrl: null,
       snapshotUrl: null,
       host: current.host,
@@ -781,7 +833,7 @@ export class DockiotRuntime {
 
   simulateCameraEvent(): boolean {
     const cameraIds = this.listDevices()
-      .filter((device) => device.category === 'camera')
+      .filter((device) => device.category === DEVICE_CATEGORY.CAMERA)
       .map((device) => device.id)
     const openIds = this.windows.getOpenDeviceIds().filter((id) => cameraIds.includes(id))
     return this.events.simulate(openIds.length ? openIds : cameraIds.slice(0, 1))
@@ -791,7 +843,7 @@ export class DockiotRuntime {
     const device = this.devicesRepo.get(id)
     if (!device) throw new Error('Dispositivo não encontrado')
 
-    if (device.sourceType === 'roku') {
+    if (device.sourceType === SOURCE_TYPE.ROKU) {
       if (command.type === 'roku-key') {
         await this.roku.keypress(id, command.key)
       } else if (command.type === 'roku-launch') {
@@ -806,11 +858,11 @@ export class DockiotRuntime {
       throw new Error('O controle remoto desta Smart TV ainda não está disponível')
     }
 
-    if (device.sourceType === 'starlink') {
+    if (device.sourceType === SOURCE_TYPE.STARLINK) {
       throw new Error('A Starlink é somente leitura nesta versão')
     }
 
-    if (device.sourceType === 'tuya') {
+    if (device.sourceType === SOURCE_TYPE.TUYA) {
       if (command.type === 'set-power') {
         await this.tuyaLocal.setPower(id, command.value)
       } else if (command.type === 'set-dp') {
@@ -837,15 +889,15 @@ export class DockiotRuntime {
     if (device.isDemo) {
       return { ok: true, latencyMs: 12, message: 'Dispositivo de demonstração ativo' }
     }
-    if (device.sourceType === 'roku') {
+    if (device.sourceType === SOURCE_TYPE.ROKU) {
       const result = await this.roku.probeDevice(id)
       return { ok: result.ok, latencyMs: result.latencyMs, message: result.message }
     }
-    if (device.sourceType === 'starlink') {
+    if (device.sourceType === SOURCE_TYPE.STARLINK) {
       const result = await this.starlink.probeDevice(id)
       return { ok: result.ok, latencyMs: result.latencyMs, message: result.message }
     }
-    if (device.sourceType === 'api') {
+    if (device.sourceType === SOURCE_TYPE.API) {
       const result = await this.apiIntegration.probeDevice(id)
       return { ok: result.ok, latencyMs: result.latencyMs, message: result.message }
     }
@@ -888,7 +940,7 @@ export class DockiotRuntime {
 
   previewApi(input: ApiRequestInput): Promise<ApiPreviewResult> {
     const device = input.deviceId ? this.devicesRepo.get(input.deviceId) : null
-    if (input.deviceId && (!device || device.sourceType !== 'api')) {
+    if (input.deviceId && (!device || device.sourceType !== SOURCE_TYPE.API)) {
       throw new Error('Integração de API não encontrada')
     }
     return this.apiIntegration.probe(resolveRequestConfig(input, device))
@@ -905,7 +957,9 @@ export class DockiotRuntime {
   async openStarlinkDiagnostics(deviceId: string): Promise<void> {
     const device = this.devicesRepo.get(deviceId)
     if (!device) throw new Error('Dispositivo não encontrado')
-    if (device.sourceType !== 'starlink') throw new Error('Este dispositivo não é uma Starlink')
+    if (device.sourceType !== SOURCE_TYPE.STARLINK) {
+      throw new Error('Este dispositivo não é uma Starlink')
+    }
     const host = device.host?.trim()
     if (!host || !isPrivateHost(host)) {
       throw new Error('Endereço da Starlink inválido')
@@ -928,19 +982,19 @@ export class DockiotRuntime {
     const device = this.devicesRepo.get(deviceId)
     if (!device) throw new Error('Dispositivo não encontrado')
 
-    if (device.sourceType === 'demo') {
+    if (device.sourceType === SOURCE_TYPE.DEMO) {
       const variant =
         device.metadata.demoVariant ??
-        (device.category === 'camera'
-          ? 'entrada'
-          : device.category === 'lighting'
-            ? 'light'
-            : 'sensor')
+        (device.category === DEVICE_CATEGORY.CAMERA
+          ? DEMO_VARIANT.ENTRADA
+          : device.category === DEVICE_CATEGORY.LIGHTING
+            ? DEMO_VARIANT.LIGHT
+            : DEMO_VARIANT.SENSOR)
       return {
         deviceId,
         engine: this.engine.getStatus(),
         source: {
-          mode: 'demo',
+          mode: STREAM_MODE.DEMO,
           variant,
           title: device.name,
           resolution: device.metadata.resolution ?? '1080p'
@@ -948,15 +1002,15 @@ export class DockiotRuntime {
       }
     }
 
-    if (device.sourceType === 'mjpeg') {
+    if (device.sourceType === SOURCE_TYPE.MJPEG) {
       if (!device.streamUrl) {
         return {
           deviceId,
           engine: this.engine.getStatus(),
           source: {
-            mode: 'unsupported',
+            mode: STREAM_MODE.UNSUPPORTED,
             reason: 'Esta câmera não possui um endereço MJPEG configurado',
-            code: 'no-source',
+            code: STREAM_UNSUPPORTED_CODE.NO_SOURCE,
             installable: false
           }
         }
@@ -964,43 +1018,46 @@ export class DockiotRuntime {
 
       const url = new URL(device.streamUrl)
       if (device.username) {
-        url.username = encodeURIComponent(device.username)
-        url.password = encodeURIComponent(decryptSecret(device.passwordEnc) ?? '')
+        url.username = device.username
+        url.password = decryptSecret(device.passwordEnc) ?? ''
       }
 
       return {
         deviceId,
         engine: this.engine.getStatus(),
-        source: { mode: 'mjpeg', url: url.toString(), title: device.name }
+        source: { mode: STREAM_MODE.MJPEG, url: url.toString(), title: device.name }
       }
     }
 
-    if (device.sourceType !== 'rtsp') {
+    if (device.sourceType !== SOURCE_TYPE.RTSP) {
       return {
         deviceId,
         engine: this.engine.getStatus(),
         source: {
-          mode: 'unsupported',
+          mode: STREAM_MODE.UNSUPPORTED,
           reason: 'Fonte de vídeo não suportada para esta câmera',
-          code: 'not-supported',
+          code: STREAM_UNSUPPORTED_CODE.NOT_SUPPORTED,
           installable: false
         }
       }
     }
 
     const engineStatus = await this.engine.start()
-    if (engineStatus.state !== 'ready') {
+    if (engineStatus.state !== VIDEO_ENGINE_STATE.READY) {
       return {
         deviceId,
         engine: engineStatus,
         source: {
-          mode: 'unsupported',
+          mode: STREAM_MODE.UNSUPPORTED,
           reason:
-            engineStatus.state === 'missing'
+            engineStatus.state === VIDEO_ENGINE_STATE.MISSING
               ? 'Instale o motor de vídeo local para reproduzir streams RTSP'
               : (engineStatus.message ?? 'O motor de vídeo não está disponível'),
-          code: engineStatus.state === 'missing' ? 'engine-missing' : 'unknown',
-          installable: engineStatus.state === 'missing'
+          code:
+            engineStatus.state === VIDEO_ENGINE_STATE.MISSING
+              ? STREAM_UNSUPPORTED_CODE.ENGINE_MISSING
+              : STREAM_UNSUPPORTED_CODE.UNKNOWN,
+          installable: engineStatus.state === VIDEO_ENGINE_STATE.MISSING
         }
       }
     }
@@ -1016,7 +1073,7 @@ export class DockiotRuntime {
     return {
       deviceId,
       engine: this.engine.getStatus(),
-      source: { mode: 'webrtc', streamName, title: device.name }
+      source: { mode: STREAM_MODE.WEBRTC, streamName, title: device.name }
     }
   }
 
@@ -1031,7 +1088,7 @@ export class DockiotRuntime {
   async snapshot(deviceId: string): Promise<string | null> {
     const device = this.devicesRepo.get(deviceId)
     if (!device || device.isDemo) return null
-    if (device.sourceType === 'mjpeg' && device.snapshotUrl) {
+    if (device.sourceType === SOURCE_TYPE.MJPEG && device.snapshotUrl) {
       try {
         const response = await fetch(device.snapshotUrl, { signal: AbortSignal.timeout(8000) })
         if (!response.ok) return null
@@ -1093,7 +1150,7 @@ export class DockiotRuntime {
       }
     }
 
-    this.windows.broadcast('settings:changed', next)
+    this.windows.broadcast(IPC_CHANNEL.SETTINGS_CHANGED, next)
     return { ...next }
   }
 

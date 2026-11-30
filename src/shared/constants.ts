@@ -1,23 +1,120 @@
 import type {
+  ApiAuthType,
   AppSettings,
   CategoryAlerts,
+  DemoVariant,
   DeviceCategory,
   DeviceStatus,
   SmartTvProvider,
-  SourceType
+  SourceType,
+  StreamSource,
+  VideoEngineStatus,
+  WindowRole
 } from './types'
 import go2rtcAssets from '../../resources/go2rtc-assets.json'
 
 export const APP_NAME = 'DockIoT'
 export const APP_ID = 'dev.dockiot.app'
 
+export const DEVICE_CATEGORY = {
+  CAMERA: 'camera',
+  SENSOR: 'sensor',
+  LIGHTING: 'lighting',
+  CLIMATE: 'climate',
+  NETWORK: 'network',
+  MEDIA: 'media'
+} as const satisfies Record<string, DeviceCategory>
+
+export const SOURCE_TYPE = {
+  DEMO: 'demo',
+  RTSP: 'rtsp',
+  MJPEG: 'mjpeg',
+  VIRTUAL: 'virtual',
+  TUYA: 'tuya',
+  ROKU: 'roku',
+  SAMSUNG: 'samsung',
+  LG: 'lg',
+  ANDROID_TV: 'androidtv',
+  APPLE_TV: 'appletv',
+  STARLINK: 'starlink',
+  API: 'api'
+} as const satisfies Record<string, SourceType>
+
+export const DEMO_VARIANT = {
+  ENTRADA: 'entrada',
+  JARDIM: 'jardim',
+  SALA: 'sala',
+  SENSOR: 'sensor',
+  LIGHT: 'light',
+  CLIMATE: 'climate',
+  NETWORK: 'network'
+} as const satisfies Record<string, DemoVariant>
+
+export const STREAM_MODE = {
+  DEMO: 'demo',
+  WEBRTC: 'webrtc',
+  MJPEG: 'mjpeg',
+  UNSUPPORTED: 'unsupported'
+} as const satisfies Record<string, StreamSource['mode']>
+
+export const STREAM_UNSUPPORTED_CODE = {
+  ENGINE_MISSING: 'engine-missing',
+  NO_SOURCE: 'no-source',
+  NOT_SUPPORTED: 'not-supported',
+  UNKNOWN: 'unknown'
+} as const satisfies Record<string, Extract<StreamSource, { mode: 'unsupported' }>['code']>
+
+export const STREAM_STATE = {
+  IDLE: 'idle',
+  CONNECTING: 'connecting',
+  LIVE: 'live',
+  ERROR: 'error'
+} as const satisfies Record<string, DeviceStatus['streamState']>
+
+export const VIDEO_ENGINE_STATE = {
+  MISSING: 'missing',
+  IDLE: 'idle',
+  STARTING: 'starting',
+  READY: 'ready',
+  ERROR: 'error'
+} as const satisfies Record<string, VideoEngineStatus['state']>
+
+export const API_AUTH_TYPE = {
+  NONE: 'none',
+  BEARER: 'bearer',
+  BASIC: 'basic',
+  HEADER: 'header'
+} as const satisfies Record<string, ApiAuthType>
+
+export const WINDOW_ROLE = {
+  DOCK: 'dock',
+  DEVICE: 'device',
+  SETTINGS: 'settings'
+} as const satisfies Record<string, WindowRole>
+
+export const IPC_CHANNEL = {
+  DEVICES_CHANGED: 'devices:changed',
+  DEVICE_STATUS: 'device:status',
+  DEVICE_TELEMETRY: 'device:telemetry',
+  DEVICE_EVENT: 'device:event',
+  ENGINE_STATUS: 'engine:status',
+  DISCOVERY_STATE: 'discovery:state',
+  TUYA_STATUS: 'tuya:status',
+  SETTINGS_CHANGED: 'settings:changed',
+  SETTINGS_NAVIGATE: 'settings:navigate',
+  APP_SHORTCUT: 'app:shortcut',
+  WINDOWS_OPEN: 'windows:open',
+  WINDOW_FULLSCREEN: 'window:fullscreen',
+  WINDOW_MAXIMIZED: 'window:maximized'
+} as const
+
 export const CATEGORY_ORDER: DeviceCategory[] = [
-  'camera',
-  'sensor',
-  'lighting',
-  'climate',
-  'network',
-  'media'
+  DEVICE_CATEGORY.CAMERA,
+  DEVICE_CATEGORY.SENSOR,
+  DEVICE_CATEGORY.LIGHTING,
+  DEVICE_CATEGORY.CLIMATE,
+  DEVICE_CATEGORY.NETWORK,
+  DEVICE_CATEGORY.MEDIA
 ]
 
 export const CATEGORY_LABELS: Record<DeviceCategory, string> = {
