@@ -64,7 +64,7 @@ Cada janela carrega o mesmo bundle do renderer. O papel (`dock`, `device`, `sett
 - A persistência usa os bounds normais, nunca os bounds de tela cheia/maximizado. Layouts antigos que ocupem o monitor inteiro são descartados e a janela volta ao tamanho compacto.
 - Ao abrir, o layout salvo é validado contra os monitores atuais; janelas fora da tela são trazidas para a área útil.
 - Se não houver layout, as janelas são distribuídas em grade logo abaixo do dock.
-- Fechar a janela mantém o stream configurado no go2rtc para reabertura rápida, marca `is_open = 0` e atualiza o estado do dock. A configuração é removida ao excluir o dispositivo ou encerrar o app.
+- Fechar a janela remove o stream/produtor do go2rtc, marca `is_open = 0` e atualiza o estado do dock. Isso libera conexões RTSP em câmeras com limite de sessões; a configuração também é removida ao excluir o dispositivo ou encerrar o app.
 - O renderer recebe `window:fullscreen` e `window:maximized` para ajustar o chrome.
 
 ### Configurações
@@ -183,7 +183,8 @@ Câmera ──RTSP──▶ go2rtc (loopback) ──WebRTC/WHEP──▶ Chromiu
 3. O renderer cria um `RTCPeerConnection` recvonly, gera oferta, espera ICE gathering e envia o SDP ao main.
 4. O main faz `POST /api/webrtc?src=<nome>` com JSON `{ type: "offer", sdp }` e devolve o SDP de resposta.
 5. `ontrack` liga o `MediaStream` ao `<video>`; estatísticas de bitrate/fps/resolução são lidas via `getStats()` a cada 2 s.
-6. Ao excluir o dispositivo, `DELETE /api/streams`; fechar a janela mantém a configuração para reabertura rápida. O processo continua disponível para outras câmeras.
+6. Ao excluir o dispositivo **ou fechar a janela**, `DELETE /api/streams` remove o stream e encerra o produtor RTSP. O processo do go2rtc continua disponível para outras câmeras, mas não mantém conexão pendurada no equipamento.
+7. Se a janela fechar durante `ensureStream`, o runtime detecta que ela não está mais aberta e remove o stream recém-criado.
 
 O motor é iniciado sob demanda. Se o binário estiver presente, o estado inicial é `idle` ("parado"); se não, `missing`.
 

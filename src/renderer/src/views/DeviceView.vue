@@ -442,6 +442,9 @@ onBeforeUnmount(() => {
   sessionToken += 1
   for (const unsubscribe of unsubscribers) unsubscribe()
   if (device.value && isCamera.value) {
+    // Defesa extra: se o unmount acontecer sem o evento 'closed' do main,
+    // encerra o consumidor e o stream registrado no go2rtc.
+    void window.dockiot.streams.stop(device.value.id).catch(() => undefined)
     void setMainStreamState('idle')
   }
 })

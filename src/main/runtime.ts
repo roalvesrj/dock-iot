@@ -258,6 +258,13 @@ export class DockiotRuntime {
       getSettings: () => this.settings,
       onDeviceClosed: (deviceId) => {
         this.monitor.setStreamState(deviceId, 'idle')
+        // Sem isso o go2rtc mantém o produtor RTSP aberto depois de fechar a
+        // janela; câmeras com limite de conexões passam a recusar novas sessões.
+        const device = this.devicesRepo.get(deviceId)
+        if (device?.category === 'camera') {
+          this.logger.info(`[stream] janela fechada; removendo stream ${deviceId}`)
+        }
+        void this.engine.removeStream(deviceId)
       }
     })
   }
@@ -1000,6 +1007,11 @@ export class DockiotRuntime {
 
     const password = decryptSecret(device.passwordEnc)
     const streamName = await this.engine.ensureStream(device, password)
+
+    // Se a janela fechou enquanto o stream subia, não deixe o produtor aberto.
+    if (!this.windows.getOpenDeviceIds().includes(deviceId)) {
+      await this.engine.removeStream(deviceId)
+    }
 
     return {
       deviceId,

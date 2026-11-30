@@ -29,7 +29,7 @@ Um dock flutuante para os dispositivos da sua rede. Câmeras IP primeiro; sensor
   - `MJPEG` — reprodução direta em `<img>`.
 - **Descoberta unificada** por WS-Discovery (ONVIF), ECP/SSDP/mDNS (Smart TVs), UDP Tuya e gRPC-Web Starlink, com leitura de perfis ONVIF e cadastro rápido de Smart TVs e Starlink.
 - **Aba Descoberta** dispara as buscas em paralelo; Smart TVs aparecem com marca/modelo e os dispositivos Tuya com IP e ID, levando para a aba Integrações para sincronizar as local keys.
-- **Motor de vídeo** `go2rtc` gerenciado pelo app: detecta binário, baixa sob demanda, inicia em portas privadas (`127.0.0.1`), reinicia e registra logs.
+- **Motor de vídeo** `go2rtc` gerenciado pelo app: detecta binário, baixa sob demanda, inicia em portas privadas (`127.0.0.1`), reinicia e registra logs. Ao fechar a janela da câmera, o stream e o produtor RTSP são removidos para não deixar conexões penduradas no equipamento.
 - **SQLite nativo** via `node:sqlite` (sem módulo nativo para recompilar) para dispositivos, layouts e preferências.
 - **Credenciais** cifradas com `safeStorage` do sistema operacional quando disponível; nunca são expostas ao renderer.
 - **Monitoramento de disponibilidade** por TCP, com status e latência em tempo real em todas as janelas.
@@ -341,7 +341,7 @@ scripts/                 # verificações E2E, capturas e pipeline Linux/WSL
 | `npm run dev` | electron-vite em modo desenvolvimento |
 | `npm run build` | typecheck completo + build de produção em `out/` |
 | `npm start` | abre o build de produção |
-| `npm test` | Vitest (95 testes) |
+| `npm test` | Vitest (96 testes) |
 | `npm run typecheck` | `tsc` no main/preload e `vue-tsc` no renderer |
 | `npm run lint` | ESLint (TypeScript + Vue) |
 | `npm run format` | Prettier em `src`, `scripts` e configs |
