@@ -42,6 +42,7 @@ Regras:
 - Prefira `computed` para derivação e `watch` apenas para efeitos.
 - Props descem, eventos sobem. Não mute props.
 - Nomes: `camelCase` para variáveis/funções, `PascalCase` para componentes/tipos, `SCREAMING_SNAKE_CASE` para constantes globais.
+- **Sem strings mágicas:** valores de domínio (categorias, `sourceType`, papéis de janela, canais IPC/eventos, status, chaves de settings e tipos de autenticação) devem ser declarados como constantes exportadas em `src/shared` ou no módulo dono. Literais só podem aparecer na definição da constante; condições, comparações, payloads e templates usam a constante.
 - Comentários explicam **por que**, não o óbvio. Comentários e mensagens em português.
 - Funções puras e pequenas quando possível; efeitos colaterais explícitos.
 - Não deixe `console.log` de depuração. Erros devem ser tratados ou propagados com contexto.
@@ -110,6 +111,7 @@ Antes de considerar uma tarefa concluída:
    - **P3:** polimento, documentação, nomes.
 4. Não faça merge com P0/P1 abertos.
 5. Use `docs/CODE_REVIEW.md` como histórico e mantenha o status atualizado.
+6. **Aprendizado recorrente vira regra:** sempre que um review expuser um padrão que pode se repetir (vazamento de segredo, string mágica, escopo de evento, erro de acessibilidade etc.), registre o caso concreto no `docs/CODE_REVIEW_<versão>.md`, marque o status e transforme a lição em regra objetiva neste `AGENTS.md` para não cometê-la novamente.
 
 ### Checklist de review
 
