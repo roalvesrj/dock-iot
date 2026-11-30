@@ -86,31 +86,31 @@ async function openPath(kind: 'data' | 'logs'): Promise<void> {
         <div class="hero-title-line">
           <h2 class="hero-title">DockIoT</h2>
           <span class="tag accent">v{{ version }}</span>
+          <div class="update-note" :class="`phase-${update.phase}`" role="status">
+            <span>{{ updateMessage }}</span>
+            <button
+              v-if="update.phase === UPDATE_PHASE.AVAILABLE || update.phase === UPDATE_PHASE.READY"
+              type="button"
+              class="update-link"
+              @click="emit('open-update')"
+            >
+              {{ update.phase === UPDATE_PHASE.AVAILABLE ? 'Ver novidades' : 'Abrir instalador' }}
+            </button>
+            <button
+              v-else-if="update.phase !== UPDATE_PHASE.DOWNLOADING"
+              type="button"
+              class="update-link"
+              @click="emit('check-update')"
+            >
+              Verificar
+            </button>
+          </div>
         </div>
         <p class="hero-tagline">
           Um dock local para as câmeras, sensores, luzes e a rede da sua casa — sempre à mão, sem
           depender de nuvem.
         </p>
         <p class="hero-platform mono">{{ platformLabel }} · {{ arch }}</p>
-        <div class="update-note" :class="`phase-${update.phase}`" role="status">
-          <span>{{ updateMessage }}</span>
-          <button
-            v-if="update.phase === UPDATE_PHASE.AVAILABLE || update.phase === UPDATE_PHASE.READY"
-            type="button"
-            class="update-link"
-            @click="emit('open-update')"
-          >
-            {{ update.phase === UPDATE_PHASE.AVAILABLE ? 'Ver novidades' : 'Abrir instalador' }}
-          </button>
-          <button
-            v-else-if="update.phase !== UPDATE_PHASE.DOWNLOADING"
-            type="button"
-            class="update-link"
-            @click="emit('check-update')"
-          >
-            Verificar
-          </button>
-        </div>
       </div>
     </header>
 
@@ -276,6 +276,7 @@ async function openPath(kind: 'data' | 'logs'): Promise<void> {
 .hero-title-line {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 9px;
 }
 
@@ -305,7 +306,6 @@ async function openPath(kind: 'data' | 'logs'): Promise<void> {
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
-  margin-top: 9px;
   font-size: 10.5px;
   color: var(--d-muted);
 }
