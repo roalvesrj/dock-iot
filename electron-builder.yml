@@ -61,7 +61,7 @@ dmg:
   title: ${productName} ${version}
 
 linux:
-  icon: build/icon.png
+  icon: build/icons
   category: Utility
   synopsis: Dock local para dispositivos IoT
   maintainer: DockIoT <dev@dockiot.local>

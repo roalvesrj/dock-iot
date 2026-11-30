@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { chmodSync, createWriteStream } from 'node:fs'
-import { mkdir, rm } from 'node:fs/promises'
+import { mkdir, readdir, rm, stat } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import { spawn } from 'node:child_process'
 import { Readable, Transform } from 'node:stream'
@@ -8,7 +8,9 @@ import { pipeline } from 'node:stream/promises'
 import { app, shell } from 'electron'
 import { UPDATE_API_URL, UPDATE_CHECK_INTERVAL_MS, UPDATE_PHASE } from '@shared/constants'
 import type { UpdateStatus } from '@shared/types'
+import { cleanupStagedAppImages, replaceFileAtomically } from './appImageUpdate'
 import {
+  canSelfUpdateAppImage,
   compareVersions,
   isAllowedDownloadUrl,
   parseChecksums,
@@ -25,6 +27,11 @@ const MAX_INSTALLER_BYTES = 300 * 1024 * 1024
 const CHECK_TIMEOUT_MS = 15_000
 const DOWNLOAD_TIMEOUT_MS = 10 * 60 * 1000
 const DOWNLOAD_DIR = 'dockiot-updates'
+const DOWNLOAD_MAX_AGE_MS = 60 * 60 * 1000
+const APPIMAGE_LAUNCHER = '/bin/sh'
+const APPIMAGE_LAUNCHER_FLAG = '-c'
+const APPIMAGE_RELAUNCH_SCRIPT = 'while kill -0 "$1" 2>/dev/null; do sleep 0.2; done; exec "$2"'
+const APPIMAGE_LAUNCHER_NAME = 'dockiot-appimage'
 
 interface UpdateServiceOptions {
   currentVersion: string
@@ -63,10 +70,12 @@ export class UpdateService {
 
   start(): void {
     if (this.started) return
+    this.started = true
+    this.cleanupDownloads()
+    this.cleanupStagedAppImage()
     // Em desenvolvimento não consulta o GitHub sozinho; o botão "Verificar"
     // continua disponível e testes podem usar DOCKIOT_UPDATE_API_URL.
     if (!app.isPackaged && !process.env.DOCKIOT_UPDATE_API_URL) return
-    this.started = true
     this.initialTimer = setTimeout(() => {
       void this.check()
     }, 2500)
@@ -157,18 +166,7 @@ export class UpdateService {
   async install(): Promise<UpdateStatus> {
     if (this.downloading) return this.getStatus()
 
-    if (this.status.phase === UPDATE_PHASE.READY && this.downloadedPath) {
-      const file = this.downloadedPath
-      try {
-        await openInstaller(file)
-        return this.getStatus()
-      } catch (error) {
-        await rm(file, { force: true }).catch(() => undefined)
-        this.downloadedPath = null
-        this.setStatus({ phase: UPDATE_PHASE.ERROR, error: describeUpdateError(error) })
-        return this.getStatus()
-      }
-    }
+    if (this.status.phase === UPDATE_PHASE.READY) return this.retryReady()
 
     if (!this.latest || this.status.phase !== UPDATE_PHASE.AVAILABLE) {
       const checked = await this.check()
@@ -197,14 +195,11 @@ export class UpdateService {
         error: null
       })
       this.options.onLog?.('info', `[update] instalador baixado em ${file}`)
-      try {
-        await openInstaller(file)
-      } catch (error) {
-        await rm(file, { force: true }).catch(() => undefined)
-        this.downloadedPath = null
-        throw error
-      }
+      await this.applyUpdate(file, release.asset)
     } catch (error) {
+      if (this.downloadedPath) {
+        await rm(this.downloadedPath, { force: true }).catch(() => undefined)
+      }
       this.downloadedPath = null
       this.setStatus({ phase: UPDATE_PHASE.ERROR, error: describeUpdateError(error) })
     } finally {
@@ -212,6 +207,142 @@ export class UpdateService {
     }
 
     return this.getStatus()
+  }
+
+  /** Repetição a partir de READY: reaplica o arquivo baixado ou só relança o AppImage. */
+  private async retryReady(): Promise<UpdateStatus> {
+    if (this.downloadedPath && this.latest) {
+      try {
+        await this.applyUpdate(this.downloadedPath, this.latest.asset)
+      } catch (error) {
+        await rm(this.downloadedPath, { force: true }).catch(() => undefined)
+        this.downloadedPath = null
+        this.setStatus({ phase: UPDATE_PHASE.ERROR, error: describeUpdateError(error) })
+      }
+      return this.getStatus()
+    }
+
+    const appImage = this.latest ? this.selfUpdateAppImage(this.latest.asset) : null
+    if (appImage && (await this.relaunchAppImage(appImage))) app.quit()
+    return this.getStatus()
+  }
+
+  private selfUpdateAppImage(asset: UpdateAsset): string | null {
+    const appImage = process.env.APPIMAGE
+    return canSelfUpdateAppImage(process.platform, appImage, asset.name) && appImage
+      ? appImage
+      : null
+  }
+
+  private async applyUpdate(file: string, asset: UpdateAsset): Promise<void> {
+    const appImage = this.selfUpdateAppImage(asset)
+    if (appImage) {
+      await this.replaceAppImage(file, appImage)
+      return
+    }
+    await openInstaller(file)
+  }
+
+  /**
+   * Troca o AppImage em uso por uma cópia nova e relança. O `rename` é atômico
+   * no mesmo diretório; se a troca falhar, o AppImage atual fica intacto e o
+   * erro orienta a baixar manualmente — não há como abrir outra instância
+   * enquanto a atual segura o lock de instância única.
+   */
+  private async replaceAppImage(downloadedFile: string, currentPath: string): Promise<void> {
+    try {
+      await replaceFileAtomically(downloadedFile, currentPath)
+    } catch (error) {
+      throw new Error(
+        `Não foi possível substituir o AppImage em ${currentPath}. Baixe a nova versão em ${this.status.releaseUrl ?? 'GitHub'} e substitua manualmente. (${describeUpdateError(error)})`,
+        { cause: error }
+      )
+    }
+
+    await rm(downloadedFile, { force: true }).catch(() => undefined)
+    this.downloadedPath = null
+    this.setStatus({ phase: UPDATE_PHASE.READY, downloadProgress: 1, error: null })
+
+    if (await this.relaunchAppImage(currentPath)) {
+      app.quit()
+      return
+    }
+    this.setStatus({
+      phase: UPDATE_PHASE.READY,
+      error: 'Nova versão instalada; reabra o DockIoT para usá-la.'
+    })
+  }
+
+  /**
+   * Inicia um shell destacado que espera este processo encerrar (liberando o
+   * lock de instância única) e só então executa o AppImage novo.
+   */
+  private relaunchAppImage(currentPath: string): Promise<boolean> {
+    const child = spawn(
+      APPIMAGE_LAUNCHER,
+      [
+        APPIMAGE_LAUNCHER_FLAG,
+        APPIMAGE_RELAUNCH_SCRIPT,
+        APPIMAGE_LAUNCHER_NAME,
+        String(process.pid),
+        currentPath
+      ],
+      { detached: true, stdio: 'ignore' }
+    )
+
+    return new Promise<boolean>((resolve) => {
+      child.once('error', (error) => {
+        this.options.onLog?.(
+          'warn',
+          `[update] falha ao relançar o AppImage: ${describeUpdateError(error)}`
+        )
+        resolve(false)
+      })
+      child.once('spawn', () => {
+        child.unref()
+        resolve(true)
+      })
+    })
+  }
+
+  /** Remove instaladores antigos e sobras de AppImage sem interferir em downloads recentes. */
+  private cleanupDownloads(): void {
+    if (!app.isPackaged) return
+    const directory = join(app.getPath('temp'), DOWNLOAD_DIR)
+    const cutoff = Date.now() - DOWNLOAD_MAX_AGE_MS
+    void readdir(directory)
+      .then(async (names) => {
+        let removed = 0
+        await Promise.all(
+          names.map(async (name) => {
+            const file = join(directory, name)
+            try {
+              const info = await stat(file)
+              if (!info.isFile() || info.mtimeMs >= cutoff) return
+              await rm(file, { force: true })
+              removed += 1
+            } catch {
+              // arquivo em uso ou já removido por outro processo
+            }
+          })
+        )
+        if (removed > 0) {
+          this.options.onLog?.('info', `[update] ${removed} instalador(es) antigo(s) removido(s)`)
+        }
+      })
+      .catch(() => undefined)
+  }
+
+  private cleanupStagedAppImage(): void {
+    const appImage = process.env.APPIMAGE
+    if (!app.isPackaged || !appImage) return
+    void cleanupStagedAppImages(appImage)
+      .then((removed) => {
+        if (removed > 0) {
+          this.options.onLog?.('info', `[update] ${removed} AppImage(s) temporário(s) removido(s)`)
+        }
+      })
+      .catch(() => undefined)
   }
 
   private async downloadAsset(asset: UpdateAsset, release: ParsedRelease): Promise<string> {

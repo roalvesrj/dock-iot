@@ -2,7 +2,7 @@
 
 Itens identificados nas revisões que **não** foram executados nesta rodada. Cada um traz o motivo e o critério para ser retomado.
 
-Atualizado em 30/11/2026 após o review 0.8.0 (atualizações pelo GitHub).
+Atualizado em 30/11/2026 após o review 0.8.1 (correções de UI, ícones Linux e AppImage).
 
 ## Produto e protocolos
 
@@ -39,8 +39,6 @@ Atualizado em 30/11/2026 após o review 0.8.0 (atualizações pelo GitHub).
 | --- | --- | --- | --- |
 | PEN-15 | Assinatura/notarização dos instaladores | Depende de certificado e infraestrutura do mantenedor; o repositório não tem chave. | Configurar certificado no `electron-builder` e documentar o processo. |
 | PEN-16 | Rodar `verify:packaged` no CI | `verify:a11y`, `verify:windows` e `verify:update` já rodam no job Windows do CI; o smoke do pacote ainda exige baixar o artefato e depende de instalador empacotado. | Adicionar job que baixa o artefato do release job e roda `verify:packaged`. |
-| PEN-17 | Verificar/atualizar os SHA-256 do go2rtc `v1.9.15` contra upstream | O checksum foi conferido no fluxo de download, mas não foi rebaixado/verificado manualmente nesta rodada. | Baixar os três assets oficiais, comparar hashes e atualizar `resources/go2rtc-assets.json` se necessário. |
-| PEN-18 | Revisar licença de `bonjour-service` antes de distribuição pública | Dependência nova de descoberta mDNS; a política de licenças do projeto não foi formalizada. | Conferir licença MIT/ISC e registrar em `docs/` se necessário. |
 | PEN-19 | Resolver advisories moderados da cadeia dev do `electron-builder` | Sem correção não-major; não afetam o runtime empacotado. `npm audit --omit=dev` está limpo. | Reavaliar a cada bump do `electron-builder`; não forçar major sem validação de empacotamento. |
 | PEN-25 | Teste E2E real do download/checksum/instalação | `verify:update` cobre API, dock, modal e acessibilidade, mas o download real de instalador em CI exigiria release de teste e abertura de executável (UAC/SmartScreen). | Publicar uma release de teste e validar download + SHA-256 + abertura em Windows e Linux/WSL, sem automatizar a execução do instalador. |
 | PEN-26 | Acompanhar hosts de CDN do GitHub no update | A allowlist cobre `github.com`, `objects.githubusercontent.com` e `release-assets.githubusercontent.com`; se o GitHub mudar o host de redirecionamento, o download falha fechado. | Monitorar falhas de update nas primeiras releases e ajustar a allowlist com validação de host final. |
@@ -49,6 +47,19 @@ Atualizado em 30/11/2026 após o review 0.8.0 (atualizações pelo GitHub).
 
 - Os itens P0/P1 do review 0.4.0 foram corrigidos e cobertos por testes; consulte `docs/CODE_REVIEW_0.4.0.md` para o histórico.
 - Nenhum item acima bloqueia o uso local atual; PEN-01/PEN-02 são os únicos que impedem comunicar “suporte completo” a Smart TVs de outras marcas.
+
+## Review 0.8.1 — resolvidos
+
+- **PEN-17 (checksums do go2rtc):** `go2rtc_win64.zip`, `go2rtc_linux_amd64` e `go2rtc_mac_arm64.zip` do `v1.9.15` reconferidos contra o upstream; todos batem.
+- **PEN-18 (licença do `bonjour-service`):** MIT (1.4.4), registrada em `docs/THIRD_PARTY.md`.
+- **AppImage self-update:** agora substitui o arquivo em uso via `rename` atômico e relança; antes rodava a cópia do temp.
+- **Limpeza de temp:** instaladores antigos de `%TEMP%/dockiot-updates` são removidos na inicialização.
+- **Release sem instalador universal:** o workflow publica apenas `x64`/`arm64`.
+
+## Review 0.8.1 — mantidos
+
+- **PEN-16:** `verify:packaged` continua manual.
+- **PEN-25/PEN-26:** E2E real de download e monitoramento do CDN do GitHub seguem como itens externos/monitoramento.
 
 ## Review 0.7.1 — aceitos/deferidos
 

@@ -38,6 +38,19 @@ await sharp(svgBuffer).resize(1024, 1024).png().toFile(join(buildDir, 'icon.png'
 await sharp(svgBuffer).resize(512, 512).png().toFile(join(resourcesDir, 'icon.png'))
 await sharp(svgBuffer).resize(64, 64).png().toFile(join(buildDir, 'tray.png'))
 
+// electron-builder instala os tamanhos de uma pasta de ícones. Com um único PNG
+// ele instala só aquele tamanho, e a barra de tarefas do Linux pode cair no
+// ícone genérico; por isso geramos o conjunto completo.
+const iconSetDir = join(buildDir, 'icons')
+rmSync(iconSetDir, { recursive: true, force: true })
+mkdirSync(iconSetDir, { recursive: true })
+for (const size of [16, 24, 32, 48, 64, 128, 256, 512, 1024]) {
+  await sharp(svgBuffer)
+    .resize(size, size)
+    .png()
+    .toFile(join(iconSetDir, `${size}x${size}.png`))
+}
+
 const icoSizes = [16, 24, 32, 48, 64, 128, 256]
 const tempPaths = []
 

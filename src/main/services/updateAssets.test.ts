@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  canSelfUpdateAppImage,
   compareVersions,
   parseChecksums,
   parseReleasePayload,
@@ -65,6 +66,21 @@ describe('seleção de instalador', () => {
         asset('DockIoT-1.0.0-i386.deb')
       ])?.name
     ).toBe('DockIoT-1.0.0-i386.deb')
+  })
+})
+
+describe('atualização do AppImage', () => {
+  it('só substitui o AppImage quando rodando de AppImage no Linux', () => {
+    expect(
+      canSelfUpdateAppImage('linux', '/home/u/DockIoT.AppImage', 'DockIoT-1.0.0-x86_64.AppImage')
+    ).toBe(true)
+    expect(canSelfUpdateAppImage('linux', undefined, 'DockIoT-1.0.0-x86_64.AppImage')).toBe(false)
+    expect(
+      canSelfUpdateAppImage('linux', '/home/u/DockIoT.AppImage', 'DockIoT-1.0.0-amd64.deb')
+    ).toBe(false)
+    expect(
+      canSelfUpdateAppImage('win32', '/home/u/DockIoT.AppImage', 'DockIoT-1.0.0.AppImage')
+    ).toBe(false)
   })
 })
 
