@@ -10,6 +10,7 @@ Thumbs.db
 resources/bin/*
 !resources/bin/.gitkeep
 .tmp/
+RELEASE_BODY.md
 docs/screenshots/*.tmp.png
 .claude/
 __pycache__/

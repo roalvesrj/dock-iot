@@ -14,9 +14,17 @@ const root = process.cwd()
 const release = join(root, 'release')
 const linux = join(release, 'linux')
 
-const windowsPatterns = [/^DockIoT-.*-setup\.exe$/, /^DockIoT-.*-setup\.exe\.blockmap$/]
-const linuxPatterns = [/^DockIoT-.*\.(AppImage|deb)$/]
-const hashPatterns = [/^SHA256SUMS-.*\.txt$/]
+const windowsPatterns = [
+  /^DockIoT-.*-setup\.exe$/,
+  /^DockIoT-.*-setup\.exe\.blockmap$/,
+  /^latest.*\.yml$/
+]
+const linuxPatterns = [
+  /^DockIoT-.*\.(AppImage|deb)$/,
+  /^DockIoT-.*\.(AppImage|deb)\.blockmap$/,
+  /^latest.*\.yml$/
+]
+const hashPatterns = [/^SHA256SUMS.*\.txt$/]
 
 function clean(directory, patterns) {
   if (!existsSync(directory)) return 0
@@ -34,7 +42,10 @@ if (target === 'win' || target === 'all') {
   removed += clean(release, [...windowsPatterns, ...hashPatterns])
 }
 if (target === 'linux' || target === 'all') {
-  removed += clean(linux, linuxPatterns)
+  // `dist:linux` nativo (CI) grava em `release/`; o fluxo WSL grava em
+  // `release/linux`. Limpe os dois para não acumular versões.
+  removed += clean(linux, [...linuxPatterns, ...hashPatterns])
+  removed += clean(release, [...linuxPatterns, ...hashPatterns])
 }
 
 console.log(

@@ -27,6 +27,7 @@ import type {
   TuyaCloudStatus,
   TuyaLanDevice,
   TuyaSyncResult,
+  UpdateStatus,
   VideoEngineStatus
 } from './types'
 
@@ -61,6 +62,7 @@ export interface NavigatePayload {
   tab: 'devices' | 'integrations' | 'discovery' | 'preferences' | 'about'
   category?: DeviceCategory
   deviceId?: string
+  update?: boolean
 }
 
 export type Unsubscribe = () => void
@@ -155,6 +157,13 @@ export interface DockiotApi {
     navigate: (payload: NavigatePayload) => Promise<void>
     onNavigate: (listener: (payload: NavigatePayload) => void) => Unsubscribe
     onChanged: (listener: (settings: AppSettings) => void) => Unsubscribe
+  }
+  updates: {
+    status: () => Promise<UpdateStatus>
+    check: () => Promise<UpdateStatus>
+    install: () => Promise<UpdateStatus>
+    open: () => Promise<void>
+    onStatus: (listener: (status: UpdateStatus) => void) => Unsubscribe
   }
   engine: {
     status: () => Promise<VideoEngineStatus>

@@ -1,14 +1,15 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, shallowRef, useTemplateRef } from 'vue'
-import { ChevronUp, Settings2, X } from '@lucide/vue'
+import { ChevronUp, Download, Settings2, X } from '@lucide/vue'
 import type {
   AppSettings,
   Bootstrap,
   CameraEventPayload,
   Device,
-  DeviceCategory
+  DeviceCategory,
+  UpdateStatus
 } from '@shared/types'
-import { CATEGORY_ORDER } from '@shared/constants'
+import { CATEGORY_ORDER, UPDATE_PHASE } from '@shared/constants'
 import { playEventSound, primeAudio } from '../utils/sound'
 import AppLogo from '../components/AppLogo.vue'
 import StatusDot from '../components/StatusDot.vue'
@@ -18,6 +19,7 @@ const props = defineProps<{ bootstrap: Bootstrap }>()
 
 const devices = shallowRef<Device[]>([...props.bootstrap.devices])
 const settings = shallowRef<AppSettings>(props.bootstrap.settings)
+const update = shallowRef<UpdateStatus>(props.bootstrap.update)
 const openIds = shallowRef<string[]>([...props.bootstrap.openDeviceIds])
 const motionIds = shallowRef<string[]>([])
 const busy = shallowRef<DeviceCategory | null>(null)
@@ -42,6 +44,7 @@ const pendingCount = computed(
 const allDemo = computed(
   () => devices.value.length > 0 && devices.value.every((device) => device.isDemo)
 )
+const hasUpdate = computed(() => update.value.phase === UPDATE_PHASE.AVAILABLE)
 const openDevices = computed(() =>
   devices.value.filter((device) => openIds.value.includes(device.id))
 )
@@ -138,6 +141,10 @@ function openSettings(): void {
   void window.dockiot.settings.open()
 }
 
+function openUpdate(): void {
+  void window.dockiot.updates.open()
+}
+
 function hideDock(): void {
   void window.dockiot.dock.hide()
 }
@@ -184,6 +191,9 @@ onMounted(() => {
     }),
     window.dockiot.settings.onChanged((next) => {
       settings.value = next
+    }),
+    window.dockiot.updates.onStatus((next) => {
+      update.value = next
     })
   )
 
@@ -253,6 +263,18 @@ onBeforeUnmount(() => {
         >
           <X :size="10" :stroke-width="2.3" />
           <span class="mono">{{ openDevices.length }}</span>
+        </button>
+
+        <button
+          v-if="hasUpdate"
+          type="button"
+          class="update-pill no-drag"
+          :title="`Atualização disponível: v${update.latestVersion}`"
+          :aria-label="`Atualização disponível: versão ${update.latestVersion}. Ver novidades`"
+          @click.stop="openUpdate"
+        >
+          <Download :size="11" :stroke-width="2.1" />
+          <span class="mono">v{{ update.latestVersion }}</span>
         </button>
 
         <button
@@ -416,6 +438,40 @@ onBeforeUnmount(() => {
 
 .hide-btn:hover {
   opacity: 1;
+}
+
+.update-pill {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 8px;
+  margin-right: 2px;
+  border: 1px solid var(--d-accent-line);
+  border-radius: 8px;
+  background: var(--d-accent-soft);
+  color: var(--d-accent-strong);
+  font-size: 9.5px;
+  font-weight: 650;
+  cursor: pointer;
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease,
+    transform 120ms ease;
+}
+
+.update-pill:hover {
+  background: color-mix(in srgb, var(--d-accent) 20%, transparent);
+  border-color: var(--d-accent);
+}
+
+.update-pill:active {
+  transform: scale(0.96);
+}
+
+.update-pill:focus-visible {
+  outline: 2px solid var(--d-accent);
+  outline-offset: 2px;
 }
 
 .collapse-pill {

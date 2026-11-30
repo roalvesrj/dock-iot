@@ -46,6 +46,12 @@ for part in "${PATH_PARTS[@]}"; do
 done
 export PATH="$CLEAN_PATH"
 
+# WSLg expõe o display em /tmp/.X11-unix/X0, mas o DISPLAY não chega no shell
+# não interativo. Sem isso, verify:events/verify:update falham no WSL.
+if [ -z "${DISPLAY:-}" ] && [ -S /tmp/.X11-unix/X0 ]; then
+  export DISPLAY=:0
+fi
+
 command -v node >/dev/null 2>&1 || fail "Node.js não encontrado no Linux. Instale Node 22.13+ (nvm recomendado)."
 command -v npm >/dev/null 2>&1 || fail "npm não encontrado no Linux."
 command -v rsync >/dev/null 2>&1 || fail "rsync não encontrado. Instale com: sudo apt install rsync"
@@ -70,6 +76,7 @@ rsync -a --delete \
   --exclude .tmp \
   --exclude .git \
   --exclude .agents \
+  --exclude .claude \
   --exclude .opencode \
   --exclude 'docs/screenshots' \
   --exclude 'resources/bin' \
@@ -123,6 +130,9 @@ run_package() {
 run_verify() {
   log "Verificação GUI/headless (verify:events)..."
   npm run verify:events
+
+  log "Verificação GUI/headless (verify:update)..."
+  npm run verify:update
 }
 
 run_packaged_verify() {

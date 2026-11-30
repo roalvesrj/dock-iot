@@ -30,7 +30,7 @@ npm run verify:linux
 ```
 
 - `test:linux` sincroniza o projeto para `~/.cache/dockiot-linux`, instala dependências com Node 24 do nvm e roda testes + build no Linux.
-- `verify:linux` roda também o `verify:events` com GUI/headless no WSLg.
+- `verify:linux` roda também `verify:events` e `verify:update` com GUI/headless no WSLg.
 - **Não gere AppImage/DEB antes desta etapa.** Se o WSL não tiver Node/rsync/display, ajuste o ambiente e registre a evidência; não pule.
 
 ## 4. Empacotar
@@ -64,6 +64,12 @@ O segundo comando rebuilda e testa o pacote Linux dentro do WSL.
 Get-FileHash release\*.exe -Algorithm SHA256
 Get-FileHash release\linux\*.AppImage,release\linux\*.deb -Algorithm SHA256
 ```
+
+## 6.1 GitHub Actions
+
+- `.github/workflows/ci.yml` roda em **todos os branches** e PRs: `npm run check` + `npm run build` em Ubuntu e Windows, auditoria de produção e, no Windows, `verify:a11y`, `verify:windows` e `verify:update`.
+- `.github/workflows/release.yml` roda ao fazer **push na `main`**: empacota Windows x64/arm64 e Linux AppImage/DEB, baixa os artefatos, gera `SHA256SUMS.txt` e publica a release `v<versão>` com as notas do `CHANGELOG.md`.
+- Se a tag da versão já existir, a publicação é ignorada; bump de versão é obrigatório para uma nova release.
 
 ## 7. Gate de publicação
 

@@ -8,6 +8,8 @@
 > **Status em 0.4.0:** os itens P0–P3 desta revisão foram aplicados, exceto a divisão estrutural dos arquivos grandes (ARCH-01), que segue como refatoração de acompanhamento. A revisão corrente está em `docs/CODE_REVIEW_0.4.0.md` e as pendências não executáveis em `PENDENCIAS.md`.
 >
 > **Status em 0.7.1:** os P1/P2/P3 do review corrente foram tratados em `docs/CODE_REVIEW_0.7.1.md`; os itens externos/estruturais aceitos estão em `PENDENCIAS.md`.
+>
+> **Status em 0.8.0:** a feature de atualização pelo GitHub foi revisada em `docs/CODE_REVIEW_0.8.0.md`; P1 corrigidos, P2 de download real/CDN aceitos em `PENDENCIAS.md` (PEN-25/PEN-26) e assinatura segue em PEN-15.
 
 ---
 

@@ -24,6 +24,7 @@ import type {
   TuyaCloudStatus,
   TuyaLanDevice,
   TuyaSyncResult,
+  UpdateStatus,
   VideoEngineStatus
 } from '@shared/types'
 
@@ -130,6 +131,13 @@ const api: DockiotApi = {
     navigate: (payload) => invoke<void>('settings:navigate', payload),
     onNavigate: (listener) => subscribe(IPC_CHANNEL.SETTINGS_NAVIGATE, listener),
     onChanged: (listener) => subscribe(IPC_CHANNEL.SETTINGS_CHANGED, listener)
+  },
+  updates: {
+    status: () => invoke<UpdateStatus>('updates:status'),
+    check: () => invoke<UpdateStatus>('updates:check'),
+    install: () => invoke<UpdateStatus>('updates:install'),
+    open: () => invoke<void>('updates:open'),
+    onStatus: (listener) => subscribe<UpdateStatus>(IPC_CHANNEL.UPDATE_STATUS, listener)
   },
   engine: {
     status: () => invoke<VideoEngineStatus>('engine:status'),

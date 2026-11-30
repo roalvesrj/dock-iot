@@ -2,6 +2,22 @@
 
 Todas as mudanças relevantes deste projeto são registradas aqui.
 
+## [0.8.0] — 2026-11-30
+
+### Novidades
+
+- **Atualizações pelo GitHub**: o app verifica a release mais recente conforme o SO/arquitetura, destaca uma nova versão no dock e mostra as novidades no Sobre.
+- O modal de atualização exibe notas da release, versão atual/nova, tamanho do instalador e progresso do download; o botão baixa e abre o instalador automaticamente.
+- Downloads usam HTTPS, allowlist de hosts do GitHub, limite de tamanho e validação SHA-256 obrigatória por `SHA256SUMS.txt`.
+- CI agora roda em todos os branches (Linux + Windows), com auditoria, acessibilidade e regressão de janelas.
+- Workflow de release publica Windows x64/arm64, AppImage e DEB ao fazer push na `main`, com notas do `CHANGELOG.md` e checksums.
+
+### Qualidade
+
+- Novos testes de comparação de versão, seleção de instalador por SO/arquitetura, parsing de release e checksums.
+- `verify:update` valida dock, modal, notas, Sobre e acessibilidade do fluxo.
+- Validação Linux/WSL: testes, `verify:events`, `verify:update`, AppImage/DEB e smoke test do pacote.
+
 ## [0.7.1] — 2026-11-30
 
 ### Correções

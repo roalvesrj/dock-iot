@@ -1,6 +1,6 @@
 {
   "name": "dockiot",
-  "version": "0.7.1",
+  "version": "0.8.0",
   "description": "Dock local para dispositivos IoT — câmeras, sensores, luzes, clima e rede.",
   "main": "./out/main/index.js",
   "author": {
@@ -41,6 +41,7 @@
     "verify:packaged": "node scripts/verify-packaged.mjs",
     "verify:a11y": "node scripts/verify-a11y.mjs",
     "verify:roku": "node scripts/verify-roku.mjs",
+    "verify:update": "node scripts/verify-update.mjs",
     "dist": "npm run release:clean && npm run build && electron-builder",
     "dist:win": "npm run release:clean:win && npm run build && electron-builder --win",
     "dist:mac": "npm run build && electron-builder --mac",

@@ -27,6 +27,7 @@ import type {
   StreamSession,
   TestConnectionResult,
   TuyaLanDevice,
+  UpdateStatus,
   VideoEngineStatus,
   WindowRole
 } from '@shared/types'
@@ -73,6 +74,7 @@ import { resolveOnvifProfiles } from './services/onvif/client'
 import { RokuService } from './services/roku'
 import { SmartTvDiscoveryService } from './services/smartTvDiscovery'
 import { StarlinkService, STARLINK_GRPC_PORT } from './services/starlink'
+import { UpdateService } from './services/updateService'
 import { WindowManager } from './windows'
 
 interface RuntimeOptions {
@@ -124,6 +126,7 @@ export class DockiotRuntime {
   readonly smartTv: SmartTvDiscoveryService
   readonly starlink: StarlinkService
   readonly apiIntegration: ApiIntegrationService
+  readonly updates: UpdateService
   readonly windows: WindowManager
 
   constructor(private readonly options: RuntimeOptions) {
@@ -241,6 +244,17 @@ export class DockiotRuntime {
       appVersion: this.options.version
     })
 
+    this.updates = new UpdateService({
+      currentVersion: this.options.version,
+      apiUrl: process.env.DOCKIOT_UPDATE_API_URL,
+      onStatus: (status) =>
+        this.windows?.broadcastToRoles(IPC_CHANNEL.UPDATE_STATUS, status, [
+          WINDOW_ROLE.DOCK,
+          WINDOW_ROLE.SETTINGS
+        ]),
+      onLog: (level, message) => this.logger[level](message)
+    })
+
     this.windows = new WindowManager({
       preloadPath: options.preloadPath,
       iconPath: options.iconPath,
@@ -272,6 +286,7 @@ export class DockiotRuntime {
     this.roku.start()
     this.starlink.start()
     this.apiIntegration.start()
+    this.updates.start()
 
     if (this.settings.restoreOpenWindows) this.restoreOpenWindows()
   }
@@ -409,6 +424,22 @@ export class DockiotRuntime {
     return this.engine.getStatus()
   }
 
+  getUpdateStatus(): UpdateStatus {
+    return this.updates.getStatus()
+  }
+
+  checkUpdates(): Promise<UpdateStatus> {
+    return this.updates.check()
+  }
+
+  installUpdate(): Promise<UpdateStatus> {
+    return this.updates.install()
+  }
+
+  openUpdates(): void {
+    this.windows.openSettings({ tab: 'about', update: true })
+  }
+
   getDiscoveryState(): DiscoveryState {
     return this.discovery.getState()
   }
@@ -439,6 +470,7 @@ export class DockiotRuntime {
       settings: this.getSettings(),
       engine: this.engine.getStatus(),
       shortcut: this.getShortcutState(),
+      update: this.updates.getStatus(),
       version: this.options.version,
       platform: process.platform,
       arch: process.arch,
@@ -1278,6 +1310,7 @@ export class DockiotRuntime {
     this.roku.stop()
     this.starlink.stop()
     this.apiIntegration.stop()
+    this.updates.stop()
     globalShortcut.unregisterAll()
     this.engine.stop()
     closeDatabase()

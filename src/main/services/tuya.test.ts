@@ -18,6 +18,7 @@ import { isPrivateHost } from './tuyaNet'
 vi.mock('electron', () => ({
   safeStorage: {
     isEncryptionAvailable: () => true,
+    getSelectedStorageBackend: () => 'gnome_libsecret',
     encryptString: (value: string) => Buffer.from(value, 'utf8'),
     decryptString: (buffer: Buffer) => buffer.toString('utf8')
   }
