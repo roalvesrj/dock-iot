@@ -286,6 +286,7 @@ watch(
 watch([url, authType, authHeader, username], () => {
   // Invalida um preview em voo quando o alvo/autenticação muda.
   requestVersion += 1
+  preview.value = null
 })
 
 function defaultFormat(field: ApiFieldPreview): ApiFieldFormat {

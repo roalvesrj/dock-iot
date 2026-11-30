@@ -202,6 +202,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="settings-window">
+    <a class="skip-link" href="#settings-main">Pular para o conteúdo</a>
     <header class="titlebar drag-region">
       <div class="title-brand">
         <AppLogo :size="21" />
@@ -260,7 +261,7 @@ onBeforeUnmount(() => {
         </div>
       </aside>
 
-      <main class="main">
+      <main id="settings-main" class="main" tabindex="-1">
         <header class="page-head">
           <div>
             <h1 class="page-title">{{ pageCopy.title }}</h1>
@@ -316,6 +317,28 @@ onBeforeUnmount(() => {
   flex-direction: column;
   background: var(--d-bg);
   color: var(--d-text);
+}
+
+.skip-link {
+  position: absolute;
+  top: -40px;
+  left: 12px;
+  z-index: 60;
+  padding: 6px 10px;
+  border-radius: var(--d-radius-sm);
+  background: var(--d-accent);
+  color: var(--d-bg);
+  font-size: 12px;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.skip-link:focus-visible {
+  top: 8px;
+}
+
+.main:focus-visible {
+  outline: none;
 }
 
 .titlebar {

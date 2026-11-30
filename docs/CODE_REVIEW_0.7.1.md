@@ -7,9 +7,9 @@
 
 ## Veredito
 
-Base de segurança sólida, sem P0. Há 3 P1 que precisam ser corrigidos antes de ampliar a distribuição, além de P2 funcionais/de acessibilidade e P3 de dívida técnica.
+Base de segurança sólida, sem P0. Os 3 P1 foram corrigidos e verificados; os P2 funcionais/de acessibilidade e os P3 de dívida técnica foram tratados, com os itens estruturais/externos explicitamente aceitos em `PENDENCIAS.md`.
 
-## P1 — corrigir antes do merge
+## P1 — corrigidos
 
 - [x] **P1-01 — Tokens em query string de `streamUrl`/`snapshotUrl` chegam ao renderer.**
   - Correção aplicada: `redactStreamUrl` remove parâmetros sensíveis, `toPublicDevice` não usa mais fallback bruto e `preserveRedactedUrl` mantém a URL real no main quando o formulário devolve a versão redigida.
@@ -61,8 +61,10 @@ Base de segurança sólida, sem P0. Há 3 P1 que precisam ser corrigidos antes d
 
 ## Evidências executadas
 
-- `npm run check`: passou (96 testes), com 40 warnings de lint.
+- `npm run check`: passou com **108 testes em 17 arquivos**, lint com `--max-warnings=0` e formatação Prettier.
 - `npm run build`: passou.
-- `npm run verify:a11y`: passou sem violações sérias/críticas nas telas auditadas; janela de câmera e diálogos não são auditados.
-- `npm run verify:windows`: passou.
-- `npm audit --omit=dev`: 0 vulnerabilidades; auditoria completa: 6 moderadas de dev.
+- `npm run verify:a11y`: passou sem violações sérias/críticas em dock, 5 abas de settings, API, Starlink, mídia e **câmera**; diálogos/formulários ainda não são auditados automaticamente.
+- `npm run verify:windows`: passou (dock, labels, maximizar/restaurar, fullscreen/Esc, reabertura, pin e tamanhos).
+- `npm run verify:events`: passou (borda, pílula, categoria, hold, som e notificação).
+- `npm run verify:stream`: passou (WebRTC H.264, snapshot, áudio indisponível e force H.264 + Opus).
+- `npm audit --omit=dev`: 0 vulnerabilidades; auditoria completa: 6 moderadas de dev (`electron-builder`/`minimatch`, sem correção não-major).

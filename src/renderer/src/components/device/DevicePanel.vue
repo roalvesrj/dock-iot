@@ -75,7 +75,7 @@ const SECONDARY_METRICS = new Set([
 const values = computed(() => props.device.telemetry?.values ?? {})
 const keys = computed(() => Object.keys(values.value))
 const isSensor = computed(() => props.device.category === DEVICE_CATEGORY.SENSOR)
-const isTuya = computed(() => props.device.sourceType === 'tuya')
+const isTuya = computed(() => props.device.sourceType === SOURCE_TYPE.TUYA)
 const isLighting = computed(() => props.device.category === DEVICE_CATEGORY.LIGHTING)
 
 const temperatureValue = computed(() =>

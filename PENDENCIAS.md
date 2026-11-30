@@ -47,3 +47,11 @@ Atualizado em 25/11/2026 após a aba Integrações (Tuya + APIs).
 
 - Os itens P0/P1 do review 0.4.0 foram corrigidos e cobertos por testes; consulte `docs/CODE_REVIEW_0.4.0.md` para o histórico.
 - Nenhum item acima bloqueia o uso local atual; PEN-01/PEN-02 são os únicos que impedem comunicar “suporte completo” a Smart TVs de outras marcas.
+
+## Review 0.7.1 — aceitos/deferidos
+
+- **PEN-22 (DNS rebinding em API HTTP):** aceito e documentado. Mitigação completa exige cliente HTTP com IP pinado/SNI; o fetch atual resolve o DNS novamente.
+- **PEN-15 (assinatura/notarização):** depende de certificado e infraestrutura do mantenedor; CI agora executa `verify:a11y` e `verify:windows`, mas não assina o instalador.
+- **PEN-10 (arquivos grandes):** a revisão 0.7.1 extraiu `clampSettings`, `readBodyLimited` e `windowScope`, mas `runtime.ts`, `windows.ts`, `DeviceView.vue` e os diálogos grandes continuam no backlog.
+- **Câmeras Tuya:** reprodução local não suportada; agora a edição de nome/local/categoria é salva e a janela explica a limitação.
+- **Skip link/foco de aba:** melhoria incremental de acessibilidade no backlog (P3-05 do review 0.7.1).

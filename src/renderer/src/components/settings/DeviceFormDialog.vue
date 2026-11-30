@@ -97,7 +97,9 @@ const networkTypeItems = [
 
 const portPlaceholder = computed(() => {
   if (isStarlink.value) return String(STARLINK_GRPC_PORT)
-  return isMedia.value ? String(SMART_TV_PORTS[form.sourceType as SmartTvProvider] ?? 8060) : '80'
+  return isMedia.value
+    ? String(SMART_TV_PORTS[form.sourceType as SmartTvProvider] ?? SMART_TV_PORTS.roku)
+    : '80'
 })
 
 const streamPlaceholder = computed(() =>
@@ -176,7 +178,7 @@ function resetForm(): void {
   form.streamUrl = ''
   form.snapshotUrl = ''
   form.host = ''
-  form.port = category === DEVICE_CATEGORY.MEDIA ? '8060' : ''
+  form.port = category === DEVICE_CATEGORY.MEDIA ? String(SMART_TV_PORTS.roku) : ''
   form.username = ''
   form.password = ''
   form.clearPassword = false
@@ -369,7 +371,7 @@ async function testConnection(): Promise<void> {
       }
       const result = await window.dockiot.roku.probe({
         host,
-        port: form.port.trim() ? Number(form.port) : 8060
+        port: form.port.trim() ? Number(form.port) : SMART_TV_PORTS.roku
       })
       push(result.message, result.ok ? 'success' : 'error')
       return

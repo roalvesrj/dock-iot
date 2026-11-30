@@ -110,6 +110,7 @@ async function update(patch: Partial<AppSettings>): Promise<void> {
   try {
     latestSettings.value = await window.dockiot.settings.update(patch)
   } catch (error) {
+    latestSettings.value = props.settings
     push(error instanceof Error ? error.message : 'Não foi possível salvar a preferência', 'error')
   }
 }
