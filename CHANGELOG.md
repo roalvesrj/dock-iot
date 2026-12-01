@@ -2,6 +2,17 @@
 
 Todas as mudanças relevantes deste projeto são registradas aqui.
 
+## [0.9.0] — 2026-12-01
+
+### Documentação
+
+- README reescrito e separado por idioma: `README.md` em inglês (base) e `README.pt-BR.md` em português, com instalação, execução, configuração, scripts e release.
+- Opções de nome movidas para `NAME_OPTIONS.md` (arquivo aberto, em inglês), com o produto definido como **Dock IoT** e o identificador `dockiot`.
+
+### Internacionalização
+
+- A dock e os textos de boot agora seguem o locale do sistema (`en`/`pt-BR`), com override `DOCKIOT_LOCALE`; o `<html lang>` acompanha. Configurações e janelas de dispositivo seguem em pt-BR (PEN-27).
+
 ## [0.8.1] — 2026-11-30
 
 ### Correções

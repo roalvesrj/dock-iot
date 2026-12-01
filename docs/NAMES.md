@@ -1,5 +1,7 @@
 # Nomes
 
+> **Versão aberta em inglês:** [`NAME_OPTIONS.md`](../NAME_OPTIONS.md). O produto é **Dock IoT**; este documento mantém o detalhamento em português.
+
 O nome de trabalho é **DockIoT**. Ele é descritivo — “dock de IoT” — e funciona bem como identificador técnico, mas tem dois problemas de produto:
 
 1. é genérico e difícil de proteger como marca;

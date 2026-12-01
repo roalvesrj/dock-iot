@@ -2,7 +2,7 @@
 
 Itens identificados nas revisões que **não** foram executados nesta rodada. Cada um traz o motivo e o critério para ser retomado.
 
-Atualizado em 30/11/2026 após o review 0.8.1 (correções de UI, ícones Linux e AppImage).
+Atualizado em 01/12/2026 após README bilíngue e i18n da dock.
 
 ## Produto e protocolos
 
@@ -32,6 +32,7 @@ Atualizado em 30/11/2026 após o review 0.8.1 (correções de UI, ícones Linux 
 | PEN-12 | Fixtures/demos de mídia e Starlink para screenshots | O `verify:a11y` agora cria fixtures temporárias, mas o app não tem demos permanentes dessas categorias. | Adicionar variantes de demonstração sem poluir o primeiro uso (flag de ambiente ou tela de demonstração). |
 | PEN-13 | Cobertura de componentes Vue (`MediaPanel`, `StarlinkPanel`, `DiscoveryPanel`) | O projeto não usa `@vue/test-utils`; a cobertura atual é de parsers/serviços e axe nas janelas reais. | Introduzir `@vue/test-utils` + Vitest e testar estados offline/limited/sem histórico. |
 | PEN-14 | Teste automatizado dos timers do SSDP e do cancelamento de scan | Exigiria rede/multicast controlados no CI. | Criar teste com socket mockado ou um `verify:discovery` local. |
+| PEN-27 | Localizar Configurações e janelas de dispositivo (en/pt-BR) | A dock e o boot já seguem o locale do SO; as telas internas ainda estão em pt-BR. | Migrar tela por tela para `src/renderer/src/i18n`, com testes e `verify:a11y` no idioma ativo. |
 
 ## Release e infraestrutura
 

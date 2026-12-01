@@ -472,6 +472,7 @@ export class DockiotRuntime {
       shortcut: this.getShortcutState(),
       update: this.updates.getStatus(),
       version: this.options.version,
+      locale: process.env.DOCKIOT_LOCALE ?? app.getSystemLocale(),
       platform: process.platform,
       arch: process.arch,
       paths: this.getPaths(),

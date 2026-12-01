@@ -7,7 +7,8 @@ Estas instruções valem para todo o repositório. Leia antes de alterar código
 - **Produto:** dock flutuante para dispositivos IoT locais (câmeras, sensores, luzes, clima e rede).
 - **Stack:** Electron 45, Vue 3 (`<script setup lang="ts">`), Vuetify 3, TypeScript 5.9, Vite/electron-vite, Vitest, SQLite (`node:sqlite`), Playwright para smoke tests.
 - **Processos:** `src/main` (Node/Electron), `src/preload` (ponte tipada), `src/renderer` (UI), `src/shared` (tipos/contratos).
-- **Idioma:** UI, mensagens de erro, documentação e comentários em **português**. Identificadores de código em inglês.
+- **Idioma:** a UI é **localizada** (`en` é a base; `pt-BR` é a versão localizada) e segue o locale do SO, com override `DOCKIOT_LOCALE`. Documentação publicada: `README.md` em inglês (base) e `README.pt-BR.md` em português. Documentos internos (`docs/`, `AGENTS.md`, `PENDENCIAS.md`), mensagens de erro do main e comentários em **português**. Identificadores de código em inglês.
+- **i18n:** textos visíveis da dock/boot devem passar por `src/renderer/src/i18n` (sem string hardcoded); `aria-label`/`title` também são localizados. Telas ainda não migradas estão em PEN-27.
 - **Branch de trabalho:** `dev`. Não faça push sem pedido explícito.
 
 ## 2. Portão de qualidade antes de commit

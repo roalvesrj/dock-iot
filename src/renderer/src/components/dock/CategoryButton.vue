@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { DeviceCategory } from '@shared/types'
-import { CATEGORY_ICONS, categoryLabel } from '../../utils/device'
+import { dockMessages, type AppLocale } from '../../i18n'
+import { CATEGORY_ICONS } from '../../utils/device'
 
 const props = defineProps<{
   category: DeviceCategory
+  locale: AppLocale
   active: boolean
   count: number
   offline: boolean
@@ -24,23 +26,17 @@ const ACCENTS: Record<DeviceCategory, string> = {
 }
 
 const icon = computed(() => CATEGORY_ICONS[props.category])
-const label = computed(() => categoryLabel(props.category))
+const messages = computed(() => dockMessages(props.locale))
+const label = computed(() => messages.value.categories[props.category].plural)
 const accent = computed(() => ACCENTS[props.category])
 
 const accessibleLabel = computed(() =>
-  props.showLabel
-    ? undefined
-    : `Abrir ${label.value} (${props.count} ${props.count === 1 ? 'dispositivo' : 'dispositivos'})`
+  props.showLabel ? undefined : messages.value.categoryAria(props.category, props.count)
 )
 
-const titleText = computed(() => {
-  const parts = [
-    `${label.value} · ${props.count} ${props.count === 1 ? 'dispositivo' : 'dispositivos'}`
-  ]
-  if (props.active) parts.push('janelas abertas')
-  if (props.offline) parts.push('há dispositivos offline')
-  return parts.join(' · ')
-})
+const titleText = computed(() =>
+  messages.value.categoryTitle(props.category, props.count, props.active, props.offline)
+)
 </script>
 
 <template>
@@ -56,7 +52,7 @@ const titleText = computed(() => {
   >
     <span class="cat-tile">
       <component :is="icon" :size="16" :stroke-width="1.9" aria-hidden="true" />
-      <span v-if="offline" class="cat-offline" title="Há dispositivos offline" />
+      <span v-if="offline" class="cat-offline" :title="messages.offlineShort" />
       <span v-if="count > 0" class="cat-count mono">{{ count }}</span>
     </span>
     <span v-if="showLabel" class="cat-label">{{ label }}</span>

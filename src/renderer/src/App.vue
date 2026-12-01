@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, shallowRef } from 'vue'
+import { computed, onBeforeUnmount, onMounted, shallowRef } from 'vue'
 import { useTheme } from 'vuetify'
 import type { Bootstrap, ThemeName, WindowRole } from '@shared/types'
 import AppLogo from './components/AppLogo.vue'
 import ToastStack from './components/ToastStack.vue'
+import { bootMessages, normalizeLocale } from './i18n'
 import DockView from './views/DockView.vue'
 import DeviceView from './views/DeviceView.vue'
 import SettingsView from './views/SettingsView.vue'
@@ -13,6 +14,9 @@ const failure = shallowRef<string | null>(null)
 const role = shallowRef<WindowRole>('dock')
 const unsubscribers: Array<() => void> = []
 const vuetifyTheme = useTheme()
+const boot = computed(() =>
+  bootMessages(normalizeLocale(bootstrap.value?.locale ?? navigator.language))
+)
 
 function applyTheme(targetRole: WindowRole, themeName: ThemeName): void {
   document.documentElement.dataset.theme = themeName
@@ -25,6 +29,7 @@ onMounted(async () => {
     const data = await window.dockiot.bootstrap()
     bootstrap.value = data
     role.value = data.role
+    document.documentElement.lang = normalizeLocale(data.locale)
     applyTheme(data.role, data.settings.theme)
     unsubscribers.push(
       window.dockiot.settings.onChanged((settings) => {
@@ -32,7 +37,10 @@ onMounted(async () => {
       })
     )
   } catch (error) {
-    failure.value = error instanceof Error ? error.message : 'Não foi possível iniciar a interface'
+    failure.value =
+      error instanceof Error
+        ? error.message
+        : bootMessages(normalizeLocale(navigator.language)).failureFallback
   }
 })
 
@@ -51,7 +59,7 @@ onBeforeUnmount(() => {
       <div class="boot-error-card">
         <AppLogo :size="30" />
         <div>
-          <p class="boot-error-title">DockIoT não conseguiu iniciar</p>
+          <p class="boot-error-title">{{ boot.title }}</p>
           <p class="boot-error-message">{{ failure }}</p>
         </div>
       </div>
@@ -59,7 +67,7 @@ onBeforeUnmount(() => {
 
     <div v-else-if="role !== 'dock'" class="boot-loading">
       <AppLogo :size="34" class="boot-logo" />
-      <span>Preparando o DockIoT</span>
+      <span>{{ boot.loading }}</span>
     </div>
 
     <ToastStack />
