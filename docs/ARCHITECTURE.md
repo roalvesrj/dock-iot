@@ -399,6 +399,10 @@ O status é enviado para `dock`/`settings` por `updates:status-changed`. O dock 
 
 No Linux rodando de AppImage (`APPIMAGE` definido), a atualização **substitui o próprio arquivo** com cópia + `fsync` + `rename` atômico no mesmo diretório e relança depois que o processo atual encerra (liberando o lock de instância única). Se a troca falhar, o AppImage atual fica intacto e o app orienta a baixar manualmente pela release. Nos demais casos (`.deb`, Windows, macOS) o instalador é aberto com `shell.openPath`/`spawn`. Na inicialização, instaladores com mais de 1 h em `%TEMP%/dockiot-updates` e sobras `.new-*` ao lado do AppImage são removidos. Em desenvolvimento o polling automático fica desligado; o botão “Verificar” continua funcional.
 
+## Localização
+
+A UI segue o locale do sistema (`app.getSystemLocale()`, com override `DOCKIOT_LOCALE`). A dock e os textos de boot são localizados em **inglês** (base) e **português** por `src/renderer/src/i18n`, e o `<html lang>` acompanha. As janelas de Configurações e de dispositivo ainda estão em pt-BR (PEN-27). A documentação é publicada em `README.md` (inglês, base) e `README.pt-BR.md`.
+
 ## O que ainda não está aqui
 
 - Gravação em disco, timeline e retenção.
