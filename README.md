@@ -4,7 +4,7 @@
 
 [Português (BR)](README.pt-BR.md) · [Architecture](docs/ARCHITECTURE.md) · [Integrations](docs/INTEGRATIONS.md) · [Release process](docs/RELEASE.md)
 
-![Dock IoT with cameras open](docs/screenshots/hero.png)
+![Dock IoT with cameras open](docs/screenshots/en/hero.png)
 
 ## Why Dock IoT
 
@@ -156,4 +156,4 @@ Secrets never reach the renderer except for the documented MJPEG URL. `safeStora
 
 ## License
 
-MIT. See [`LICENSE`](LICENSE) and [`docs/THIRD_PARTY.md`](docs/THIRD_PARTY.md).
+Apache-2.0. See [`LICENSE`](LICENSE) and [`docs/THIRD_PARTY.md`](docs/THIRD_PARTY.md).

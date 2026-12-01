@@ -215,7 +215,7 @@ export class WindowManager {
       alwaysOnTop: settings.alwaysOnTop,
       hasShadow: false,
       show: false,
-      title: 'DockIoT',
+      title: 'Dock IoT',
       icon: this.deps.iconPath,
       webPreferences: {
         preload: this.deps.preloadPath,
@@ -1051,7 +1051,7 @@ export class WindowManager {
       transparent: false,
       backgroundColor: '#0a0e14',
       show: false,
-      title: 'DockIoT — Configurações',
+      title: 'Dock IoT — Configurações',
       icon: this.deps.iconPath,
       webPreferences: {
         preload: this.deps.preloadPath,

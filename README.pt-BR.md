@@ -4,7 +4,7 @@
 
 [English](README.md) · [Arquitetura](docs/ARCHITECTURE.md) · [Integrações](docs/INTEGRATIONS.md) · [Processo de release](docs/RELEASE.md)
 
-![Dock IoT com câmeras abertas](docs/screenshots/hero.png)
+![Dock IoT com câmeras abertas](docs/screenshots/pt-BR/hero.png)
 
 ## Por que usar
 
@@ -156,4 +156,4 @@ Segredos nunca chegam ao renderer, exceto a URL MJPEG documentada. Falhas de `sa
 
 ## Licença
 
-MIT. Veja [`LICENSE`](LICENSE) e [`docs/THIRD_PARTY.md`](docs/THIRD_PARTY.md).
+Apache-2.0. Veja [`LICENSE`](LICENSE) e [`docs/THIRD_PARTY.md`](docs/THIRD_PARTY.md).

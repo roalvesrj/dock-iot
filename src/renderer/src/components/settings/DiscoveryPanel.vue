@@ -284,7 +284,7 @@ onMounted(() => {
           {{
             scanning
               ? 'Smart TVs (ECP/SSDP/mDNS), câmeras ONVIF, Tuya e Starlink (gRPC-Web 9201). Isso leva alguns segundos.'
-              : 'O DockIoT procura tudo o que suporta na rede local: Smart TVs, câmeras ONVIF, dispositivos Tuya e Starlink.'
+              : 'O Dock IoT procura tudo o que suporta na rede local: Smart TVs, câmeras ONVIF, dispositivos Tuya e Starlink.'
           }}
         </span>
       </div>

@@ -17,13 +17,13 @@ const emit = defineEmits<{
 const title = computed(() => {
   switch (props.status.phase) {
     case UPDATE_PHASE.AVAILABLE:
-      return `DockIoT v${props.status.latestVersion} disponível`
+      return `Dock IoT v${props.status.latestVersion} disponível`
     case UPDATE_PHASE.DOWNLOADING:
       return 'Baixando atualização'
     case UPDATE_PHASE.READY:
       return 'Atualização pronta'
     case UPDATE_PHASE.UP_TO_DATE:
-      return 'DockIoT está atualizado'
+      return 'Dock IoT está atualizado'
     case UPDATE_PHASE.ERROR:
       return 'Falha na atualização'
     case UPDATE_PHASE.UNSUPPORTED:
@@ -66,7 +66,7 @@ function install(): void {
   <VDialog
     v-model="open"
     max-width="640"
-    aria-label="Atualização do DockIoT"
+    aria-label="Atualização do Dock IoT"
     :persistent="status.phase === UPDATE_PHASE.DOWNLOADING"
   >
     <div class="update-dialog">

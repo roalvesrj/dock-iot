@@ -10,7 +10,7 @@ import {
   Tray,
   type MenuItemConstructorOptions
 } from 'electron'
-import { APP_NAME } from '@shared/constants'
+import { APP_DISPLAY_NAME, APP_NAME } from '@shared/constants'
 import { registerIpc } from './ipc'
 import { DockiotRuntime } from './runtime'
 
@@ -72,7 +72,7 @@ function buildTrayMenu(): Menu {
     },
     { type: 'separator' },
     {
-      label: `Sair do ${APP_NAME}`,
+      label: `Sair do ${APP_DISPLAY_NAME}`,
       click: () => runtime?.quit()
     }
   ]
@@ -86,7 +86,7 @@ function createTray(iconPath: string): void {
     const trayImage = image.isEmpty() ? image : image.resize({ width: 20, height: 20 })
 
     tray = new Tray(trayImage)
-    tray.setToolTip(APP_NAME)
+    tray.setToolTip(APP_DISPLAY_NAME)
     tray.setContextMenu(buildTrayMenu())
     tray.on('click', () => runtime?.windows.toggleDock())
     tray.on('right-click', () => {
@@ -160,7 +160,7 @@ if (!gotLock) {
     bootstrap().catch((error: unknown) => {
       console.error('[DockIoT] Falha ao iniciar:', error)
       dialog.showErrorBox(
-        'DockIoT não conseguiu iniciar',
+        `${APP_DISPLAY_NAME} não conseguiu iniciar`,
         error instanceof Error ? error.message : 'Erro inesperado durante a inicialização.'
       )
       app.quit()
@@ -187,7 +187,7 @@ process.on('uncaughtException', (error) => {
   // Não bloqueia a saída com um diálogo nesse caso.
   if (disposing || !app.isReady()) return
   dialog.showErrorBox(
-    'DockIoT encontrou um erro inesperado',
+    `${APP_DISPLAY_NAME} encontrou um erro inesperado`,
     error instanceof Error ? error.message : String(error)
   )
   app.quit()

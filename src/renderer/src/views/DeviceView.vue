@@ -25,6 +25,7 @@ import type {
   VideoEngineStatus
 } from '@shared/types'
 import { DEVICE_CATEGORY, SOURCE_TYPE } from '@shared/constants'
+import { deviceMessages, normalizeLocale } from '../i18n'
 import { formatLatency } from '../utils/device'
 import { useToast } from '../composables/useToast'
 import DeviceChrome from '../components/device/DeviceChrome.vue'
@@ -38,6 +39,7 @@ import WebRtcFeed from '../components/device/WebRtcFeed.vue'
 
 const props = defineProps<{ bootstrap: Bootstrap }>()
 
+const deviceT = deviceMessages(normalizeLocale(props.bootstrap.locale))
 const { push } = useToast()
 const device = shallowRef<Device | null>(props.bootstrap.device)
 const session = shallowRef<StreamSession | null>(null)
@@ -602,7 +604,7 @@ onBeforeUnmount(() => {
           <div class="feed-meta">
             <span class="live-pill" :class="{ pending: streamState !== 'live' }">
               <i class="live-dot" />
-              {{ streamState === 'live' ? 'Ao vivo' : 'Conectando' }}
+              {{ streamState === 'live' ? deviceT.live : deviceT.connecting }}
             </span>
             <span class="feed-sep" />
             <span class="mono">{{ formatLatency(device.status.latencyMs) }}</span>

@@ -229,7 +229,7 @@ async function restoreDemos(): Promise<void> {
       <div class="section-heading">
         <div>
           <h2 class="section-title">Inicialização</h2>
-          <p class="section-copy">Como o DockIoT se comporta quando você entra no sistema.</p>
+          <p class="section-copy">Como o Dock IoT se comporta quando você entra no sistema.</p>
         </div>
       </div>
 
@@ -403,7 +403,7 @@ async function restoreDemos(): Promise<void> {
         <div>
           <h2 class="section-title">Monitoramento</h2>
           <p class="section-copy">
-            Frequência com que o DockIoT verifica a disponibilidade dos dispositivos.
+            Frequência com que o Dock IoT verifica a disponibilidade dos dispositivos.
           </p>
         </div>
       </div>

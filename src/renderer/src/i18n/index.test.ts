@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bootMessages, dockMessages, normalizeLocale } from './index'
+import { bootMessages, deviceMessages, dockMessages, normalizeLocale } from './index'
 
 describe('localização da dock', () => {
   it('normaliza o locale do SO para en ou pt-BR', () => {
@@ -33,7 +33,12 @@ describe('localização da dock', () => {
   })
 
   it('traduz as mensagens de boot', () => {
-    expect(bootMessages('en').loading).toBe('Preparing DockIoT')
-    expect(bootMessages('pt-BR').loading).toBe('Preparando o DockIoT')
+    expect(bootMessages('en').loading).toBe('Preparing Dock IoT')
+    expect(bootMessages('pt-BR').loading).toBe('Preparando o Dock IoT')
+  })
+
+  it('traduz o status da janela de dispositivo', () => {
+    expect(deviceMessages('en').live).toBe('Live')
+    expect(deviceMessages('pt-BR').live).toBe('Ao vivo')
   })
 })

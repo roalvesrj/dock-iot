@@ -107,7 +107,7 @@ const cloudLabel = computed(() => {
 const cloudCopy = computed(() => {
   switch (status.value.state) {
     case 'authenticated':
-      return 'A DockIoT só consulta a nuvem quando você pedir uma sincronização. O controle dos dispositivos é local.'
+      return 'A Dock IoT só consulta a nuvem quando você pedir uma sincronização. O controle dos dispositivos é local.'
     case 'awaiting-scan':
       return 'Abra o app Tuya ou Smart Life e escaneie o QR abaixo para autorizar esta sessão.'
     case 'syncing':
@@ -456,7 +456,7 @@ onBeforeUnmount(() => {
                 Aguardando confirmação
               </span>
               <span class="tuya-qr-copy">
-                No app: <strong>+ → Escanear</strong> → confirme o login. A DockIoT detecta
+                No app: <strong>+ → Escanear</strong> → confirme o login. A Dock IoT detecta
                 automaticamente e já sincroniza o catálogo.
               </span>
             </div>

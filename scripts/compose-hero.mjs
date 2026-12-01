@@ -3,7 +3,9 @@ import { join } from 'node:path'
 import sharp from 'sharp'
 
 const root = process.cwd()
-const shots = join(root, 'docs', 'screenshots')
+const rawLocale = process.env.DOCKIOT_SCREENSHOT_LOCALE ?? 'en'
+const locale = /^pt(-|$)/i.test(rawLocale) ? 'pt-BR' : 'en'
+const shots = join(root, 'docs', 'screenshots', locale)
 const mockup = join(root, 'docs', 'Mockup.png')
 const width = 1672
 const height = 720
@@ -67,4 +69,4 @@ await sharp(backgroundSource)
   .png()
   .toFile(join(shots, 'hero.png'))
 
-console.log('Hero composta em docs/screenshots/hero.png')
+console.log(`Hero composta em docs/screenshots/${locale}/hero.png`)

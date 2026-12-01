@@ -84,7 +84,7 @@ async function openPath(kind: 'data' | 'logs'): Promise<void> {
       <AppLogo :size="46" />
       <div class="hero-copy">
         <div class="hero-title-line">
-          <h2 class="hero-title">DockIoT</h2>
+          <h2 class="hero-title">Dock IoT</h2>
           <span class="tag accent">v{{ version }}</span>
           <div class="update-note" :class="`phase-${update.phase}`" role="status">
             <span>{{ updateMessage }}</span>
@@ -153,7 +153,7 @@ async function openPath(kind: 'data' | 'logs'): Promise<void> {
         <span class="pipe-arrow">→</span>
         <span class="pipe-node">WebRTC</span>
         <span class="pipe-arrow">→</span>
-        <span class="pipe-node">DockIoT</span>
+        <span class="pipe-node">Dock IoT</span>
       </div>
       <p class="about-copy">
         O Chromium não reproduz RTSP nativamente. O motor go2rtc, executado localmente, negocia o
@@ -255,7 +255,7 @@ async function openPath(kind: 'data' | 'logs'): Promise<void> {
       <button type="button" class="link-btn" @click="openExternal('https://lucide.dev/')">
         Lucide <ArrowUpRight :size="11" :stroke-width="1.9" />
       </button>
-      <span class="about-license mono">MIT · 100% local</span>
+      <span class="about-license mono">Apache-2.0 · 100% local</span>
     </div>
   </div>
 </template>

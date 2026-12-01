@@ -20,7 +20,7 @@ const gradientId = useId()
     fill="none"
     xmlns="http://www.w3.org/2000/svg"
     role="img"
-    aria-label="DockIoT"
+    aria-label="Dock IoT"
     class="logo"
     :class="{ muted }"
   >

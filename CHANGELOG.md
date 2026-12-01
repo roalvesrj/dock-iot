@@ -2,6 +2,12 @@
 
 Todas as mudanças relevantes deste projeto são registradas aqui.
 
+## [Unreleased]
+
+### Licença
+
+- Licença do projeto alterada de MIT para **Apache-2.0** (`LICENSE`, `package.json`, `package-lock.json`, READMEs e Sobre). As licenças de terceiros permanecem inalteradas em `docs/THIRD_PARTY.md`.
+
 ## [0.9.0] — 2026-12-01
 
 ### Documentação

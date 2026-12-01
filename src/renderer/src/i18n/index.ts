@@ -39,6 +39,11 @@ export interface BootMessages {
   loading: string
 }
 
+export interface DeviceMessages {
+  live: string
+  connecting: string
+}
+
 const EN_CATEGORIES: Record<DeviceCategory, CategoryCopy> = {
   camera: { plural: 'Cameras', singular: 'Camera' },
   sensor: { plural: 'Sensors', singular: 'Sensor' },
@@ -58,7 +63,7 @@ const PT_CATEGORIES: Record<DeviceCategory, CategoryCopy> = {
 }
 
 const EN: DockMessages = {
-  brandEmpty: 'DockIoT — no devices configured',
+  brandEmpty: 'Dock IoT — no devices configured',
   presence: {
     online: 'Devices online',
     pending: 'Checking devices',
@@ -89,11 +94,11 @@ const EN: DockMessages = {
   hideDock: 'Hide dock',
   hideDockHint: 'Hide dock - reopen from the tray or the global shortcut',
   brandStatus: (online, total, cloud, demo) =>
-    `DockIoT — ${online} of ${total} online${cloud > 0 ? ` · ${cloud} cloud-only` : ''}${demo ? ' · demo' : ''}`
+    `Dock IoT — ${online} of ${total} online${cloud > 0 ? ` · ${cloud} cloud-only` : ''}${demo ? ' · demo' : ''}`
 }
 
 const PT: DockMessages = {
-  brandEmpty: 'DockIoT — nenhum dispositivo cadastrado',
+  brandEmpty: 'Dock IoT — nenhum dispositivo cadastrado',
   presence: {
     online: 'Dispositivos online',
     pending: 'Verificando dispositivos',
@@ -125,19 +130,29 @@ const PT: DockMessages = {
   hideDock: 'Ocultar dock',
   hideDockHint: 'Ocultar dock - reabra pela bandeja ou pelo atalho global',
   brandStatus: (online, total, cloud, demo) =>
-    `DockIoT — ${online} de ${total} online${cloud > 0 ? ` · ${cloud} na nuvem` : ''}${demo ? ' · demonstração' : ''}`
+    `Dock IoT — ${online} de ${total} online${cloud > 0 ? ` · ${cloud} na nuvem` : ''}${demo ? ' · demonstração' : ''}`
 }
 
 const EN_BOOT: BootMessages = {
-  title: 'DockIoT could not start',
+  title: 'Dock IoT could not start',
   failureFallback: 'Could not start the interface',
-  loading: 'Preparing DockIoT'
+  loading: 'Preparing Dock IoT'
 }
 
 const PT_BOOT: BootMessages = {
-  title: 'DockIoT não conseguiu iniciar',
+  title: 'Dock IoT não conseguiu iniciar',
   failureFallback: 'Não foi possível iniciar a interface',
-  loading: 'Preparando o DockIoT'
+  loading: 'Preparando o Dock IoT'
+}
+
+const EN_DEVICE: DeviceMessages = {
+  live: 'Live',
+  connecting: 'Connecting'
+}
+
+const PT_DEVICE: DeviceMessages = {
+  live: 'Ao vivo',
+  connecting: 'Conectando'
 }
 
 export function dockMessages(locale: AppLocale): DockMessages {
@@ -146,4 +161,8 @@ export function dockMessages(locale: AppLocale): DockMessages {
 
 export function bootMessages(locale: AppLocale): BootMessages {
   return locale === 'pt-BR' ? PT_BOOT : EN_BOOT
+}
+
+export function deviceMessages(locale: AppLocale): DeviceMessages {
+  return locale === 'pt-BR' ? PT_DEVICE : EN_DEVICE
 }

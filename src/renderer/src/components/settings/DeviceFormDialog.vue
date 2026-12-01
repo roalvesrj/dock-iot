@@ -610,13 +610,13 @@ async function save(): Promise<void> {
               spellcheck="false"
             />
             <p class="field-hint">
-              Você pode colar o endereço com usuário e senha embutidos; o DockIoT move as
+              Você pode colar o endereço com usuário e senha embutidos; o Dock IoT move as
               credenciais para o cofre local.
             </p>
 
             <div v-if="isUnifiLink" class="inline-note is-warn unifi-note">
               <span>
-                Link UniFi Protect detectado. O DockIoT remove o <code>?enableSrtp</code> e usa
+                Link UniFi Protect detectado. O Dock IoT remove o <code>?enableSrtp</code> e usa
                 <code>rtspx://</code> internamente para evitar a imagem verde/criptografada.
               </span>
             </div>
@@ -755,7 +755,7 @@ async function save(): Promise<void> {
               <div v-else-if="isMedia" class="inline-note media-note">
                 <Tv :size="13" :stroke-width="1.9" />
                 <span>
-                  Smart TV {{ tvProviderLabel }} identificada na rede local. Nesta versão o DockIoT
+                  Smart TV {{ tvProviderLabel }} identificada na rede local. Nesta versão o Dock IoT
                   mostra o status; o controle remoto desta marca entra em uma próxima etapa.
                 </span>
               </div>
@@ -773,14 +773,14 @@ async function save(): Promise<void> {
               />
               <p class="field-hint">
                 <template v-if="isStarlink">
-                  Informe o IPv4 do dish na rede local. O DockIoT lê status e histórico; comandos de
-                  reboot, stow e configuração não são expostos.
+                  Informe o IPv4 do dish na rede local. O Dock IoT lê status e histórico; comandos
+                  de reboot, stow e configuração não são expostos.
                 </template>
                 <template v-else-if="isMedia">
-                  O DockIoT fala diretamente com a Smart TV na rede local, sem nuvem e sem senha.
+                  O Dock IoT fala diretamente com a Smart TV na rede local, sem nuvem e sem senha.
                 </template>
                 <template v-else>
-                  O DockIoT abre uma conexão TCP nesta porta para indicar disponibilidade.
+                  O Dock IoT abre uma conexão TCP nesta porta para indicar disponibilidade.
                   Integrações específicas de sensores, luzes e clima chegam nas próximas versões.
                 </template>
               </p>

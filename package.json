@@ -9,7 +9,7 @@
   },
   "homepage": "https://dockiot.local",
   "desktopName": "DockIoT",
-  "license": "MIT",
+  "license": "Apache-2.0",
   "private": true,
   "engines": {
     "node": ">=22.13"
@@ -28,7 +28,9 @@
     "check": "npm run format:check && npm run lint && npm run typecheck && npm test",
     "test": "vitest run",
     "test:watch": "vitest",
-    "screenshots": "node scripts/capture-screenshots.mjs && node scripts/compose-hero.mjs",
+    "screenshots": "node scripts/screenshots.mjs",
+    "screenshots:en": "node scripts/screenshots.mjs en",
+    "screenshots:pt": "node scripts/screenshots.mjs pt-BR",
     "release:clean": "node scripts/clean-release.mjs all",
     "release:clean:win": "node scripts/clean-release.mjs win",
     "release:clean:linux": "node scripts/clean-release.mjs linux",

@@ -18,6 +18,8 @@ import type {
 import go2rtcAssets from '../../resources/go2rtc-assets.json'
 
 export const APP_NAME = 'DockIoT'
+/** Nome exibido ao usuário. O identificador técnico (userData, artefatos) continua APP_NAME. */
+export const APP_DISPLAY_NAME = 'Dock IoT'
 export const APP_ID = 'dev.dockiot.app'
 
 export const UPDATE_REPOSITORY = {

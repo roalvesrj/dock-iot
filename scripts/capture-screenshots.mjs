@@ -2,8 +2,10 @@ import { mkdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { _electron as electron } from 'playwright'
 
-const outDir = join(process.cwd(), 'docs', 'screenshots')
-const profile = join(process.cwd(), '.tmp', 'screenshot-profile')
+const rawLocale = process.env.DOCKIOT_SCREENSHOT_LOCALE ?? process.env.DOCKIOT_LOCALE ?? 'en'
+const locale = /^pt(-|$)/i.test(rawLocale) ? 'pt-BR' : 'en'
+const outDir = join(process.cwd(), 'docs', 'screenshots', locale)
+const profile = join(process.cwd(), '.tmp', `screenshot-profile-${locale}`)
 
 rmSync(profile, { recursive: true, force: true })
 mkdirSync(outDir, { recursive: true })
@@ -14,7 +16,8 @@ const app = await electron.launch({
   cwd: process.cwd(),
   env: {
     ...process.env,
-    DOCKIOT_USER_DATA: profile
+    DOCKIOT_USER_DATA: profile,
+    DOCKIOT_LOCALE: locale
   }
 })
 
@@ -77,7 +80,7 @@ await dock.waitForTimeout(1500)
 await waitForFonts(dock)
 await dock.screenshot({ path: join(outDir, 'dock.png'), omitBackground: true })
 
-await dock.getByRole('button', { name: /Abrir Câmeras/i }).click()
+await dock.locator('.cat').first().click()
 await dock.waitForTimeout(2600)
 
 const devicePages = []
@@ -149,7 +152,7 @@ if (entrada) {
 
 await dock.screenshot({ path: join(outDir, 'dock-active.png'), omitBackground: true })
 
-await dock.getByRole('button', { name: /Abrir Sensores/i }).click()
+await dock.locator('.cat').nth(1).click()
 await dock.waitForTimeout(1200)
 const sensor = await findDeviceCategory('sensor')
 if (sensor) {
@@ -157,7 +160,7 @@ if (sensor) {
   await sensor.page.screenshot({ path: join(outDir, 'device-sensor.png'), omitBackground: true })
 }
 
-await dock.getByRole('button', { name: 'Abrir configurações' }).click()
+await dock.locator('.trailing .icon-btn').first().click()
 const settings = await waitForRole('settings')
 await settings.waitForLoadState('domcontentloaded')
 await settings.waitForTimeout(1200)
@@ -201,9 +204,9 @@ await settings.getByRole('button', { name: 'Sobre' }).click()
 await settings.waitForTimeout(400)
 await settings.screenshot({ path: join(outDir, 'settings-about.png') })
 
-await settings.getByRole('button', { name: 'Tuya' }).click()
+await settings.getByRole('button', { name: 'Integrações' }).click()
 await settings.waitForTimeout(500)
-await settings.screenshot({ path: join(outDir, 'settings-tuya.png') })
+await settings.screenshot({ path: join(outDir, 'settings-integrations.png') })
 
 await settings.getByRole('button', { name: 'Descoberta' }).click()
 await settings.waitForTimeout(400)

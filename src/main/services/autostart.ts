@@ -22,7 +22,7 @@ export function applyAutostart(enabled: boolean): void {
       const contents = [
         '[Desktop Entry]',
         'Type=Application',
-        'Name=DockIoT',
+        'Name=Dock IoT',
         'Comment=Dock local para dispositivos IoT',
         `Exec="${executable}"${devArgs}`,
         'Terminal=false',

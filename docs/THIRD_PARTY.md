@@ -1,6 +1,6 @@
 # Componentes de terceiros
 
-O DockIoT usa software de terceiros. Esta lista cobre as dependências principais; consulte `package-lock.json` para a árvore completa.
+O projeto Dock IoT é licenciado sob **Apache-2.0** (veja `LICENSE`). Esta lista cobre as licenças das dependências de terceiros; consulte `package-lock.json` para a árvore completa.
 
 | Componente | Uso | Licença |
 | --- | --- | --- |

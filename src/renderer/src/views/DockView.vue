@@ -232,7 +232,7 @@ onBeforeUnmount(() => {
             :label="presenceLabel"
           />
         </span>
-        <span class="brand-name">DockIoT</span>
+        <span class="brand-name">Dock IoT</span>
       </div>
 
       <span class="rule" aria-hidden="true" />

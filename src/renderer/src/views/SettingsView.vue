@@ -91,10 +91,10 @@ const pageCopy = computed(() => {
     case 'about':
       return {
         title: 'Sobre',
-        subtitle: 'Como o DockIoT funciona — e o que fica no seu computador.'
+        subtitle: 'Como o Dock IoT funciona — e o que fica no seu computador.'
       }
     default:
-      return { title: 'DockIoT', subtitle: '' }
+      return { title: 'Dock IoT', subtitle: '' }
   }
 })
 
@@ -243,7 +243,7 @@ onBeforeUnmount(() => {
     <header class="titlebar drag-region">
       <div class="title-brand">
         <AppLogo :size="21" />
-        <span class="title-name">DockIoT</span>
+        <span class="title-name">Dock IoT</span>
         <span class="title-sep">/</span>
         <span class="title-section">Configurações</span>
       </div>
