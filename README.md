@@ -2,7 +2,7 @@
 
 **A local-first desk dock for the devices on your network.** Cameras first; sensors, lights, climate and network in one compact floating bar. The cloud is used only to authenticate and sync Tuya — everything else runs locally.
 
-[Português (BR)](README.pt-BR.md) · [Architecture](docs/ARCHITECTURE.md) · [Integrations](docs/INTEGRATIONS.md) · [Release process](docs/RELEASE.md) · [Name options](NAME_OPTIONS.md)
+[Português (BR)](README.pt-BR.md) · [Architecture](docs/ARCHITECTURE.md) · [Integrations](docs/INTEGRATIONS.md) · [Release process](docs/RELEASE.md)
 
 ![Dock IoT with cameras open](docs/screenshots/hero.png)
 
@@ -153,10 +153,6 @@ Secrets never reach the renderer except for the documented MJPEG URL. `safeStora
 - API integrations are read-only (GET + JSON), without OAuth2 or pagination.
 - Code signing/notarization is not configured in this repository.
 - Wayland may restrict global shortcuts and tray behavior depending on the compositor.
-
-## Naming
-
-The product is **Dock IoT** (repository and code identifier: `dockiot`). Alternative names, rationale and a brand checklist are kept in the open [`NAME_OPTIONS.md`](NAME_OPTIONS.md) file so anyone can contribute.
 
 ## License
 

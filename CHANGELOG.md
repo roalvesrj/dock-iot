@@ -7,7 +7,6 @@ Todas as mudanças relevantes deste projeto são registradas aqui.
 ### Documentação
 
 - README reescrito e separado por idioma: `README.md` em inglês (base) e `README.pt-BR.md` em português, com instalação, execução, configuração, scripts e release.
-- Opções de nome movidas para `NAME_OPTIONS.md` (arquivo aberto, em inglês), com o produto definido como **Dock IoT** e o identificador `dockiot`.
 
 ### Internacionalização
 

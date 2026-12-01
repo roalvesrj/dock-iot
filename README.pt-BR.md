@@ -2,7 +2,7 @@
 
 **Um dock local para os dispositivos da sua rede.** Câmeras primeiro; sensores, luzes, clima e rede em uma barra flutuante compacta. A nuvem é usada apenas para autenticar e sincronizar o Tuya — o resto roda localmente.
 
-[English](README.md) · [Arquitetura](docs/ARCHITECTURE.md) · [Integrações](docs/INTEGRATIONS.md) · [Processo de release](docs/RELEASE.md) · [Opções de nome](NAME_OPTIONS.md)
+[English](README.md) · [Arquitetura](docs/ARCHITECTURE.md) · [Integrações](docs/INTEGRATIONS.md) · [Processo de release](docs/RELEASE.md)
 
 ![Dock IoT com câmeras abertas](docs/screenshots/hero.png)
 
@@ -153,10 +153,6 @@ Segredos nunca chegam ao renderer, exceto a URL MJPEG documentada. Falhas de `sa
 - Integrações de API são somente leitura (GET + JSON), sem OAuth2 ou paginação.
 - Assinatura/notarização não está configurada neste repositório.
 - Wayland pode restringir atalhos globais e bandeja conforme o compositor.
-
-## Nome
-
-O produto é **Dock IoT** (repositório e identificador de código: `dockiot`). Nomes alternativos, racional e checklist de marca ficam no arquivo aberto [`NAME_OPTIONS.md`](NAME_OPTIONS.md) para qualquer pessoa contribuir.
 
 ## Licença
 
