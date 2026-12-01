@@ -10,6 +10,7 @@ import type {
   UpdateStatus
 } from '@shared/types'
 import { CATEGORY_ORDER, UPDATE_PHASE } from '@shared/constants'
+import { dockMessages, normalizeLocale } from '../i18n'
 import { playEventSound, primeAudio } from '../utils/sound'
 import AppLogo from '../components/AppLogo.vue'
 import StatusDot from '../components/StatusDot.vue'
@@ -17,6 +18,8 @@ import CategoryButton from '../components/dock/CategoryButton.vue'
 
 const props = defineProps<{ bootstrap: Bootstrap }>()
 
+const locale = normalizeLocale(props.bootstrap.locale)
+const t = dockMessages(locale)
 const devices = shallowRef<Device[]>([...props.bootstrap.devices])
 const settings = shallowRef<AppSettings>(props.bootstrap.settings)
 const update = shallowRef<UpdateStatus>(props.bootstrap.update)
@@ -57,19 +60,18 @@ const presenceState = computed<'online' | 'pending' | 'cloud' | 'offline'>(() =>
 const presenceLabel = computed(() => {
   switch (presenceState.value) {
     case 'online':
-      return 'Dispositivos online'
+      return t.presence.online
     case 'pending':
-      return 'Verificando dispositivos'
+      return t.presence.pending
     case 'cloud':
-      return 'Somente nuvem'
+      return t.presence.cloud
     default:
-      return 'Todos offline'
+      return t.presence.offline
   }
 })
 const brandTitle = computed(() => {
-  if (!devices.value.length) return 'DockIoT — nenhum dispositivo cadastrado'
-  const cloud = cloudOnlyCount.value > 0 ? ` · ${cloudOnlyCount.value} na nuvem` : ''
-  return `DockIoT — ${onlineCount.value} de ${devices.value.length} online${cloud}${allDemo.value ? ' · demonstração' : ''}`
+  if (!devices.value.length) return t.brandEmpty
+  return t.brandStatus(onlineCount.value, devices.value.length, cloudOnlyCount.value, allDemo.value)
 })
 
 const categories = computed(() =>
@@ -235,11 +237,12 @@ onBeforeUnmount(() => {
 
       <span class="rule" aria-hidden="true" />
 
-      <nav class="categories" aria-label="Categorias de dispositivos">
+      <nav class="categories" :aria-label="t.categoriesAria">
         <CategoryButton
           v-for="item in categories"
           :key="item.category"
           :category="item.category"
+          :locale="locale"
           :active="item.active"
           :count="item.count"
           :offline="item.offline"
@@ -257,8 +260,8 @@ onBeforeUnmount(() => {
           v-if="openDevices.length > 0"
           type="button"
           class="collapse-pill no-drag"
-          :title="`Fechar ${openDevices.length} ${openDevices.length === 1 ? 'janela aberta' : 'janelas abertas'}`"
-          :aria-label="`Fechar ${openDevices.length} janelas abertas`"
+          :title="t.closeWindowsTitle(openDevices.length)"
+          :aria-label="t.closeWindowsAria(openDevices.length)"
           @click="collapseAll"
         >
           <X :size="10" :stroke-width="2.3" />
@@ -269,8 +272,8 @@ onBeforeUnmount(() => {
           v-if="hasUpdate"
           type="button"
           class="update-pill no-drag"
-          :title="`Atualização disponível: v${update.latestVersion}`"
-          :aria-label="`Atualização disponível: versão ${update.latestVersion}. Ver novidades`"
+          :title="t.updateAvailableTitle(update.latestVersion ?? '')"
+          :aria-label="t.updateAvailableAria(update.latestVersion ?? '')"
           @click.stop="openUpdate"
         >
           <Download :size="11" :stroke-width="2.1" />
@@ -280,8 +283,8 @@ onBeforeUnmount(() => {
         <button
           type="button"
           class="icon-btn no-drag"
-          title="Configurações"
-          aria-label="Abrir configurações"
+          :title="t.settings"
+          :aria-label="t.openSettings"
           @click="openSettings"
         >
           <Settings2 :size="17" :stroke-width="1.8" />
@@ -290,8 +293,8 @@ onBeforeUnmount(() => {
         <button
           type="button"
           class="icon-btn hide-btn no-drag"
-          title="Ocultar dock — reabra pela bandeja ou pelo atalho global"
-          aria-label="Ocultar dock"
+          :title="t.hideDockHint"
+          :aria-label="t.hideDock"
           @click="hideDock"
         >
           <ChevronUp :size="15" :stroke-width="2" />

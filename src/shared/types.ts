@@ -585,6 +585,7 @@ export interface Bootstrap {
   shortcut: ShortcutState
   update: UpdateStatus
   version: string
+  locale: string
   platform: string
   arch: string
   paths: AppPaths
